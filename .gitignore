@@ -6,12 +6,12 @@ data/
 .secret.key
 
 # build output
-dist/
+/dist/
 web/dist/*
 !web/dist/.gitkeep
 *.exe
-kleos
-kleos-*
+/kleos
+/kleos-*
 
 # dependencies
 web/node_modules/
@@ -24,3 +24,4 @@ Thumbs.db
 
 # local tooling
 graphify-out/
+.studio-uploads/
