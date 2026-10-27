@@ -1,0 +1,52 @@
+{
+  "quotaExceeded": {
+    "error": {
+      "code": 403,
+      "message": "The request cannot be completed because you have exceeded your <a href=\"/youtube/v3/getting-started#quota\">quota</a>.",
+      "errors": [
+        { "message": "The request cannot be completed because you have exceeded your <a href=\"/youtube/v3/getting-started#quota\">quota</a>.", "domain": "youtube.quota", "reason": "quotaExceeded" }
+      ]
+    }
+  },
+  "keyInvalid": {
+    "error": {
+      "code": 400,
+      "message": "API key not valid. Please pass a valid API key.",
+      "errors": [ { "message": "API key not valid. Please pass a valid API key.", "domain": "global", "reason": "badRequest" } ],
+      "status": "INVALID_ARGUMENT",
+      "details": [
+        { "@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID", "domain": "googleapis.com", "metadata": { "service": "youtube.googleapis.com" } }
+      ]
+    }
+  },
+  "accessNotConfigured": {
+    "error": {
+      "code": 403,
+      "message": "YouTube Data API v3 has not been used in project 123456 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/youtube.googleapis.com/overview?project=123456 then retry.",
+      "errors": [ { "message": "YouTube Data API v3 has not been used in project 123456 before or it is disabled.", "domain": "usageLimits", "reason": "accessNotConfigured", "extendedHelp": "https://console.developers.google.com" } ],
+      "status": "PERMISSION_DENIED"
+    }
+  },
+  "chartNotFound": {
+    "error": {
+      "code": 404,
+      "message": "The chart identified by the chart parameter cannot be found.",
+      "errors": [ { "message": "The chart identified by the chart parameter cannot be found.", "domain": "youtube.video", "reason": "videoChartNotFound", "location": "chart", "locationType": "parameter" } ]
+    }
+  },
+  "playlistNotFound": {
+    "error": {
+      "code": 404,
+      "message": "The playlist identified with the request's <code>playlistId</code> parameter cannot be found.",
+      "errors": [ { "message": "The playlist identified with the request's <code>playlistId</code> parameter cannot be found.", "domain": "youtube.playlistItem", "reason": "playlistNotFound", "location": "playlistId", "locationType": "parameter" } ]
+    }
+  },
+  "forbidden": {
+    "error": {
+      "code": 403,
+      "message": "The request is not properly authorized to update this video.",
+      "errors": [ { "message": "Forbidden", "domain": "youtube.video", "reason": "forbidden" } ]
+    }
+  },
+  "invalidGrant": { "error": "invalid_grant", "error_description": "Token has been expired or revoked." }
+}

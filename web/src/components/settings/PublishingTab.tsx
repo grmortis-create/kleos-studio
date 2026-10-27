@@ -1,0 +1,283 @@
+// Publishing: Google OAuth client (id + masked secret) with a precise guide,
+// connected YouTube channels, connect / disconnect, OAuth result banners.
+import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Link2, MonitorPlay, Plus, Unplug, X } from 'lucide-react'
+import { api } from '@/lib/api'
+import { ago } from '@/lib/format'
+import type { Settings, YouTubeAccount } from '@/lib/types'
+import { Avatar, Badge, Button, Card, CopyButton, Dialog, EmptyState, ErrorState, Field, IconButton, Input, Skeleton, Tooltip } from '@/components/ui'
+import { SecretInput } from '@/components/aihub/shared'
+import { Callout, Code, ExtLink, FormCard, SaveBar, SettingsSection, Steps, useIsAdmin, useSettingsForm } from './shared'
+
+function Banner() {
+  const [params, setParams] = useSearchParams()
+  const connected = params.get('connected')
+  const error = params.get('error')
+  if (!connected && !error) return null
+  const dismiss = () => {
+    const next = new URLSearchParams(params)
+    next.delete('connected')
+    next.delete('error')
+    setParams(next, { replace: true })
+  }
+  return (
+    <Callout
+      tone={connected ? 'success' : 'danger'}
+      title={connected ? `Connected “${connected}”` : 'Could not connect the channel'}
+      action={
+        <IconButton label="Dismiss" size="sm" onClick={dismiss}>
+          <X className="size-4" />
+        </IconButton>
+      }
+    >
+      {connected ? 'The studio can now publish titles, descriptions, tags and thumbnails to this channel after your review.' : error}
+    </Callout>
+  )
+}
+
+function Accounts({ canConnect }: { canConnect: boolean }) {
+  const admin = useIsAdmin()
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['yt-accounts'], queryFn: api.ytAccounts })
+  const [confirm, setConfirm] = useState<YouTubeAccount | null>(null)
+  const del = useMutation({
+    mutationFn: (id: number) => api.ytDisconnect(id),
+    onSuccess: () => {
+      toast.success(`Disconnected ${confirm?.channelName ?? 'the channel'}`)
+      setConfirm(null)
+      qc.invalidateQueries({ queryKey: ['yt-accounts'] })
+    },
+    onError: (e: Error) => toast.error('Could not disconnect', { description: e.message }),
+  })
+  const list = q.data ?? []
+  const connectBtn = (
+    <Button variant="brand" icon={<Plus className="size-4" />} disabled={!canConnect} onClick={() => (window.location.href = api.ytConnectUrl())}>
+      Connect a YouTube channel
+    </Button>
+  )
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+        <div>
+          <div className="text-[14px] font-semibold text-fg">Connected channels</div>
+          <div className="text-[12.5px] text-fg-3">The channel owner (or a manager) signs in with Google once.</div>
+        </div>
+        {canConnect ? connectBtn : <Tooltip content="Save the OAuth client id and secret first.">{<span>{connectBtn}</span>}</Tooltip>}
+      </div>
+      {q.isLoading ? (
+        <div className="space-y-2 p-5">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </div>
+      ) : q.error ? (
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      ) : list.length === 0 ? (
+        <EmptyState
+          className="py-10"
+          icon={<MonitorPlay />}
+          title="No channel connected"
+          description="Connect a channel to publish approved titles, descriptions, tags and thumbnails straight to YouTube."
+        />
+      ) : (
+        <ul className="divide-y divide-[var(--line)]">
+          {list.map((a) => (
+            <li key={a.id} className="flex items-center gap-3 px-5 py-3">
+              <Avatar name={a.channelName || a.channelId} size={36} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13.5px] font-medium text-fg">{a.channelName || a.channelId}</div>
+                <div className="truncate text-[12px] text-fg-3">
+                  {a.email ? `${a.email} · ` : ''}connected {ago(a.connectedAt)} · <span className="font-mono">{a.channelId}</span>
+                </div>
+              </div>
+              <Badge tone="good">Can publish</Badge>
+              <Tooltip content={admin ? 'Disconnect' : 'Only admins can disconnect'}>
+                <span>
+                  <IconButton label={`Disconnect ${a.channelName}`} disabled={!admin} onClick={() => setConfirm(a)}>
+                    <Unplug className="size-4" />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Dialog
+        open={!!confirm}
+        onOpenChange={(v) => !v && setConfirm(null)}
+        size="sm"
+        title="Disconnect this channel?"
+        description={`The studio will no longer be able to publish to “${confirm?.channelName ?? ''}”. Audits keep working; you can reconnect any time.`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirm(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" loading={del.isPending} onClick={() => confirm && del.mutate(confirm.id)}>
+              Disconnect
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-fg-2">Stored Google tokens for this channel are deleted from the studio.</p>
+      </Dialog>
+    </Card>
+  )
+}
+
+export function PublishingTab() {
+  const f = useSettingsForm(['googleClientId'] as const)
+  const admin = useIsAdmin()
+  const sys = useQuery({ queryKey: ['system'], queryFn: api.system, staleTime: 30_000 })
+  const [secret, setSecret] = useState('')
+  const [removeSecret, setRemoveSecret] = useState(false)
+  if (!f.draft || !f.settings) return <Skeleton className="h-[620px]" />
+  const s = f.settings
+  const hasSecret = !!s.googleClientSecret
+  const base = (sys.data?.baseUrl || window.location.origin).replace(/\/$/, '')
+  const redirect = `${base}/api/youtube/oauth/callback`
+  const here = `${window.location.origin}/api/youtube/oauth/callback`
+  const dirty = f.dirty || secret.trim() !== '' || removeSecret
+
+  const save = async () => {
+    const extra: Partial<Settings> = {}
+    if (removeSecret) extra.googleClientSecret = '-'
+    else if (secret.trim()) extra.googleClientSecret = secret.trim()
+    if (await f.save(extra, 'OAuth client saved')) {
+      setSecret('')
+      setRemoveSecret(false)
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <Banner />
+      <SettingsSection
+        title="Google OAuth client"
+        description={
+          <>
+            <p>Publishing changes to YouTube needs the channel owner's permission. Google grants it through your own OAuth client - free, created once.</p>
+            <p>Audits never need it; only “Publish to YouTube” does.</p>
+          </>
+        }
+      >
+        <FormCard>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[13px] text-fg-2">{s.hasGoogleOAuth ? 'OAuth client configured.' : 'Not configured yet.'}</span>
+            {s.hasGoogleOAuth ? <Badge tone="good">Ready</Badge> : <Badge tone="warning">Needed to publish</Badge>}
+          </div>
+          <Field label="Client ID">
+            <Input
+              value={f.draft.googleClientId}
+              onChange={(e) => f.set({ googleClientId: e.target.value.trim() })}
+              placeholder="1234567890-abc….apps.googleusercontent.com"
+              spellCheck={false}
+              className="font-mono text-[13px]"
+              disabled={!admin}
+            />
+          </Field>
+          <Field
+            label="Client secret"
+            hint={hasSecret ? 'Leave empty to keep the saved secret.' : 'Starts with “GOCSPX-”.'}
+            right={
+              hasSecret && !removeSecret ? (
+                <button
+                  type="button"
+                  className="text-[12px] font-medium text-fg-3 hover:text-critical-text disabled:opacity-50"
+                  disabled={!admin}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setRemoveSecret(true)
+                    setSecret('')
+                  }}
+                >
+                  Remove secret
+                </button>
+              ) : undefined
+            }
+          >
+            <SecretInput
+              value={secret}
+              onChange={(v) => {
+                setSecret(v)
+                setRemoveSecret(false)
+              }}
+              storedHint={hasSecret ? s.googleClientSecret : undefined}
+              removing={removeSecret}
+              onUndoRemove={() => setRemoveSecret(false)}
+              placeholder="GOCSPX-…"
+              disabled={!admin}
+              ariaLabel="Google OAuth client secret"
+            />
+          </Field>
+
+          <div className="rounded-xl border border-line bg-surface-2 p-4">
+            <div className="mb-3 text-[12.5px] font-semibold text-fg">Create the OAuth client</div>
+            <Steps
+              items={[
+                <>
+                  In the <ExtLink href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">Google Cloud console</ExtLink> pick your
+                  project and enable the <b className="text-fg">YouTube Data API v3</b>.
+                </>,
+                <>
+                  Open <ExtLink href="https://console.cloud.google.com/auth/branding">Google Auth Platform</ExtLink> (OAuth consent screen): app name,
+                  support e-mail, audience <b className="text-fg">External</b>.
+                </>,
+                <>
+                  Under <b className="text-fg">Audience → Test users</b> add your own Google account and every channel owner who will connect (while the
+                  app is in “Testing”).
+                </>,
+                <>
+                  Go to <ExtLink href="https://console.cloud.google.com/auth/clients">Clients</ExtLink> → Create client → type{' '}
+                  <b className="text-fg">Web application</b> (or Desktop app) and add this <b className="text-fg">authorized redirect URI</b>:
+                  <div className="mt-2 flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+                    <Link2 className="size-3.5 shrink-0 text-fg-3" />
+                    <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-fg">{redirect}</code>
+                    <CopyButton text={redirect} size="xs" />
+                  </div>
+                  {here !== redirect && (
+                    <div className="mt-2 text-[12px] text-fg-3">
+                      You opened the studio at a different address - add this one too:
+                      <div className="mt-1 flex items-center gap-2 rounded-lg border border-dashed border-line px-3 py-1.5">
+                        <code className="min-w-0 flex-1 truncate font-mono text-fg-2">{here}</code>
+                        <CopyButton text={here} size="xs" variant="ghost" />
+                      </div>
+                    </div>
+                  )}
+                </>,
+                <>
+                  Copy the <b className="text-fg">Client ID</b> and <b className="text-fg">Client secret</b> above and save, then click{' '}
+                  <b className="text-fg">Connect a YouTube channel</b>.
+                </>,
+              ]}
+            />
+            <p className="mt-3 text-[12px] text-fg-3">
+              Scope requested: <Code>youtube.force-ssl</Code> (edit metadata and thumbnails of the signed-in channel). Google shows an “unverified app”
+              warning while in testing - click Continue.
+            </p>
+          </div>
+        </FormCard>
+      </SettingsSection>
+
+      <SettingsSection
+        title="Channels"
+        description={<p>Each creator who wants one-click publishing connects their channel once. Tokens are stored encrypted on this PC.</p>}
+      >
+        <Accounts canConnect={s.hasGoogleOAuth} />
+      </SettingsSection>
+
+      <SaveBar
+        dirty={dirty}
+        saving={f.saving}
+        onReset={() => {
+          f.reset()
+          setSecret('')
+          setRemoveSecret(false)
+        }}
+        onSave={save}
+      />
+    </div>
+  )
+}

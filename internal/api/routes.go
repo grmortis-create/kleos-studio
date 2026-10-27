@@ -1,0 +1,147 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+)
+
+const (
+	public = ""
+	viewer = "viewer"
+	editor = "editor"
+	admin  = "admin"
+)
+
+func (s *Server) routes() {
+	h := s.handle
+
+	// health & auth
+	h("GET /api/health", public, s.health)
+	h("GET /api/auth/me", public, s.me)
+	h("POST /api/auth/login", public, s.login)
+	h("POST /api/auth/logout", public, s.logout)
+	h("GET /api/team/users", viewer, s.listUsers)
+	h("POST /api/team/users", admin, s.createUser)
+	h("PATCH /api/team/users/{id}", admin, s.updateUser)
+	h("DELETE /api/team/users/{id}", admin, s.deleteUser)
+	h("GET /api/tokens", admin, s.listTokens)
+	h("POST /api/tokens", admin, s.createToken)
+	h("DELETE /api/tokens/{id}", admin, s.deleteToken)
+
+	// overview
+	h("GET /api/dashboard", viewer, s.dashboard)
+	h("GET /api/activity", viewer, s.listActivity)
+	h("GET /api/events", viewer, s.events)
+	h("GET /api/jobs", viewer, s.listJobs)
+	h("GET /api/jobs/{id}", viewer, s.getJob)
+	h("POST /api/jobs/{id}/cancel", editor, s.cancelJob)
+	h("GET /api/search", viewer, s.search)
+
+	// creators
+	h("GET /api/creators", viewer, s.listCreators)
+	h("POST /api/creators", editor, s.addCreator)
+	h("POST /api/creators/bulk", editor, s.bulkCreators)
+	h("GET /api/creators/{id}", viewer, s.getCreator)
+	h("PATCH /api/creators/{id}", editor, s.patchCreator)
+	h("DELETE /api/creators/{id}", editor, s.deleteCreator)
+	h("POST /api/creators/{id}/audit", editor, s.auditCreator)
+	h("POST /api/creators/{id}/rescore", editor, s.rescoreCreator)
+	h("GET /api/creators/{id}/videos", viewer, s.creatorVideos)
+	h("GET /api/creators/{id}/history", viewer, s.creatorHistory)
+	h("GET /api/creators/{id}/keywords", viewer, s.creatorKeywords)
+	h("GET /api/creators/{id}/links", viewer, s.creatorLinks)
+	h("POST /api/creators/{id}/links/fix-preview", viewer, s.fixLinksPreview)
+	h("POST /api/creators/{id}/links/check", editor, s.checkLinks)
+	h("GET /api/creators/{id}/suggestions", viewer, s.creatorSuggestions)
+	h("GET /api/creators/{id}/changes", viewer, s.creatorChanges)
+	h("GET /api/creators/{id}/report", viewer, s.creatorReport)
+	h("GET /api/creators/{id}/briefs", viewer, s.listBriefs)
+	h("POST /api/creators/{id}/briefs", editor, s.createBrief)
+	h("GET /api/briefs/{id}", viewer, s.getBrief)
+	h("DELETE /api/briefs/{id}", editor, s.deleteBrief)
+	h("GET /api/briefs/{id}/view", viewer, s.viewBrief)
+
+	// videos & scoring
+	h("GET /api/videos/{id}", viewer, s.getVideo)
+	h("POST /api/videos/{id}/refresh", editor, s.refreshVideo)
+	h("POST /api/videos/{id}/thumb-review", editor, s.reviewVideo)
+	h("POST /api/creators/{id}/thumb-review", editor, s.reviewCreator)
+	h("GET /api/videos/{id}/thumbnail", viewer, s.videoThumbnail)
+	h("GET /api/videos/{id}/benchmark", viewer, s.videoBenchmark)
+	h("POST /api/benchmark/rebuild", admin, s.rebuildBenchmark)
+	h("POST /api/videos/{id}/publish", editor, s.publishVideo)
+	h("POST /api/videos/{id}/changes", editor, s.recordChange)
+	h("POST /api/score/preview", viewer, s.scorePreview)
+	h("POST /api/score/image", viewer, s.scoreImage)
+	h("POST /api/media/upload", editor, s.uploadMedia)
+	h("GET /api/methodology", viewer, s.methodology)
+
+	// suggestions
+	h("GET /api/suggestions", viewer, s.listSuggestions)
+	h("POST /api/suggestions", editor, s.createSuggestion)
+	h("PATCH /api/suggestions/{id}", editor, s.patchSuggestion)
+	h("DELETE /api/suggestions/{id}", editor, s.deleteSuggestion)
+	h("POST /api/suggestions/{id}/apply", editor, s.applySuggestion)
+
+	// AI
+	h("GET /api/ai/providers", viewer, s.aiProviders)
+	h("PUT /api/ai/providers/{id}", admin, s.aiConfigure)
+	h("POST /api/ai/providers/{id}/test", editor, s.aiTest)
+	h("GET /api/ai/providers/{id}/models", viewer, s.aiModels)
+	h("POST /api/ai/detect", editor, s.aiDetect)
+	h("POST /api/ai/generate", editor, s.aiGenerate)
+	h("POST /api/ai/chat", editor, s.aiChat)
+	h("GET /api/ai/usage", viewer, s.aiUsage)
+	h("GET /api/ai/arena", viewer, s.aiArena)
+
+	// creative: images, ComfyUI, clips
+	h("POST /api/creative/images", editor, s.generateImages)
+	h("GET /api/comfy/status", viewer, s.comfyStatus)
+	h("GET /api/comfy/workflows", viewer, s.comfyWorkflows)
+	h("POST /api/comfy/workflows", editor, s.comfySaveWorkflow)
+	h("DELETE /api/comfy/workflows/{id}", editor, s.comfyDeleteWorkflow)
+	h("POST /api/comfy/run", editor, s.comfyRun)
+	h("GET /api/clips/status", viewer, s.clipsStatus)
+	h("GET /api/clips/jobs", viewer, s.listClipJobs)
+	h("POST /api/clips/jobs", editor, s.startClips)
+	h("GET /api/clips/jobs/{id}", viewer, s.getClipJob)
+	h("GET /api/clips/file/{clipId}", viewer, s.clipFile)
+	h("GET /api/clips/thumb/{clipId}", viewer, s.clipThumb)
+
+	// discovery & leads
+	h("GET /api/discovery/niches", viewer, s.niches)
+	h("POST /api/discovery/run", editor, s.runDiscovery)
+	h("GET /api/discovery/runs", viewer, s.listRuns)
+	h("GET /api/discovery/runs/{id}", viewer, s.getRun)
+	h("GET /api/leads", viewer, s.leads)
+	h("GET /api/export/creators.csv", viewer, s.exportCreators)
+
+	// settings & system
+	h("GET /api/settings", viewer, s.getSettings)
+	h("PUT /api/settings", admin, s.putSettings)
+	h("GET /api/system", viewer, s.system)
+	h("GET /api/system/backup", admin, s.backup)
+	h("GET /api/system/update", viewer, s.checkUpdate)
+	h("POST /api/system/update", admin, s.installUpdate)
+	h("GET /api/integrations", viewer, s.integrations)
+
+	// YouTube publishing (OAuth)
+	h("GET /api/youtube/accounts", viewer, s.ytAccounts)
+	h("DELETE /api/youtube/accounts/{id}", admin, s.ytDisconnect)
+	h("GET /api/youtube/oauth/start", editor, s.ytOAuthStart)
+	h("GET /api/youtube/oauth/callback", public, s.ytOAuthCallback)
+
+	// static
+	s.mux.HandleFunc("GET /media/", s.serveMedia)
+	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			writeErr(w, http.StatusNotFound, "unknown endpoint %s %s", r.Method, r.URL.Path)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		s.serveWeb(w, r)
+	})
+}

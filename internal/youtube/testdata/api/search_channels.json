@@ -1,0 +1,14 @@
+{
+  "kind": "youtube#searchListResponse",
+  "etag": "s1",
+  "regionCode": "GR",
+  "pageInfo": { "totalResults": 1000000, "resultsPerPage": 3 },
+  "items": [
+    { "kind": "youtube#searchResult", "etag": "r1", "id": { "kind": "youtube#channel", "channelId": "UC9DGkZrmvWPk-yqLawxTcfQ" },
+      "snippet": { "publishedAt": "2014-01-10T09:12:44Z", "channelId": "UC9DGkZrmvWPk-yqLawxTcfQ", "title": "Άκης Πετρετζίκης", "description": "Συνταγές μαγειρικής", "thumbnails": { "high": { "url": "https://yt3.ggpht.com/akis=s800-c-k-c0x00ffffff-no-rj" } }, "channelTitle": "Άκης Πετρετζίκης", "liveBroadcastContent": "none", "publishTime": "2014-01-10T09:12:44Z" } },
+    { "kind": "youtube#searchResult", "etag": "r2", "id": { "kind": "youtube#channel", "channelId": "UCRQB92ym7BcpJnx5G3nC8EA" },
+      "snippet": { "publishedAt": "2016-03-02T18:00:00Z", "channelId": "UCRQB92ym7BcpJnx5G3nC8EA", "title": "LegitGamingGR", "description": "Gaming", "thumbnails": {}, "channelTitle": "LegitGamingGR", "liveBroadcastContent": "none" } },
+    { "kind": "youtube#searchResult", "etag": "r3", "id": { "kind": "youtube#channel", "channelId": "UC9DGkZrmvWPk-yqLawxTcfQ" },
+      "snippet": { "channelId": "UC9DGkZrmvWPk-yqLawxTcfQ", "title": "duplicate", "description": "", "thumbnails": {} } }
+  ]
+}

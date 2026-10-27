@@ -1,0 +1,15 @@
+{
+  "name": "Image to video (Stable Video Diffusion)",
+  "kind": "video",
+  "description": "Reference video workflow using only core ComfyUI nodes: animates a still (e.g. a generated thumbnail) into a short mp4 with Stable Video Diffusion XT. Needs svd_xt.safetensors in models/checkpoints.",
+  "defaults": {
+    "ckpt": "svd_xt.safetensors",
+    "width": 1024,
+    "height": 576,
+    "length": 25,
+    "motion": 127,
+    "fps": 8,
+    "steps": 20,
+    "cfg": 2.5
+  }
+}

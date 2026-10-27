@@ -1,0 +1,14 @@
+# Shared team server. First run:
+#   docker compose up -d
+#   docker compose exec kleos /app/kleos user add --email you@example.com --name "You" --password <secret> --data /data
+services:
+  kleos:
+    build: .
+    image: kleos-studio:latest
+    restart: unless-stopped
+    ports:
+      - "7654:7654"
+    volumes:
+      - kleos-data:/data
+volumes:
+  kleos-data:

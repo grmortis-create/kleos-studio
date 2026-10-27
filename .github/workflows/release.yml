@@ -1,0 +1,49 @@
+# Push a version tag (scripts/release.ps1 does it) and this workflow builds
+# Kleos Studio for every platform and publishes a GitHub Release. Running
+# studios find the release and update themselves (Settings -> Updates).
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web UI
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Test
+        run: go test -short ./...
+      - name: Build binaries
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          LDFLAGS="-s -w -X main.version=${VERSION} -X main.updateRepo=${GITHUB_REPOSITORY}"
+          mkdir -p out
+          build() { CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "$LDFLAGS" -o "out/$3" ./cmd/kleos; }
+          build windows amd64 kleos-windows-amd64.exe
+          build darwin  arm64 kleos-macos-arm64
+          build darwin  amd64 kleos-macos-amd64
+          build linux   amd64 kleos-linux-amd64
+          build linux   arm64 kleos-linux-arm64
+          (cd out && sha256sum kleos-* > checksums.txt)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "Kleos Studio $GITHUB_REF_NAME" --generate-notes

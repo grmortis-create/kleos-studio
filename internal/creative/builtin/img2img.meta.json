@@ -1,0 +1,15 @@
+{
+  "name": "Image to image (reference + denoise)",
+  "kind": "image",
+  "description": "img2img: LoadImage -> ImageScale (center crop to width x height) -> VAEEncode -> KSampler with denoise (0 = keep the reference, 1 = ignore it).",
+  "defaults": {
+    "negative": "blurry, lowres, jpeg artifacts, watermark, deformed, bad anatomy, garbled text",
+    "width": 1344,
+    "height": 768,
+    "steps": 30,
+    "cfg": 6,
+    "denoise": 0.6,
+    "sampler": "dpmpp_2m",
+    "scheduler": "karras"
+  }
+}

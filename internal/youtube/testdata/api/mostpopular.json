@@ -1,0 +1,11 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "mp",
+  "items": [
+    { "kind": "youtube#video", "etag": "m1", "id": "aaaaaaaaaa1", "snippet": { "publishedAt": "2026-10-26T10:00:00Z", "channelId": "UCRQB92ym7BcpJnx5G3nC8EA", "title": "Νέο gameplay", "channelTitle": "LegitGamingGR", "categoryId": "20", "liveBroadcastContent": "none" } },
+    { "kind": "youtube#video", "etag": "m2", "id": "aaaaaaaaaa2", "snippet": { "publishedAt": "2026-10-26T09:00:00Z", "channelId": "UC9DGkZrmvWPk-yqLawxTcfQ", "title": "Μουσακάς", "channelTitle": "Άκης Πετρετζίκης", "categoryId": "26", "liveBroadcastContent": "none" } },
+    { "kind": "youtube#video", "etag": "m3", "id": "aaaaaaaaaa3", "snippet": { "publishedAt": "2026-10-25T09:00:00Z", "channelId": "UCRQB92ym7BcpJnx5G3nC8EA", "title": "Άλλο gameplay", "channelTitle": "LegitGamingGR", "categoryId": "20", "liveBroadcastContent": "none" } }
+  ],
+  "nextPageToken": "CDIQAA",
+  "pageInfo": { "totalResults": 200, "resultsPerPage": 50 }
+}

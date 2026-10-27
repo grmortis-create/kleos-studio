@@ -1,0 +1,14 @@
+{
+  "name": "Text to image (SDXL / any checkpoint)",
+  "kind": "image",
+  "description": "Basic txt2img: CheckpointLoaderSimple -> CLIPTextEncode x2 -> EmptyLatentImage -> KSampler -> VAEDecode -> SaveImage. Works with any SD 1.5 / SDXL style checkpoint; 1344x768 is the SDXL-native 16:9 size.",
+  "defaults": {
+    "negative": "blurry, lowres, jpeg artifacts, watermark, deformed, bad anatomy, garbled text",
+    "width": 1344,
+    "height": 768,
+    "steps": 28,
+    "cfg": 6.5,
+    "sampler": "dpmpp_2m",
+    "scheduler": "karras"
+  }
+}

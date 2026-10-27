@@ -1,0 +1,63 @@
+{
+  "1": {
+    "class_type": "ImageOnlyCheckpointLoader",
+    "inputs": { "ckpt_name": "{{ckpt}}" },
+    "_meta": { "title": "SVD checkpoint" }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": { "image": "{{image}}" },
+    "_meta": { "title": "Start frame" }
+  },
+  "3": {
+    "class_type": "SVD_img2vid_Conditioning",
+    "inputs": {
+      "clip_vision": ["1", 1],
+      "init_image": ["2", 0],
+      "vae": ["1", 2],
+      "width": "{{width}}",
+      "height": "{{height}}",
+      "video_frames": "{{length}}",
+      "motion_bucket_id": "{{motion}}",
+      "fps": "{{fps}}",
+      "augmentation_level": 0
+    },
+    "_meta": { "title": "SVD conditioning" }
+  },
+  "4": {
+    "class_type": "VideoLinearCFGGuidance",
+    "inputs": { "model": ["1", 0], "min_cfg": 1 },
+    "_meta": { "title": "Linear CFG" }
+  },
+  "5": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": "{{seed}}",
+      "steps": "{{steps}}",
+      "cfg": "{{cfg}}",
+      "sampler_name": "euler",
+      "scheduler": "karras",
+      "denoise": 1,
+      "model": ["4", 0],
+      "positive": ["3", 0],
+      "negative": ["3", 1],
+      "latent_image": ["3", 2]
+    },
+    "_meta": { "title": "KSampler" }
+  },
+  "6": {
+    "class_type": "VAEDecode",
+    "inputs": { "samples": ["5", 0], "vae": ["1", 2] },
+    "_meta": { "title": "VAE Decode" }
+  },
+  "7": {
+    "class_type": "CreateVideo",
+    "inputs": { "images": ["6", 0], "fps": "{{fps}}" },
+    "_meta": { "title": "Create video" }
+  },
+  "8": {
+    "class_type": "SaveVideo",
+    "inputs": { "video": ["7", 0], "filename_prefix": "kleos/video", "format": "mp4", "codec": "h264" },
+    "_meta": { "title": "Save video" }
+  }
+}

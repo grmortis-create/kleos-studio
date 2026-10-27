@@ -1,0 +1,26 @@
+# runtime data (database, secrets, caches, generated media)
+data/
+*.db
+*.db-wal
+*.db-shm
+.secret.key
+
+# build output
+dist/
+web/dist/*
+!web/dist/.gitkeep
+*.exe
+kleos
+kleos-*
+
+# dependencies
+web/node_modules/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# local tooling
+graphify-out/

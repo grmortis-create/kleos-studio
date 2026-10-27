@@ -1,0 +1,101 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "vpool",
+  "items": [
+    {
+      "kind": "youtube#video", "etag": "v1", "id": "BuqjgtOVrLw",
+      "snippet": {
+        "publishedAt": "2026-10-24T11:00:08Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg",
+        "title": "ΕΞΟΡΚΙΣΜΟΣ με ένα ΚΙΝΗΤΟ στο The Conjuring!",
+        "description": "ΓΙΝΕ SUBSCRIBER ΣΤΟΥΣ UNBOXHOLICS ► https://www.youtube.com/Unboxholics\n\nInstagram ► https://www.instagram.com/unboxholics",
+        "thumbnails": {
+          "default": { "url": "https://i.ytimg.com/vi/BuqjgtOVrLw/default.jpg", "width": 120, "height": 90 },
+          "medium": { "url": "https://i.ytimg.com/vi/BuqjgtOVrLw/mqdefault.jpg", "width": 320, "height": 180 },
+          "high": { "url": "https://i.ytimg.com/vi/BuqjgtOVrLw/hqdefault.jpg", "width": 480, "height": 360 },
+          "standard": { "url": "https://i.ytimg.com/vi/BuqjgtOVrLw/sddefault.jpg", "width": 640, "height": 480 },
+          "maxres": { "url": "https://i.ytimg.com/vi/BuqjgtOVrLw/maxresdefault.jpg", "width": 1280, "height": 720 }
+        },
+        "channelTitle": "Unboxholics",
+        "tags": ["unboxholics", "the conjuring", "σακης καρπας"],
+        "categoryId": "24", "liveBroadcastContent": "none",
+        "defaultLanguage": "el", "defaultAudioLanguage": "el",
+        "localized": { "title": "ΕΞΟΡΚΙΣΜΟΣ με ένα ΚΙΝΗΤΟ στο The Conjuring!", "description": "..." }
+      },
+      "contentDetails": { "duration": "PT3H5M7S", "dimension": "2d", "definition": "hd", "caption": "false", "licensedContent": true, "contentRating": {}, "projection": "rectangular" },
+      "status": { "uploadStatus": "processed", "privacyStatus": "public", "license": "youtube", "embeddable": true, "publicStatsViewable": true, "madeForKids": false },
+      "statistics": { "viewCount": "206630", "likeCount": "5651", "favoriteCount": "0", "commentCount": "182" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v2", "id": "cNXONn-vWNc",
+      "snippet": {
+        "publishedAt": "2026-10-23T15:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg",
+        "title": "Όλη η αλήθεια για το iPhone Duo", "description": "Περιγραφή",
+        "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/cNXONn-vWNc/hqdefault.jpg", "width": 480, "height": 360 } },
+        "channelTitle": "Unboxholics", "categoryId": "28", "liveBroadcastContent": "none", "defaultAudioLanguage": "el"
+      },
+      "contentDetails": { "duration": "PT9M36S", "dimension": "2d", "definition": "hd", "caption": "true" },
+      "status": { "privacyStatus": "public", "madeForKids": false },
+      "statistics": { "viewCount": "352746", "likeCount": "14284", "commentCount": "6200" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v3", "id": "N56OT1KddAc",
+      "snippet": { "publishedAt": "2026-10-21T15:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg", "title": "Το τελευταίο μας αντίγραφο.", "description": "", "thumbnails": {}, "categoryId": "24", "liveBroadcastContent": "none" },
+      "contentDetails": { "duration": "PT16M55S", "caption": "false" },
+      "status": { "privacyStatus": "public", "madeForKids": false },
+      "statistics": { "viewCount": "278486", "commentCount": "1000" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v4", "id": "c5e4DK6XIEA",
+      "snippet": { "publishedAt": "2026-10-15T15:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg", "title": "Η Απαγορευμένη Εντολή", "description": "d", "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/c5e4DK6XIEA/hqdefault.jpg" } }, "tags": [], "categoryId": "20", "liveBroadcastContent": "none" },
+      "contentDetails": { "duration": "PT1H23M58S", "caption": "false" },
+      "status": { "privacyStatus": "public", "madeForKids": true },
+      "statistics": { "viewCount": "445584", "likeCount": "12446", "commentCount": "371" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v5", "id": "6L4cFhlTs-M",
+      "snippet": { "publishedAt": "2026-10-13T15:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg", "title": "Μας Άφησαν Ελεύθερους", "description": "d", "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/6L4cFhlTs-M/hqdefault.jpg" } }, "categoryId": "24", "liveBroadcastContent": "none" },
+      "contentDetails": { "duration": "PT49M56S", "caption": "false" },
+      "status": { "privacyStatus": "public", "madeForKids": false },
+      "statistics": { "viewCount": "429715", "likeCount": "15478", "commentCount": "395" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v6", "id": "LiveStrm001",
+      "snippet": { "publishedAt": "2026-10-25T18:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg", "title": "Horror Night LIVE", "description": "stream", "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/LiveStrm001/hqdefault_live.jpg" } }, "categoryId": "20", "liveBroadcastContent": "none" },
+      "contentDetails": { "duration": "PT4H2M1S", "caption": "false" },
+      "status": { "privacyStatus": "public", "madeForKids": false },
+      "statistics": { "viewCount": "120000", "likeCount": "4000", "commentCount": "10" },
+      "liveStreamingDetails": { "actualStartTime": "2026-10-25T18:00:12Z", "actualEndTime": "2026-10-25T22:02:13Z", "scheduledStartTime": "2026-10-25T18:00:00Z" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v7", "id": "Kxztsw2NGb4",
+      "snippet": { "publishedAt": "2026-10-24T09:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg", "title": "Ο Σάκης πήγε για επανέλεγχο! #shorts", "description": "", "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/Kxztsw2NGb4/hqdefault.jpg" } }, "categoryId": "24", "liveBroadcastContent": "none" },
+      "contentDetails": { "duration": "PT1M24S", "caption": "false" },
+      "status": { "privacyStatus": "public", "madeForKids": false },
+      "statistics": { "viewCount": "28045", "likeCount": "1362", "commentCount": "44" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v8", "id": "Premiere001",
+      "snippet": { "publishedAt": "2026-10-23T20:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg", "title": "Premiere video", "description": "premiered", "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/Premiere001/hqdefault.jpg" } }, "categoryId": "24", "liveBroadcastContent": "none" },
+      "contentDetails": { "duration": "PT21M3S", "caption": "false" },
+      "status": { "privacyStatus": "public", "madeForKids": false },
+      "statistics": { "viewCount": "50000", "likeCount": "2000", "commentCount": "99" },
+      "liveStreamingDetails": { "actualStartTime": "2026-10-23T20:00:01Z", "actualEndTime": "2026-10-23T20:21:04Z", "scheduledStartTime": "2026-10-23T20:00:00Z" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v9", "id": "Upcoming001",
+      "snippet": { "publishedAt": "2026-10-27T10:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg", "title": "Upcoming stream", "description": "", "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/Upcoming001/hqdefault_live.jpg" } }, "categoryId": "20", "liveBroadcastContent": "upcoming" },
+      "contentDetails": { "duration": "P0D", "caption": "false" },
+      "status": { "privacyStatus": "public", "madeForKids": false },
+      "statistics": { "viewCount": "0", "likeCount": "12", "commentCount": "0" },
+      "liveStreamingDetails": { "scheduledStartTime": "2026-10-30T18:00:00Z" }
+    },
+    {
+      "kind": "youtube#video", "etag": "v10", "id": "ShortClip01",
+      "snippet": { "publishedAt": "2026-10-22T09:00:00Z", "channelId": "UCjBCvQBVTh4XjPwtSMQNcFg", "title": "Trailer reaction (landscape, 2:50)", "description": "", "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/ShortClip01/hqdefault.jpg" } }, "categoryId": "1", "liveBroadcastContent": "none" },
+      "contentDetails": { "duration": "PT2M50S", "caption": "false" },
+      "status": { "privacyStatus": "public", "madeForKids": false },
+      "statistics": { "viewCount": "1500", "likeCount": "80", "commentCount": "5" }
+    }
+  ],
+  "pageInfo": { "totalResults": 10, "resultsPerPage": 10 }
+}

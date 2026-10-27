@@ -1,0 +1,67 @@
+{
+  "kind": "youtube#channelListResponse",
+  "etag": "Kp0pF8V3P3tYb2Wq0s6m1oG9b7U",
+  "pageInfo": { "totalResults": 3, "resultsPerPage": 5 },
+  "items": [
+    {
+      "kind": "youtube#channel",
+      "etag": "c1VvLhq6t2Qp0Jm3z8N4XnZfQ0A",
+      "id": "UCjBCvQBVTh4XjPwtSMQNcFg",
+      "snippet": {
+        "title": "Unboxholics",
+        "description": "TIME WELL WASTED.\nGaming | Tech | Cinema | Entertainment\nwww.unboxholics.com\nΓια συνεργασίες: business [at] unboxholics [dot] com",
+        "customUrl": "@unboxholics",
+        "publishedAt": "2012-07-23T05:19:02Z",
+        "thumbnails": {
+          "default": { "url": "https://yt3.ggpht.com/dGO1IqMD9GiAcqfEp1JyUQjw41WG7Me2aFYc6HBqpde4TAkRrxw6GecfVUpvS6ao1eq1eVRy4Q=s88-c-k-c0x00ffffff-no-rj", "width": 88, "height": 88 },
+          "medium": { "url": "https://yt3.ggpht.com/dGO1IqMD9GiAcqfEp1JyUQjw41WG7Me2aFYc6HBqpde4TAkRrxw6GecfVUpvS6ao1eq1eVRy4Q=s240-c-k-c0x00ffffff-no-rj", "width": 240, "height": 240 },
+          "high": { "url": "https://yt3.ggpht.com/dGO1IqMD9GiAcqfEp1JyUQjw41WG7Me2aFYc6HBqpde4TAkRrxw6GecfVUpvS6ao1eq1eVRy4Q=s800-c-k-c0x00ffffff-no-rj", "width": 800, "height": 800 }
+        },
+        "localized": { "title": "Unboxholics", "description": "TIME WELL WASTED." },
+        "country": "GR"
+      },
+      "contentDetails": { "relatedPlaylists": { "likes": "", "uploads": "UUjBCvQBVTh4XjPwtSMQNcFg" } },
+      "statistics": { "viewCount": "529741743", "subscriberCount": "1130000", "hiddenSubscriberCount": false, "videoCount": "1678" },
+      "brandingSettings": {
+        "channel": {
+          "title": "Unboxholics",
+          "description": "TIME WELL WASTED.",
+          "keywords": "Unboxholics uh karpas \"sakis karpas\" σακης \"σακης καρπας\" \"tech videos uh\" Unboxholics",
+          "unsubscribedTrailer": "cNXONn-vWNc",
+          "country": "GR"
+        },
+        "image": { "bannerExternalUrl": "https://yt3.googleusercontent.com/snm2heag3ERY9NGrNShXtQJMBTUhYrAkBMpiPAsqCMijp6kF0klQx9TNRT8Swd-hr7AYrGJY" }
+      }
+    },
+    {
+      "kind": "youtube#channel",
+      "etag": "s9Yt0r3Kq8hPz1ZbVv7nWm4XcJA",
+      "id": "UC9DGkZrmvWPk-yqLawxTcfQ",
+      "snippet": {
+        "title": "Άκης Πετρετζίκης",
+        "description": "Συνταγές μαγειρικής από τον Άκη Πετρετζίκη.",
+        "customUrl": "@akis_petretzikis",
+        "publishedAt": "2014-01-10T09:12:44Z",
+        "thumbnails": {
+          "default": { "url": "https://yt3.ggpht.com/akis=s88-c-k-c0x00ffffff-no-rj", "width": 88, "height": 88 },
+          "high": { "url": "https://yt3.ggpht.com/akis=s800-c-k-c0x00ffffff-no-rj", "width": 800, "height": 800 }
+        },
+        "country": "GR"
+      },
+      "statistics": { "viewCount": "405991167", "subscriberCount": "1220000", "hiddenSubscriberCount": false, "videoCount": "4155" }
+    },
+    {
+      "kind": "youtube#channel",
+      "etag": "h1dd3nSubsEtag000000000000A",
+      "id": "UCRQB92ym7BcpJnx5G3nC8EA",
+      "snippet": {
+        "title": "LegitGamingGR",
+        "description": "Gaming στα ελληνικά",
+        "customUrl": "@legitgaminggr",
+        "publishedAt": "2016-03-02T18:00:00Z",
+        "thumbnails": { "high": { "url": "https://yt3.ggpht.com/legit=s800-c-k-c0x00ffffff-no-rj", "width": 800, "height": 800 } }
+      },
+      "statistics": { "viewCount": "98765432", "subscriberCount": "0", "hiddenSubscriberCount": true, "videoCount": "2100" }
+    }
+  ]
+}
