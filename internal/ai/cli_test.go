@@ -145,6 +145,9 @@ func TestSafeArg(t *testing.T) {
 }
 
 func TestResolveNpmShim(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("npm .cmd shims (and node.exe) exist only on Windows")
+	}
 	dir := t.TempDir()
 	script := filepath.Join(dir, "node_modules", "@openai", "codex", "bin", "codex.js")
 	if err := os.MkdirAll(filepath.Dir(script), 0o755); err != nil {
