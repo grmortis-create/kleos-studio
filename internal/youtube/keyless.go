@@ -1118,7 +1118,10 @@ func (c *Client) isShortURL(ctx context.Context, id string) (bool, error) {
 func (c *Client) klListVideos(ctx context.Context, channelID string, opts ListOptions) ([]model.Video, error) {
 	max := opts.Max
 	tabs := []string{tabVideos}
-	if opts.IncludeShorts {
+	if opts.ShortsOnly {
+		opts.IncludeShorts = true
+		tabs = []string{tabShorts}
+	} else if opts.IncludeShorts {
 		tabs = append(tabs, tabShorts)
 	}
 	if opts.IncludeLive {
@@ -1185,6 +1188,9 @@ func (c *Client) klListVideos(ctx context.Context, channelID string, opts ListOp
 		}
 		for _, it := range rss {
 			if !opts.IncludeShorts && it.Short {
+				continue
+			}
+			if opts.ShortsOnly && !it.Short {
 				continue
 			}
 			cands = append(cands, cand{it, "rss"})
@@ -1264,6 +1270,9 @@ func (c *Client) klListVideos(ctx context.Context, channelID string, opts ListOp
 			continue
 		}
 		if !opts.IncludeShorts && d.v.IsShort {
+			continue
+		}
+		if opts.ShortsOnly && !d.v.IsShort {
 			continue
 		}
 		out = append(out, d.v)

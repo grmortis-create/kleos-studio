@@ -7,6 +7,7 @@ package model
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -104,8 +105,9 @@ type ChannelScores struct {
 	Channel        float64      `json:"channel"` // channel-level element (about, links, branding, cadence)
 	ChannelElement ElementScore `json:"channelElement"`
 	VideosAnalyzed int          `json:"videosAnalyzed"`
-	IssueCount     int          `json:"issueCount"` // failing checks over all videos
-	TopIssues      []IssueAgg   `json:"topIssues"`  // sorted by impact * count
+	Content        string       `json:"content,omitempty"` // what the last audit read: videos | shorts | both
+	IssueCount     int          `json:"issueCount"`        // failing checks over all videos
+	TopIssues      []IssueAgg   `json:"topIssues"`         // sorted by impact * count
 	Distribution   []int        `json:"distribution"`
 	// Distribution has 10 buckets: index i counts videos with overall in [i+1, i+2).
 }
@@ -290,7 +292,9 @@ type Creator struct {
 	UploadsPerWeek float64       `json:"uploadsPerWeek"`
 	LastUploadAt   *time.Time    `json:"lastUploadAt,omitempty"`
 	MedianViews    int64         `json:"medianViews"`
-	OwnerID        int64         `json:"ownerId"` // team member responsible
+	OwnerID        int64         `json:"ownerId"`                // team member responsible
+	AuditContent   string        `json:"auditContent,omitempty"` // videos | shorts | both ("" = studio default)
+	AuditVideos    int           `json:"auditVideos,omitempty"`  // uploads per audit (0 = studio default)
 	LastAuditAt    *time.Time    `json:"lastAuditAt,omitempty"`
 	CreatedAt      time.Time     `json:"createdAt"`
 	UpdatedAt      time.Time     `json:"updatedAt"`
@@ -599,6 +603,26 @@ type APIToken struct {
 // Discovery (Greek Radar)
 // ---------------------------------------------------------------------------
 
+// Audit content: which uploads an audit or a scan reads.
+const (
+	ContentVideos = "videos" // long-form videos only
+	ContentShorts = "shorts" // Shorts only
+	ContentBoth   = "both"   // long-form videos and Shorts
+)
+
+// NormalizeContent returns ContentVideos, ContentShorts, ContentBoth or "".
+func NormalizeContent(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "videos", "video", "long", "longform", "long-form", "normal":
+		return ContentVideos
+	case "shorts", "short":
+		return ContentShorts
+	case "both", "all", "mixed":
+		return ContentBoth
+	}
+	return ""
+}
+
 // DiscoveryParams configures one discovery run.
 type DiscoveryParams struct {
 	Keywords         []string `json:"keywords"`        // free search terms (Greek or Greeklish)
@@ -608,6 +632,7 @@ type DiscoveryParams struct {
 	MaxSubs          int64    `json:"maxSubs"`          // 0 = no limit
 	MaxChannels      int      `json:"maxChannels"`      // stop after N new channels
 	VideosPerChannel int      `json:"videosPerChannel"` // quick audit depth (default 8)
+	Content          string   `json:"content"`          // videos | shorts | both (default both)
 	MinGreekRatio    float64  `json:"minGreekRatio"`    // 0-1 (default 0.35)
 	ActiveWithinDays int      `json:"activeWithinDays"` // last upload within N days (0 = any)
 }

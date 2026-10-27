@@ -7,9 +7,11 @@ import { cn, num, pct } from '@/lib/format'
 import type { Settings } from '@/lib/types'
 import { Badge, Card, CardBody, CardHeader, Field, IconButton, Progress, Select, Skeleton, Switch, Tooltip } from '@/components/ui'
 import { SecretInput } from '@/components/aihub/shared'
+import { ContentPicker, asContent } from '@/components/domain'
+import { AUDIT_CONTENT, contentCount } from '@/lib/meta'
 import { Callout, ExtLink, FormCard, SaveBar, SettingsSection, Steps, useIsAdmin, useSettingsForm } from './shared'
 
-const KEYS = ['youtubeMode', 'region', 'language', 'videosPerAudit', 'includeShorts', 'checkLinks', 'autoReauditHours'] as const
+const KEYS = ['youtubeMode', 'region', 'language', 'videosPerAudit', 'auditContent', 'checkLinks', 'autoReauditHours'] as const
 
 const MODES: { value: Settings['youtubeMode']; label: string; icon: ReactNode; text: string }[] = [
   {
@@ -149,9 +151,9 @@ export function YouTubeTab() {
   }
 
   const videoOpts = withCurrent(
-    [15, 30, 50, 100, 150, 200].map((v) => ({ value: String(v), label: `${v} newest videos` })),
+    [15, 30, 50, 100, 150, 200].map((v) => ({ value: String(v), label: `${contentCount(v, d.auditContent)} (newest)` })),
     String(d.videosPerAudit),
-    (v) => `${v} newest videos`,
+    (v) => `${contentCount(Number(v), d.auditContent)} (newest)`,
   )
   const reauditOpts = withCurrent(
     [
@@ -312,7 +314,7 @@ export function YouTubeTab() {
                 ariaLabel="Content language"
               />
             </Field>
-            <Field label="Videos per audit">
+            <Field label="Uploads per audit">
               <Select value={String(d.videosPerAudit)} onChange={(v) => f.set({ videosPerAudit: Number(v) })} options={videoOpts} disabled={!admin} ariaLabel="Videos per audit" />
             </Field>
             <Field label="Automatic re-audit" hint="Re-reads tracked creators in the background.">
@@ -326,13 +328,14 @@ export function YouTubeTab() {
             </Field>
           </div>
           <div className="space-y-4 border-t border-line pt-4">
-            <Switch
-              checked={d.includeShorts}
-              onChange={(v) => f.set({ includeShorts: v })}
-              disabled={!admin}
-              label="Include Shorts"
-              hint="Shorts are scored with Shorts-specific rules (e.g. links in Shorts descriptions are not clickable)."
-            />
+            <Field
+              label="What to audit"
+              hint={`${AUDIT_CONTENT[asContent(d.auditContent)].hint} Default for new creators and for creators without their own choice. Shorts are scored with Shorts-specific rules (e.g. links in Shorts descriptions are not clickable).`}
+            >
+              <div className={cn(!admin && 'pointer-events-none opacity-60')}>
+                <ContentPicker value={asContent(d.auditContent)} onChange={(v) => f.set({ auditContent: v })} />
+              </div>
+            </Field>
             <Switch
               checked={d.checkLinks}
               onChange={(v) => f.set({ checkLinks: v })}

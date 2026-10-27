@@ -48,6 +48,9 @@ export interface IssueAgg {
   fix: string
 }
 
+/** Which uploads an audit or a Radar scan reads. */
+export type AuditContent = 'videos' | 'shorts' | 'both'
+
 export interface ChannelScores {
   overall: number
   band: Band
@@ -59,6 +62,8 @@ export interface ChannelScores {
   channel: number
   channelElement: ElementScore
   videosAnalyzed: number
+  /** What the last audit read. Missing for audits made before the choice existed. */
+  content?: AuditContent
   issueCount: number
   topIssues: IssueAgg[]
   distribution: number[]
@@ -184,6 +189,9 @@ export interface Creator {
   lastUploadAt?: string
   medianViews: number
   ownerId: number
+  /** Remembered audit plan for this creator ('' / 0 = studio default). */
+  auditContent?: AuditContent | ''
+  auditVideos?: number
   lastAuditAt?: string
   createdAt: string
   updatedAt: string
@@ -425,6 +433,7 @@ export interface DiscoveryParams {
   maxSubs: number
   maxChannels: number
   videosPerChannel: number
+  content: AuditContent
   minGreekRatio: number
   activeWithinDays: number
 }
@@ -678,6 +687,7 @@ export interface Settings {
   language: string
   videosPerAudit: number
   includeShorts: boolean
+  auditContent: AuditContent
   checkLinks: boolean
   autoReauditHours: number
   weights: { title: number; thumbnail: number; description: number; tags: number; links: number }

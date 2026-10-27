@@ -298,6 +298,23 @@ func TestKeylessListVideosWithShorts(t *testing.T) {
 	}
 }
 
+func TestKeylessListVideosShortsOnly(t *testing.T) {
+	newFake(t)
+	c := New(Config{Mode: "keyless"})
+	vids, err := c.ListVideos(context.Background(), fakeChannel, ListOptions{Max: 6, ShortsOnly: true, SkipComments: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vids) == 0 {
+		t.Fatal("expected Shorts")
+	}
+	for _, v := range vids {
+		if !v.IsShort {
+			t.Errorf("%s is not a Short", v.ID)
+		}
+	}
+}
+
 func TestKeylessRSSFallback(t *testing.T) {
 	f := newFake(t)
 	c := New(Config{Mode: "keyless"})

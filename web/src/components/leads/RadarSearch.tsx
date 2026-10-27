@@ -4,7 +4,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Flame, Play, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { cn, compact, num } from '@/lib/format'
+import { contentCount } from '@/lib/meta'
 import type { DiscoveryParams, Niche } from '@/lib/types'
+import { ContentPicker, asContent } from '@/components/domain'
 import { Button, Card, CardBody, CardHeader, Input, Segmented, Skeleton, Slider, Switch, TagInput, Tooltip } from '@/components/ui'
 import { parseCount, useNiches } from './shared'
 
@@ -16,6 +18,7 @@ export const DEFAULT_PARAMS: DiscoveryParams = {
   maxSubs: 500_000,
   maxChannels: 25,
   videosPerChannel: 8,
+  content: 'both',
   minGreekRatio: 0.35,
   activeWithinDays: 90,
 }
@@ -31,7 +34,8 @@ export function normalizeParams(p: Partial<DiscoveryParams> | null | undefined):
     minSubs: Math.max(0, Number(v.minSubs) || 0),
     maxSubs: Math.max(0, Number(v.maxSubs) || 0),
     maxChannels: Math.min(100, Math.max(5, Number(v.maxChannels) || 25)),
-    videosPerChannel: [5, 8, 12, 20].includes(Number(v.videosPerChannel)) ? Number(v.videosPerChannel) : 8,
+    videosPerChannel: [5, 8, 12, 20, 30].includes(Number(v.videosPerChannel)) ? Number(v.videosPerChannel) : 8,
+    content: asContent(v.content),
     minGreekRatio: Math.min(1, Math.max(0, Number(v.minGreekRatio) || 0)),
     activeWithinDays: [0, 30, 90, 180].includes(Number(v.activeWithinDays)) ? Number(v.activeWithinDays) : 0,
   }
@@ -235,13 +239,22 @@ export function SearchBuilder({
           </div>
 
           <div>
-            <div className="mb-2 text-[12.5px] font-medium text-fg-2">Videos audited per channel</div>
-            <Segmented
-              value={String(value.videosPerChannel)}
-              onChange={(v) => set('videosPerChannel', Number(v))}
-              options={['5', '8', '12', '20'].map((v) => ({ value: v, label: v }))}
-            />
-            <p className="mt-1.5 text-[12px] text-fg-3">More videos = steadier scores, slower scan.</p>
+            <div className="mb-2 text-[12.5px] font-medium text-fg-2">Uploads audited per channel</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <ContentPicker value={value.content} onChange={(v) => set('content', v)} />
+              <Segmented
+                value={String(value.videosPerChannel)}
+                onChange={(v) => set('videosPerChannel', Number(v))}
+                options={['5', '8', '12', '20', '30'].map((v) => ({ value: v, label: v }))}
+              />
+            </div>
+            <p className="mt-1.5 text-[12px] text-fg-3">
+              {value.content === 'shorts'
+                ? 'Only Shorts are scored. Channels without Shorts get no video score.'
+                : value.content === 'videos'
+                  ? 'Only long-form videos are scored. Shorts and live streams are skipped.'
+                  : 'The newest uploads of both kinds. More uploads = steadier scores, slower scan.'}
+            </p>
           </div>
 
           <div>
@@ -277,7 +290,7 @@ export function SearchBuilder({
           <div className="text-[12.5px] text-fg-3">
             <span className="font-semibold text-fg tabular">{num(queries.length)}</span> searches
             {value.includeTrending && ' + trending'} · up to <span className="font-semibold text-fg tabular">{value.maxChannels}</span> channels ×{' '}
-            {value.videosPerChannel} videos
+            {contentCount(value.videosPerChannel, value.content)}
             {runningCount > 0 && <span className="ml-2 text-fg-2">· {runningCount} scan{runningCount === 1 ? '' : 's'} already running</span>}
           </div>
           <Tooltip content={disabledReason}>

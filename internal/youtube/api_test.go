@@ -152,6 +152,26 @@ func TestAPIListVideosFiltersAndFallback(t *testing.T) {
 	}
 }
 
+func TestAPIListVideosShortsOnly(t *testing.T) {
+	newFake(t) // no UUSH playlist in the fake -> UU + keep only Shorts
+	c := apiClient("api")
+	vids, err := c.ListVideos(context.Background(), fakeChannel, ListOptions{Max: 30, ShortsOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vids) == 0 {
+		t.Fatal("expected the Short from the uploads playlist")
+	}
+	for _, v := range vids {
+		if !v.IsShort {
+			t.Errorf("%s is not a Short", v.ID)
+		}
+	}
+	if vids[0].ID != "Kxztsw2NGb4" {
+		t.Errorf("got %s", vids[0].ID)
+	}
+}
+
 func TestAPIGetVideoAndResolve(t *testing.T) {
 	newFake(t)
 	c := apiClient("api")

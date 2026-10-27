@@ -168,8 +168,10 @@ func (c *Client) suspendAPI(err error) {
 type ListOptions struct {
 	Max           int  // newest N uploads (default 30)
 	IncludeShorts bool // include Shorts
-	IncludeLive   bool // include live streams / premieres
-	Progress      func(done, total int)
+	// ShortsOnly lists only Shorts (IncludeShorts is implied).
+	ShortsOnly  bool
+	IncludeLive bool // include live streams / premieres
+	Progress    func(done, total int)
 	// SkipComments skips the keyless comment-count lookup (one extra request
 	// per video); Comments stays 0. The Data API always returns comments.
 	SkipComments bool

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +91,37 @@ func TestSettingsSecretsAreMasked(t *testing.T) {
 	call(t, c, "PUT", ts.URL+"/api/settings", map[string]any{"youtubeApiKey": "••••1234"})
 	if svc.Settings.Get().YouTubeAPIKey != "AIzaSECRET1234" {
 		t.Fatal("masked value overwrote the secret")
+	}
+}
+
+func TestAuditContentChoice(t *testing.T) {
+	ts, svc := newServer(t)
+	c := ts.Client()
+	if got := svc.Settings.Get().AuditContent; got != model.ContentBoth {
+		t.Fatalf("default audit content = %q", got)
+	}
+	if code, body := call(t, c, "PUT", ts.URL+"/api/settings", map[string]any{"auditContent": "videos"}); code != 200 {
+		t.Fatalf("save settings = %d %s", code, body)
+	}
+	if s := svc.Settings.Get(); s.AuditContent != model.ContentVideos || s.IncludeShorts {
+		t.Fatalf("settings: content=%q includeShorts=%v", s.AuditContent, s.IncludeShorts)
+	}
+
+	cr := &model.Creator{ChannelID: "UCabcdefghijklmnopqrstuv", Title: "Test", Tracked: true}
+	if err := svc.Store.SaveCreator(t.Context(), cr); err != nil {
+		t.Fatal(err)
+	}
+	code, body := call(t, c, "PATCH", ts.URL+"/api/creators/"+strconv.FormatInt(cr.ID, 10), map[string]any{"auditContent": "short", "auditVideos": 12})
+	if code != 200 {
+		t.Fatalf("patch = %d %s", code, body)
+	}
+	got, _ := svc.Store.GetCreator(t.Context(), cr.ID)
+	if got.AuditContent != model.ContentShorts || got.AuditVideos != 12 {
+		t.Fatalf("creator plan = %q %d", got.AuditContent, got.AuditVideos)
+	}
+	call(t, c, "PATCH", ts.URL+"/api/creators/"+strconv.FormatInt(cr.ID, 10), map[string]any{"auditContent": "", "auditVideos": 0})
+	if got, _ := svc.Store.GetCreator(t.Context(), cr.ID); got.AuditContent != "" || got.AuditVideos != 0 {
+		t.Fatalf("plan not reset: %q %d", got.AuditContent, got.AuditVideos)
 	}
 }
 

@@ -22,7 +22,8 @@ type Settings struct {
 	Region         string `json:"region"`      // GR
 	Language       string `json:"language"`    // el
 	VideosPerAudit int    `json:"videosPerAudit"`
-	IncludeShorts  bool   `json:"includeShorts"`
+	IncludeShorts  bool   `json:"includeShorts"` // kept in sync with AuditContent
+	AuditContent   string `json:"auditContent"`  // videos | shorts | both: default for audits
 	CheckLinks     bool   `json:"checkLinks"`
 	AutoReauditHrs int    `json:"autoReauditHours"` // 0 = off
 
@@ -72,6 +73,7 @@ func Defaults() Settings {
 		Language:         "el",
 		VideosPerAudit:   30,
 		IncludeShorts:    true,
+		AuditContent:     "both",
 		CheckLinks:       true,
 		AutoReauditHrs:   24,
 		Weights:          scoring.DefaultWeights(),
@@ -125,6 +127,16 @@ func fill(s *Settings) {
 	if s.ArenaTargets == nil {
 		s.ArenaTargets = []model.AITarget{}
 	}
+	switch s.AuditContent {
+	case "videos", "shorts", "both":
+	default:
+		if s.IncludeShorts {
+			s.AuditContent = "both"
+		} else {
+			s.AuditContent = "videos"
+		}
+	}
+	s.IncludeShorts = s.AuditContent != "videos"
 	if s.VideosPerAudit <= 0 {
 		s.VideosPerAudit = d.VideosPerAudit
 	}

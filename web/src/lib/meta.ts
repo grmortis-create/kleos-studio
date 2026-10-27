@@ -9,7 +9,7 @@ import {
   Tv,
   type LucideIcon,
 } from 'lucide-react'
-import type { Element, PipelineStatus, Task, VideoElement } from './types'
+import type { AuditContent, Element, PipelineStatus, Task, VideoElement } from './types'
 
 export interface ElementMeta {
   key: Element
@@ -95,6 +95,18 @@ export const TASKS: Record<Task, { label: string; description: string; needsVide
   outreach: { label: 'Outreach e-mail', description: 'Personal pitch based on the audit', needsVideo: false },
   shorts_metadata: { label: 'Shorts metadata', description: 'Title, description and tags for a Short', needsVideo: false },
   judge: { label: 'Judge', description: 'A model ranks the answers', needsVideo: false },
+}
+
+export const AUDIT_CONTENT: Record<AuditContent, { label: string; noun: string; hint: string }> = {
+  videos: { label: 'Videos', noun: 'long videos', hint: 'Long-form uploads only. Shorts and live streams are skipped.' },
+  shorts: { label: 'Shorts', noun: 'Shorts', hint: 'Shorts only, scored with the Shorts rules.' },
+  both: { label: 'Both', noun: 'uploads', hint: 'The newest uploads of both kinds, mixed by date.' },
+}
+
+/** "30 long videos", "12 Shorts", "30 uploads". */
+export function contentCount(n: number, content?: AuditContent | ''): string {
+  const k = content && content in AUDIT_CONTENT ? (content as AuditContent) : 'both'
+  return `${n} ${AUDIT_CONTENT[k].noun}`
 }
 
 export const NICHE_COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s7)']

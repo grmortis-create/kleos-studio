@@ -47,6 +47,9 @@ func Defaults(p *model.DiscoveryParams) {
 	if p.MinGreekRatio <= 0 {
 		p.MinGreekRatio = 0.35
 	}
+	if p.Content = model.NormalizeContent(p.Content); p.Content == "" {
+		p.Content = model.ContentBoth
+	}
 }
 
 // Queries expands niches and keywords into search queries (deduplicated).
@@ -254,7 +257,7 @@ func (s *Service) evaluate(ctx context.Context, c candidate, p model.DiscoveryPa
 		return 0, false
 	}
 	checkLinks := true
-	audited, err := s.audit.AuditCreator(ctx, cr.ID, audit.Options{MaxVideos: p.VideosPerChannel, CheckLinks: &checkLinks, SkipChannel: true, SkipComments: true}, nil)
+	audited, err := s.audit.AuditCreator(ctx, cr.ID, audit.Options{MaxVideos: p.VideosPerChannel, Content: p.Content, CheckLinks: &checkLinks, SkipChannel: true, SkipComments: true}, nil)
 	if err != nil {
 		log.Printf("discovery: audit %s: %v", cr.Title, err)
 		_ = s.st.DeleteCreator(ctx, cr.ID)

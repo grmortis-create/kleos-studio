@@ -80,7 +80,26 @@ type addCreatorReq struct {
 	Labels   []string        `json:"labels"`
 	Goals    *model.FixGoals `json:"goals"`
 	Audit    *bool           `json:"audit"`
-	Videos   int             `json:"videos"`
+	Videos   int             `json:"videos"`  // uploads to audit (remembered for re-audits)
+	Content  string          `json:"content"` // videos | shorts | both (remembered for re-audits)
+}
+
+// rememberPlan stores the audit size and content type the user chose for c.
+func (s *Server) rememberPlan(r *http.Request, c *model.Creator, videos int, content string) {
+	content = model.NormalizeContent(content)
+	if videos > 200 {
+		videos = 200
+	}
+	if (videos <= 0 || videos == c.AuditVideos) && (content == "" || content == c.AuditContent) {
+		return
+	}
+	if videos > 0 {
+		c.AuditVideos = videos
+	}
+	if content != "" {
+		c.AuditContent = content
+	}
+	_ = s.Store.SaveCreator(r.Context(), c)
 }
 
 func (s *Server) addCreator(w http.ResponseWriter, r *http.Request) {
@@ -101,9 +120,10 @@ func (s *Server) addCreator(w http.ResponseWriter, r *http.Request) {
 	if !existed {
 		s.activity(r, "creator.added", "Added "+c.Title, c.ID, "")
 	}
+	s.rememberPlan(r, c, in.Videos, in.Content)
 	resp := map[string]any{"creator": c, "existed": existed}
 	if in.Audit == nil || *in.Audit {
-		job := s.startAudit(r, c, audit.Options{MaxVideos: in.Videos})
+		job := s.startAudit(r, c, audit.Options{})
 		resp["job"] = job
 	}
 	ok(w, resp)
@@ -147,6 +167,9 @@ type patchCreatorReq struct {
 	Category *string              `json:"category"`
 	OwnerID  *int64               `json:"ownerId"`
 	Emails   []string             `json:"emails"`
+	// Audit plan: 0 / "" = studio default.
+	AuditVideos  *int    `json:"auditVideos"`
+	AuditContent *string `json:"auditContent"`
 }
 
 func (s *Server) patchCreator(w http.ResponseWriter, r *http.Request) {
@@ -211,6 +234,12 @@ func (s *Server) patchCreator(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Emails != nil {
 		c.Emails = in.Emails
+	}
+	if in.AuditVideos != nil {
+		c.AuditVideos = min(max(*in.AuditVideos, 0), 200)
+	}
+	if in.AuditContent != nil {
+		c.AuditContent = model.NormalizeContent(*in.AuditContent)
 	}
 	if err := s.Store.SaveCreator(r.Context(), c); err != nil {
 		fail(w, err)
@@ -295,7 +324,8 @@ func (s *Server) auditCreator(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		MaxVideos int `json:"maxVideos"`
+		MaxVideos int    `json:"maxVideos"`
+		Content   string `json:"content"` // videos | shorts | both
 	}
 	_ = decode(r, &in)
 	c, err := s.Store.GetCreator(r.Context(), id)
@@ -303,7 +333,8 @@ func (s *Server) auditCreator(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	ok(w, s.startAudit(r, c, audit.Options{MaxVideos: in.MaxVideos}))
+	s.rememberPlan(r, c, in.MaxVideos, in.Content)
+	ok(w, s.startAudit(r, c, audit.Options{}))
 }
 
 func (s *Server) rescoreCreator(w http.ResponseWriter, r *http.Request) {

@@ -174,11 +174,58 @@ func repairSocials(c *model.Creator, videos []model.Video) {
 
 // Options controls an audit.
 type Options struct {
-	MaxVideos     int   // 0 = settings default
-	IncludeShorts *bool // nil = settings default
-	CheckLinks    *bool // nil = settings default
-	SkipChannel   bool  // do not refresh channel metadata
-	SkipComments  bool  // keyless: skip the per-video comment count request (faster quick audits)
+	MaxVideos    int    // 0 = creator preference, then settings default
+	Content      string // videos | shorts | both; "" = creator preference, then settings default
+	CheckLinks   *bool  // nil = settings default
+	SkipChannel  bool   // do not refresh channel metadata
+	SkipComments bool   // keyless: skip the per-video comment count request (faster quick audits)
+}
+
+// Plan returns how many uploads an audit of c reads, and which kind.
+func Plan(c *model.Creator, set settings.Settings, opts Options) (max int, content string) {
+	max = opts.MaxVideos
+	if max <= 0 {
+		max = c.AuditVideos
+	}
+	if max <= 0 {
+		max = set.VideosPerAudit
+	}
+	if max > 200 {
+		max = 200
+	}
+	content = model.NormalizeContent(opts.Content)
+	if content == "" {
+		content = model.NormalizeContent(c.AuditContent)
+	}
+	if content == "" {
+		content = model.NormalizeContent(set.AuditContent)
+	}
+	if content == "" {
+		content = model.ContentBoth
+	}
+	return max, content
+}
+
+// ListFor maps a content choice to YouTube list options.
+func ListFor(content string, max int) youtube.ListOptions {
+	switch content {
+	case model.ContentVideos:
+		return youtube.ListOptions{Max: max}
+	case model.ContentShorts:
+		return youtube.ListOptions{Max: max, IncludeShorts: true, ShortsOnly: true}
+	}
+	return youtube.ListOptions{Max: max, IncludeShorts: true}
+}
+
+// ContentNoun names the uploads of a content choice for progress messages.
+func ContentNoun(content string) string {
+	switch content {
+	case model.ContentVideos:
+		return "long videos"
+	case model.ContentShorts:
+		return "Shorts"
+	}
+	return "uploads"
 }
 
 // AuditCreator refreshes and scores a creator. It returns the updated creator.
@@ -202,23 +249,17 @@ func (s *Service) AuditCreator(ctx context.Context, id int64, opts Options, prog
 		mergeChannel(c, ch)
 	}
 
-	max := opts.MaxVideos
-	if max <= 0 {
-		max = set.VideosPerAudit
+	max, content := Plan(c, set, opts)
+	noun := ContentNoun(content)
+	progress(0.06, "Listing "+noun)
+	lo := ListFor(content, max)
+	lo.SkipComments = opts.SkipComments
+	lo.Progress = func(done, total int) {
+		if total > 0 {
+			progress(0.06+0.36*float64(done)/float64(total), fmt.Sprintf("Reading %s %d/%d", noun, done, total))
+		}
 	}
-	shorts := set.IncludeShorts
-	if opts.IncludeShorts != nil {
-		shorts = *opts.IncludeShorts
-	}
-	progress(0.06, "Listing uploads")
-	videos, err := yt.ListVideos(ctx, c.ChannelID, youtube.ListOptions{
-		Max: max, IncludeShorts: shorts, SkipComments: opts.SkipComments,
-		Progress: func(done, total int) {
-			if total > 0 {
-				progress(0.06+0.36*float64(done)/float64(total), fmt.Sprintf("Reading videos %d/%d", done, total))
-			}
-		},
-	})
+	videos, err := yt.ListVideos(ctx, c.ChannelID, lo)
 	if err != nil {
 		return nil, fmt.Errorf("list videos: %w", err)
 	}
@@ -274,6 +315,7 @@ func (s *Service) AuditCreator(ctx context.Context, id int64, opts Options, prog
 	enrich(c, videos)
 	repairSocials(c, videos)
 	s.score(c, videos, health, set.Weights)
+	c.Scores.Content = content
 	c.LastAuditAt = &now
 
 	progress(0.94, "Saving")
@@ -286,7 +328,7 @@ func (s *Service) AuditCreator(ctx context.Context, id int64, opts Options, prog
 	_ = s.st.AddSnapshot(ctx, snapshotOf(c))
 	s.InvalidateContext(c.ID)
 	s.hub.Publish(jobs.Event{Type: "creator", Data: map[string]any{"id": c.ID}})
-	progress(1, fmt.Sprintf("Audited %d videos - score %.1f", len(videos), c.Scores.Overall))
+	progress(1, fmt.Sprintf("Audited %d %s - score %.1f", len(videos), noun, c.Scores.Overall))
 	return c, nil
 }
 
@@ -532,10 +574,13 @@ func (s *Service) Rescore(ctx context.Context, id int64) (*model.Creator, error)
 	if err != nil {
 		return nil, err
 	}
+	videos = lastAuditSet(c, videos)
 	health := s.linkHealth(ctx, c, videos, false)
 	enrich(c, videos)
 	repairSocials(c, videos)
+	content := c.Scores.Content
 	s.score(c, videos, health, s.cfg.Get().Weights)
+	c.Scores.Content = content
 	if err := s.st.SaveVideos(ctx, videos); err != nil {
 		return nil, err
 	}
@@ -545,6 +590,35 @@ func (s *Service) Rescore(ctx context.Context, id int64) (*model.Creator, error)
 	s.InvalidateContext(id)
 	s.hub.Publish(jobs.Event{Type: "creator", Data: map[string]any{"id": c.ID}})
 	return c, nil
+}
+
+// lastAuditSet keeps the stored videos that the last audit read: the same kind
+// (long-form, Shorts or both) and at most the same number, newest first.
+// Older uploads from earlier, larger or different audits stay in the store but
+// do not change the channel score.
+func lastAuditSet(c *model.Creator, videos []model.Video) []model.Video {
+	if c.Scores.Content == "" {
+		return videos // audited before the content choice existed
+	}
+	out := make([]model.Video, 0, len(videos))
+	for _, v := range videos {
+		switch c.Scores.Content {
+		case model.ContentVideos:
+			if v.IsShort {
+				continue
+			}
+		case model.ContentShorts:
+			if !v.IsShort {
+				continue
+			}
+		}
+		out = append(out, v)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].PublishedAt.After(out[j].PublishedAt) })
+	if n := c.Scores.VideosAnalyzed; n > 0 && len(out) > n {
+		out = out[:n]
+	}
+	return out
 }
 
 // RefreshVideo re-reads one video from YouTube, re-analyzes and re-scores it.

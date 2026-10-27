@@ -4,12 +4,12 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BadgeCheck, Bot, Check, Cpu, MonitorPlay, Plus, Terminal } from 'lucide-react'
+import { BadgeCheck, Bot, Check, Clapperboard, Cpu, Layers, MonitorPlay, Play, Plus, Terminal } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ago, cn, compact, duration, truncate } from '@/lib/format'
 import { trackJob } from '@/lib/live'
-import { providerColor } from '@/lib/meta'
-import type { AIProvider, AITarget, Creator, FixGoals, Video } from '@/lib/types'
+import { AUDIT_CONTENT, contentCount, providerColor } from '@/lib/meta'
+import type { AIProvider, AITarget, AuditContent, Creator, FixGoals, Video } from '@/lib/types'
 import { Avatar, Badge, Button, Checkbox, Dialog, Field, Input, Segmented, Select, Tooltip } from './ui'
 import { ScorePill } from './score'
 
@@ -166,12 +166,122 @@ export function YouTubePreview({
 /* Add creator                                                         */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* Audit plan: how many uploads, and which kind                         */
+/* ------------------------------------------------------------------ */
+
+const CONTENT_ICON: Record<AuditContent, ReactNode> = {
+  videos: <MonitorPlay className="size-3.5" />,
+  shorts: <Clapperboard className="size-3.5" />,
+  both: <Layers className="size-3.5" />,
+}
+
+/** Videos / Shorts / Both. */
+export function ContentPicker({ value, onChange, size }: { value: AuditContent; onChange: (v: AuditContent) => void; size?: 'sm' | 'md' }) {
+  return (
+    <Segmented
+      size={size}
+      value={value}
+      onChange={onChange}
+      options={(Object.keys(AUDIT_CONTENT) as AuditContent[]).map((k) => ({ value: k, label: AUDIT_CONTENT[k].label, icon: CONTENT_ICON[k] }))}
+    />
+  )
+}
+
+export function asContent(v: unknown, fallback: AuditContent = 'both'): AuditContent {
+  return v === 'videos' || v === 'shorts' || v === 'both' ? v : fallback
+}
+
+const COUNT_CHOICES = [10, 15, 30, 50, 100, 150, 200]
+
+function countOptions(current: number, content: AuditContent) {
+  const values = COUNT_CHOICES.includes(current) ? COUNT_CHOICES : [...COUNT_CHOICES, current].sort((a, b) => a - b)
+  return values.map((v) => ({ value: String(v), label: contentCount(v, content) }))
+}
+
+/** The studio defaults for new audits (Settings -> YouTube). */
+function useAuditDefaults() {
+  const s = useQuery({ queryKey: ['settings'], queryFn: api.settings, staleTime: 60_000 })
+  return { videos: s.data?.videosPerAudit || 30, content: asContent(s.data?.auditContent, s.data?.includeShorts === false ? 'videos' : 'both') }
+}
+
+/** Count + content fields used by the add and re-audit dialogs. */
+function AuditPlanFields({
+  videos,
+  content,
+  onVideos,
+  onContent,
+}: {
+  videos: number
+  content: AuditContent
+  onVideos: (v: number) => void
+  onContent: (v: AuditContent) => void
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+      <Field label="What to audit" hint={AUDIT_CONTENT[content].hint}>
+        <ContentPicker value={content} onChange={onContent} />
+      </Field>
+      <Field label="How many" hint="Newest first">
+        <Select value={String(videos)} onChange={(v) => onVideos(Number(v))} options={countOptions(videos, content)} ariaLabel="Uploads to audit" />
+      </Field>
+    </div>
+  )
+}
+
+/** Re-audit a creator with a chosen plan. The plan is remembered for the next re-audits. */
+export function ReauditDialog({
+  creator: c,
+  open,
+  onOpenChange,
+  onStart,
+  busy,
+}: {
+  creator: Pick<Creator, 'title' | 'auditContent' | 'auditVideos' | 'scores'>
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  onStart: (plan: { maxVideos: number; content: AuditContent }) => void
+  busy?: boolean
+}) {
+  const d = useAuditDefaults()
+  const [videos, setVideos] = useState(30)
+  const [content, setContent] = useState<AuditContent>('both')
+  useEffect(() => {
+    if (!open) return
+    setVideos(c.auditVideos || d.videos)
+    setContent(asContent(c.auditContent || c.scores?.content, d.content))
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  const last = c.scores?.videosAnalyzed ? contentCount(c.scores.videosAnalyzed, c.scores.content) : ''
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Audit ${c.title}`}
+      description={`Choose which uploads to read. The studio remembers this choice for the next re-audits of this creator.${last ? ` Last audit: ${last}.` : ''}`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="brand" loading={busy} icon={<Play className="size-4" />} onClick={() => onStart({ maxVideos: videos, content })}>
+            Audit {contentCount(videos, content)}
+          </Button>
+        </>
+      }
+    >
+      <AuditPlanFields videos={videos} content={content} onVideos={setVideos} onContent={setContent} />
+    </Dialog>
+  )
+}
+
 const defaultGoals: FixGoals = { titles: true, descriptions: true, tags: true, thumbnails: true, links: true, channel: false, priority: 'normal' }
 
 export function AddCreatorDialog({ open, onOpenChange, asLead = false }: { open: boolean; onOpenChange: (v: boolean) => void; asLead?: boolean }) {
   const [input, setInput] = useState('')
   const [goals, setGoals] = useState<FixGoals>(defaultGoals)
-  const [videos, setVideos] = useState('30')
+  const defaults = useAuditDefaults()
+  const [videos, setVideos] = useState(30)
+  const [content, setContent] = useState<AuditContent>('both')
   const [mode, setMode] = useState<'client' | 'lead'>(asLead ? 'lead' : 'client')
   const qc = useQueryClient()
   const nav = useNavigate()
@@ -180,8 +290,10 @@ export function AddCreatorDialog({ open, onOpenChange, asLead = false }: { open:
       setInput('')
       setGoals(defaultGoals)
       setMode(asLead ? 'lead' : 'client')
+      setVideos(defaults.videos)
+      setContent(defaults.content)
     }
-  }, [open, asLead])
+  }, [open, asLead]) // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
     mutationFn: () =>
       api.addCreator({
@@ -190,7 +302,8 @@ export function AddCreatorDialog({ open, onOpenChange, asLead = false }: { open:
         status: mode === 'client' ? 'client' : 'lead',
         goals,
         audit: true,
-        videos: Number(videos) || 30,
+        videos,
+        content,
       }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['creators'] })
@@ -254,7 +367,8 @@ export function AddCreatorDialog({ open, onOpenChange, asLead = false }: { open:
             {g('channel', 'Channel page')}
           </div>
         </Field>
-        <div className="grid grid-cols-2 gap-4">
+        <AuditPlanFields videos={videos} content={content} onVideos={setVideos} onContent={setContent} />
+        <div className="sm:max-w-60">
           <Field label="Priority">
             <Select
               value={goals.priority}
@@ -265,13 +379,6 @@ export function AddCreatorDialog({ open, onOpenChange, asLead = false }: { open:
                 { value: 'high', label: 'High' },
                 { value: 'urgent', label: 'Urgent' },
               ]}
-            />
-          </Field>
-          <Field label="Videos to audit" hint="Newest uploads">
-            <Select
-              value={videos}
-              onChange={setVideos}
-              options={['15', '30', '50', '100'].map((v) => ({ value: v, label: `${v} videos` }))}
             />
           </Field>
         </div>

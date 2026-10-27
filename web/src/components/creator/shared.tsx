@@ -9,7 +9,7 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/format'
 import { trackJob, useJobs } from '@/lib/live'
 import { ELEMENTS, STATUS } from '@/lib/meta'
-import type { Creator, Element, FixGoals, Job, PipelineStatus, Video, VideoElement } from '@/lib/types'
+import type { AuditContent, Creator, Element, FixGoals, Job, PipelineStatus, Video, VideoElement } from '@/lib/types'
 import { Badge, Button, Dialog, Progress } from '@/components/ui'
 
 /* ------------------------------------------------------------------ */
@@ -201,7 +201,7 @@ export function JobLine({ job, className, compact }: { job: Job; className?: str
 export function useReaudit() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (c: Pick<Creator, 'id' | 'title'>) => api.auditCreator(c.id),
+    mutationFn: (c: Pick<Creator, 'id' | 'title'> & { plan?: { maxVideos?: number; content?: AuditContent } }) => api.auditCreator(c.id, c.plan),
     onSuccess: (job, c) => {
       trackJob(job, { success: `Audit of ${c.title} finished` })
       toast.message(`Auditing ${c.title}`, { description: 'Progress shows live; the profile refreshes when it ends.' })

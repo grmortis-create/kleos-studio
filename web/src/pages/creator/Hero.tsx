@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowRight, CalendarDays, ChevronDown, FileText, Globe, Languages, MonitorPlay, Play, RefreshCw, Tag, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarDays, ChevronDown, FileText, Globe, Languages, MonitorPlay, Play, RefreshCw, SlidersHorizontal, Tag, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ago, channelUrl, compact, date, num } from '@/lib/format'
-import { ALL_ELEMENTS, ELEMENTS, PIPELINE, STATUS } from '@/lib/meta'
+import { ALL_ELEMENTS, ELEMENTS, PIPELINE, STATUS, contentCount } from '@/lib/meta'
 import type { Creator, Element, Job, PipelineStatus } from '@/lib/types'
 import { Avatar, Badge, Button, Card, IconButton, Menu, Select, Skeleton, Tooltip } from '@/components/ui'
 import { BandBadge, Delta, ElementRow, ScoreRing } from '@/components/score'
+import { ReauditDialog } from '@/components/domain'
 import {
   ConfirmDialog,
   GOALS,
@@ -149,6 +150,7 @@ export function CreatorHero({ creator: c, onTab }: { creator: Creator; onTab: Go
   const auditJob = jobs.find((j) => j.type === 'audit') ?? jobs[0]
   const reaudit = useReaudit()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [planOpen, setPlanOpen] = useState(false)
 
   const status = useMutation({
     mutationFn: (s: PipelineStatus) => api.patchCreator(c.id, { status: s }),
@@ -296,6 +298,11 @@ export function CreatorHero({ creator: c, onTab }: { creator: Creator; onTab: Go
             >
               {auditJob ? 'Auditing…' : 'Re-audit'}
             </Button>
+            <Tooltip content="Audit options: long videos, Shorts or both, and how many">
+              <IconButton label="Audit options" size="sm" variant="secondary" disabled={Boolean(auditJob)} onClick={() => setPlanOpen(true)}>
+                <SlidersHorizontal className="size-3.5" />
+              </IconButton>
+            </Tooltip>
             <Menu
               align="start"
               trigger={
@@ -313,7 +320,7 @@ export function CreatorHero({ creator: c, onTab }: { creator: Creator; onTab: Go
                 YouTube
               </Button>
             </a>
-            <span className="ml-auto text-[12px] text-fg-3">{hasAudit(c) ? `Audited ${ago(c.lastAuditAt)}` : ''}</span>
+            <span className="ml-auto text-[12px] text-fg-3">{hasAudit(c) ? `Audited ${ago(c.lastAuditAt)} · ${contentCount(c.scores?.videosAnalyzed ?? 0, c.scores?.content)}` : ''}</span>
             <IconButton label="Delete creator" size="sm" variant="ghost" className="hover:text-critical-text" onClick={() => setConfirmDelete(true)}>
               <Trash2 className="size-4" />
             </IconButton>
@@ -329,6 +336,13 @@ export function CreatorHero({ creator: c, onTab }: { creator: Creator; onTab: Go
         </div>
       )}
 
+      <ReauditDialog
+        creator={c}
+        open={planOpen}
+        onOpenChange={setPlanOpen}
+        busy={reaudit.isPending}
+        onStart={(plan) => reaudit.mutate({ ...c, plan }, { onSuccess: () => setPlanOpen(false) })}
+      />
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}

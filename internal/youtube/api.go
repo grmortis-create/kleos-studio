@@ -397,7 +397,12 @@ func (c *Client) apiListVideos(ctx context.Context, channelID string, opts ListO
 	uploads := "UU" + channelID[2:]
 	playlist := uploads
 	longOnly := false
-	if !opts.IncludeShorts && !opts.IncludeLive {
+	shortsList := false
+	if opts.ShortsOnly {
+		opts.IncludeShorts = true
+		// UUSH = the channel's Shorts only.
+		playlist, shortsList = "UUSH"+channelID[2:], true
+	} else if !opts.IncludeShorts && !opts.IncludeLive {
 		// UULF = long-form uploads only (no Shorts, no streams): saves filtering.
 		playlist, longOnly = "UULF"+channelID[2:], true
 	}
@@ -412,8 +417,8 @@ func (c *Client) apiListVideos(ctx context.Context, channelID string, opts ListO
 		}
 		err := c.apiGet(ctx, "playlistItems.list", "playlistItems", q, &pl)
 		if err != nil {
-			if longOnly && errors.Is(err, ErrNotFound) && pages == 0 {
-				playlist, longOnly, pageToken = uploads, false, ""
+			if (longOnly || shortsList) && errors.Is(err, ErrNotFound) && pages == 0 {
+				playlist, longOnly, shortsList, pageToken = uploads, false, false, ""
 				pages = -1
 				continue
 			}
@@ -439,7 +444,13 @@ func (c *Client) apiListVideos(ctx context.Context, channelID string, opts ListO
 		for i, av := range raw {
 			vids[i] = videoFromAPI(av)
 		}
-		c.refineAPIVideos(ctx, raw, vids, longOnly)
+		if shortsList {
+			for i := range vids {
+				vids[i].IsShort = true
+			}
+		} else {
+			c.refineAPIVideos(ctx, raw, vids, longOnly)
+		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -451,6 +462,9 @@ func (c *Client) apiListVideos(ctx context.Context, channelID string, opts ListO
 				continue
 			}
 			if !opts.IncludeShorts && v.IsShort {
+				continue
+			}
+			if opts.ShortsOnly && !v.IsShort {
 				continue
 			}
 			out = append(out, v)

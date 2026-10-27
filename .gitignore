@@ -25,3 +25,4 @@ Thumbs.db
 # local tooling
 graphify-out/
 .studio-uploads/
+*.tsbuildinfo

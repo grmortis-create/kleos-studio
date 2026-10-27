@@ -110,6 +110,11 @@ type (
 	creatorID struct {
 		CreatorID int64 `json:"creatorId" jsonschema:"Kleos creator id (from list_creators)"`
 	}
+	auditArgs struct {
+		CreatorID int64  `json:"creatorId" jsonschema:"Kleos creator id (from list_creators)"`
+		MaxVideos int    `json:"maxVideos,omitempty" jsonschema:"uploads to read (default: the creator's last choice, else the studio setting)"`
+		Content   string `json:"content,omitempty" jsonschema:"videos (long-form only), shorts (Shorts only) or both; default: the creator's last choice"`
+	}
 	listVideos struct {
 		CreatorID int64  `json:"creatorId" jsonschema:"Kleos creator id"`
 		Sort      string `json:"sort,omitempty" jsonschema:"newest (default), score (worst first), -score, -views"`
@@ -140,6 +145,8 @@ type (
 	addCreator struct {
 		Input   string `json:"input" jsonschema:"channel URL, @handle or channel id"`
 		Tracked *bool  `json:"tracked,omitempty" jsonschema:"add to the workspace (default true) or as a lead (false)"`
+		Videos  int    `json:"videos,omitempty" jsonschema:"uploads to audit (default: the studio setting, e.g. 30)"`
+		Content string `json:"content,omitempty" jsonschema:"videos (long-form only), shorts (Shorts only) or both (default: the studio setting)"`
 	}
 	leads struct {
 		Status   string  `json:"status,omitempty" jsonschema:"pipeline status filter"`
@@ -322,8 +329,8 @@ func Run(ctx context.Context, baseURL, token, version string) error {
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "audit_creator", Description: "Re-read a creator's channel and videos from YouTube and re-score everything. Returns a job id."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, a creatorID) (*mcp.CallToolResult, any, error) {
-			raw, err := c.do(ctx, "POST", fmt.Sprintf("/api/creators/%d/audit", a.CreatorID), map[string]any{})
+		func(ctx context.Context, _ *mcp.CallToolRequest, a auditArgs) (*mcp.CallToolResult, any, error) {
+			raw, err := c.do(ctx, "POST", fmt.Sprintf("/api/creators/%d/audit", a.CreatorID), map[string]any{"maxVideos": a.MaxVideos, "content": a.Content})
 			if err != nil {
 				return nil, nil, err
 			}

@@ -83,6 +83,7 @@ export interface AddCreatorInput {
   goals?: T.FixGoals
   audit?: boolean
   videos?: number
+  content?: T.AuditContent
 }
 
 export interface PatchCreatorInput {
@@ -197,7 +198,7 @@ export const api = {
   creator: (id: number) => get<T.Creator>(`/api/creators/${id}`),
   patchCreator: (id: number, p: PatchCreatorInput) => patch<T.Creator>(`/api/creators/${id}`, p),
   deleteCreator: (id: number) => del<{ ok: boolean }>(`/api/creators/${id}`),
-  auditCreator: (id: number, maxVideos?: number) => post<T.Job>(`/api/creators/${id}/audit`, { maxVideos }),
+  auditCreator: (id: number, plan: { maxVideos?: number; content?: T.AuditContent } = {}) => post<T.Job>(`/api/creators/${id}/audit`, plan),
   rescoreCreator: (id: number) => post<T.Creator>(`/api/creators/${id}/rescore`),
   creatorVideos: (id: number, p: { sort?: string; shorts?: 0 | 1; limit?: number; full?: 1 } = {}) =>
     get<T.Video[]>(`/api/creators/${id}/videos${qs(p)}`),
