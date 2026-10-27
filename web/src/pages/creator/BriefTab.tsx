@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileText,
   Lightbulb,
+  Link2,
   Send,
   Sparkles,
   Trash2,
@@ -311,6 +312,7 @@ function BriefDetail({ id, onDeleted }: { id: number; onDeleted: () => void }) {
   const job = useJob(q.data?.jobId)
   const [copied, copy] = useCopy()
   const [confirm, setConfirm] = useState(false)
+  const [relinking, setRelinking] = useState(false)
   const qc = useQueryClient()
   if (q.isLoading) return <Skeleton className="h-96" />
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
@@ -384,6 +386,28 @@ function BriefDetail({ id, onDeleted }: { id: number; onDeleted: () => void }) {
                 { label: 'English HTML', icon: <FileText />, onSelect: () => window.open(api.briefUrl(b.id, 'en', true), '_self') },
               ]}
             />
+            <Button
+              variant="ghost"
+              icon={<Link2 className="size-4" />}
+              loading={relinking}
+              onClick={async () => {
+                setRelinking(true)
+                try {
+                  const r = await api.relinkBrief(b.id)
+                  qc.setQueryData(['brief', b.id], r.brief)
+                  qc.invalidateQueries({ queryKey: ['briefs', b.creatorId] })
+                  toast.success(r.changes ? `Social links updated (${r.changes} changes)` : 'Social links are already correct', {
+                    description: 'Accounts are now full links, so YouTube shows the clickable platform buttons.',
+                  })
+                } catch (e) {
+                  toast.error('Could not update the links', { description: (e as Error).message })
+                } finally {
+                  setRelinking(false)
+                }
+              }}
+            >
+              Fix social links
+            </Button>
             <Button variant="ghost" icon={<Copy className="size-4" />} onClick={() => copy(b.summary)}>
               {copied ? 'Copied' : 'Copy summary'}
             </Button>

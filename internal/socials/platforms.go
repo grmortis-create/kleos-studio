@@ -270,7 +270,7 @@ func Classify(rawURL string) (platform, handle string) {
 	if isEmailLike(rawURL) {
 		return model.PlatEmail, emailAddr(rawURL)
 	}
-	p, ok := parse(rawURL)
+	p, ok := parse(Unwrap(rawURL))
 	if !ok {
 		return model.PlatOther, ""
 	}
@@ -581,6 +581,7 @@ func Normalize(rawURL string) string {
 	if isEmailLike(raw) {
 		return "mailto:" + emailAddr(raw)
 	}
+	raw = Unwrap(raw)
 	p, ok := parse(raw)
 	if !ok {
 		return raw

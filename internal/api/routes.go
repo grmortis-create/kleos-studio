@@ -60,6 +60,7 @@ func (s *Server) routes() {
 	h("GET /api/briefs/{id}", viewer, s.getBrief)
 	h("DELETE /api/briefs/{id}", editor, s.deleteBrief)
 	h("GET /api/briefs/{id}/view", viewer, s.viewBrief)
+	h("POST /api/briefs/{id}/relink", editor, s.relinkBrief)
 
 	// videos & scoring
 	h("GET /api/videos/{id}", viewer, s.getVideo)

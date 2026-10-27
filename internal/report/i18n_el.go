@@ -122,6 +122,8 @@ var rulesEL = map[string]greekRule{
 		"Αντικαταστήστε τα παλιά social links με τα επίσημα (χρησιμοποιήστε το Fix links)."},
 	"links.broken": {"Χωρίς σπασμένα links",
 		"Αφαιρέστε ή ενημερώστε τα σπασμένα links."},
+	"links.plain_handles": {"Socials ως πλήρη links (με κουμπί)",
+		"Γράψτε κάθε λογαριασμό ως πλήρες link, π.χ. Instagram: https://www.instagram.com/όνομα - τότε το YouTube δείχνει το κουμπί του Instagram."},
 	"links.above_fold": {"Βασικό link στις πρώτες ορατές γραμμές",
 		"Βάλτε το πιο σημαντικό link στη 2η ή 3η γραμμή της περιγραφής."},
 	"links.consistency": {"Ενιαία ενότητα socials",

@@ -288,6 +288,11 @@ var ruleDefs = []ruleDef{
 		Rationale: "A link-in-bio page adds an extra tap before the destination; YouTube descriptions have room for direct links.",
 		Pass:      "A Linktree-style link is accompanied by direct links to the main platforms.",
 		Sources:   src(srcDescTips)}, "Add direct links to your top 2-3 platforms next to the Linktree."},
+	{model.Rule{ID: "links.plain_handles", Element: model.ElLinks, Label: "Socials as full links (clickable)", Impact: model.ImpactHigh, Weight: 10,
+		Rationale: "YouTube turns full links to Instagram, TikTok, Facebook, X and other platforms into clickable buttons with the platform icon ('[icon] / name'). " +
+			"A handle written as plain text ('Instagram: name', 'IG @name') is not clickable and gets no button, so viewers have to search for the account themselves.",
+		Pass:    "Every social account in the description is a full link, e.g. https://www.instagram.com/name.",
+		Sources: src(srcExtLinks)}, "Write each account as a full link, e.g. Instagram: https://www.instagram.com/name."},
 	{model.Rule{ID: "links.email", Element: model.ElLinks, Label: "Business e-mail", Impact: model.ImpactLow, Weight: 5,
 		Rationale: "Brands look for a contact e-mail in the description or About section.",
 		Pass:      "A business e-mail is in the description (or at least on the channel).",

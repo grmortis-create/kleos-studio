@@ -152,22 +152,24 @@ func (s *Service) Resolve(ctx context.Context, input string, opts AddOptions) (c
 	return ch, false, nil
 }
 
-// defaultSocials builds the canonical profile from official About links.
+// defaultSocials builds the canonical profile from official About links
+// (redirect wrappers and tracking codes removed).
 func defaultSocials(links []model.SocialLink) model.SocialProfile {
-	p := model.SocialProfile{}
-	for _, l := range links {
-		plat := l.Platform
-		if plat == "" {
-			plat, _ = socials.Classify(l.URL)
-		}
-		if plat == "" || plat == model.PlatOther || plat == model.PlatYouTube {
-			continue
-		}
-		if _, ok := p[plat]; !ok {
-			p[plat] = l.URL
-		}
-	}
+	p, _ := socials.CleanProfile(model.SocialProfile{}, links, nil)
 	return p
+}
+
+// repairSocials cleans the canonical socials (wrapped / tracked links, links
+// stored under the wrong platform) and fills missing platforms from About
+// links and from handles the creator writes as plain text.
+func repairSocials(c *model.Creator, videos []model.Video) {
+	descs := make([]string, 0, len(videos))
+	for i := range videos {
+		descs = append(descs, videos[i].Description)
+	}
+	if p, changed := socials.CleanProfile(c.Socials, c.Links, descs); changed {
+		c.Socials = p
+	}
 }
 
 // Options controls an audit.
@@ -270,9 +272,7 @@ func (s *Service) AuditCreator(ctx context.Context, id int64, opts Options, prog
 
 	progress(0.86, "Scoring")
 	enrich(c, videos)
-	if len(c.Socials) == 0 {
-		c.Socials = defaultSocials(c.Links)
-	}
+	repairSocials(c, videos)
 	s.score(c, videos, health, set.Weights)
 	c.LastAuditAt = &now
 
@@ -534,6 +534,7 @@ func (s *Service) Rescore(ctx context.Context, id int64) (*model.Creator, error)
 	}
 	health := s.linkHealth(ctx, c, videos, false)
 	enrich(c, videos)
+	repairSocials(c, videos)
 	s.score(c, videos, health, s.cfg.Get().Weights)
 	if err := s.st.SaveVideos(ctx, videos); err != nil {
 		return nil, err

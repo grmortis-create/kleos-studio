@@ -215,6 +215,7 @@ export const api = {
   ) => post<{ brief: T.Brief; job: T.Job }>(`/api/creators/${creatorId}/briefs`, b),
   brief: (id: number) => get<T.Brief>(`/api/briefs/${id}`),
   deleteBrief: (id: number) => del<{ ok: boolean }>(`/api/briefs/${id}`),
+  relinkBrief: (id: number) => post<{ brief: T.Brief; changes: number }>(`/api/briefs/${id}/relink`),
   briefUrl: (id: number, lang?: 'el' | 'en', download = false) =>
     `/api/briefs/${id}/view${qs({ lang, download: download ? 1 : undefined })}`,
   reportUrl: (id: number, lang?: 'el' | 'en', download = false) =>

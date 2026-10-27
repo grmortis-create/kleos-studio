@@ -14,6 +14,7 @@ import (
 	"kleos/internal/jobs"
 	"kleos/internal/model"
 	"kleos/internal/report"
+	"kleos/internal/socials"
 	"kleos/internal/store"
 )
 
@@ -211,6 +212,11 @@ func (s *Server) createBrief(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) runBrief(ctx context.Context, ctl *jobs.Ctl, b *model.Brief, c *model.Creator, picked []model.Video,
 	target model.AITarget, instructions, user string) (any, error) {
+	// Re-score first: it repairs the creator's official socials (wrapped or
+	// plain-text links), so the AI and the link fix use the correct accounts.
+	if fresh, err := s.Audit.Rescore(ctx, c.ID); err == nil {
+		c = fresh
+	}
 	tc, err := s.loadTaskContext(ctx, c.ID, "", false)
 	if err != nil {
 		return nil, err
@@ -502,4 +508,75 @@ func briefSummary(b *model.Brief) string {
 		s += fmt.Sprintf(" With the same changes on every video, the channel score is estimated to go from %.1f to %.1f.", chB, chA)
 	}
 	return s
+}
+
+// relinkBrief re-applies the social-link fix to the "after" descriptions of a
+// brief (no new AI call): plain-text handles become clickable links, wrapped
+// or tracked links are cleaned and missing official socials are added. Scores,
+// fixed checks, projection and summary are recomputed.
+func (s *Server) relinkBrief(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt(r, "id")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ctx := r.Context()
+	b, err := s.Store.GetBrief(ctx, id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	// Re-scoring also repairs the creator's canonical socials first.
+	c, err := s.Audit.Rescore(ctx, b.CreatorID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	linked := 0
+	for i := range b.Items {
+		it := &b.Items[i]
+		if it.Error != "" {
+			continue
+		}
+		// Start from the AI's own text (unless the brief kept the original
+		// description), so earlier link fixes do not pile up.
+		src := it.After.Description
+		var sg *model.Suggestion
+		if it.SuggestionID != 0 && it.After.Description != it.Before.Description {
+			if s0, err := s.Store.GetSuggestion(ctx, it.SuggestionID); err == nil && strings.TrimSpace(s0.Content.Description) != "" {
+				sg, src = s0, s0.Content.Description
+			}
+		}
+		fixed := socials.Fix(src, c.Socials, nil, b.Language)
+		if sg != nil && fixed.Description != sg.Content.Description {
+			sg.Content.Description = fixed.Description
+			_ = s.Store.SaveSuggestion(ctx, sg)
+		}
+		linked += len(fixed.Linked) + len(fixed.Added) + len(fixed.Cleaned) + len(fixed.Replaced)
+		base := audit.Draft{CreatorID: c.ID, VideoID: it.VideoID}
+		before, err := s.Audit.Preview(ctx, base)
+		if err != nil {
+			continue
+		}
+		desc := fixed.Description
+		title := it.After.Title
+		after := base
+		after.Title, after.Description, after.Tags = &title, &desc, it.After.Tags
+		as, err := s.Audit.Preview(ctx, after)
+		if err != nil {
+			continue
+		}
+		it.Before.Scores = scoreMap(before)
+		it.After.Description = desc
+		it.After.Scores = scoreMap(as)
+		it.Improvements = improvedChecks(before, as)
+	}
+	b.ChannelBefore, b.ChannelAfter = projectChannel(c, b.Items)
+	b.Summary = briefSummary(b)
+	if err := s.Store.SaveBrief(ctx, b); err != nil {
+		fail(w, err)
+		return
+	}
+	s.activity(r, "brief.relinked", fmt.Sprintf("Updated the social links of a brief for %s (%d link changes)", c.Title, linked), c.ID, "")
+	ok(w, map[string]any{"brief": b, "changes": linked})
 }

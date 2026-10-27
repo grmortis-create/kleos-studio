@@ -273,6 +273,22 @@ func scoreLinks(v *model.Video, ctx *Context, p *prepared, a *analysis) model.El
 		e.add("links.linktree", 1, model.CheckPass, "Direct social links", "")
 	}
 
+	// --- accounts written as plain text ("Instagram: name") are not clickable
+	if plain := socials.FindPlainHandles(v.Description); len(plain) > 0 {
+		ex := plain[0]
+		label := socials.PlatformLabel(ex.Platform)
+		link := socials.CanonicalURL(ex.Platform, ex.Handle)
+		ratio := 0.0
+		if len(plain) == 1 {
+			ratio = 0.3
+		}
+		e.add("links.plain_handles", ratio, model.CheckFail,
+			fmt.Sprintf("%d account(s) written as plain text, e.g. '%s: %s' - not clickable, YouTube shows no %s button", len(plain), ex.Label, ex.Handle, label),
+			fmt.Sprintf("Write the full link, e.g. %s: %s - YouTube then shows the clickable %s button. 'Fix all descriptions' does it for every video.", label, link, label))
+	} else if !short {
+		e.add("links.plain_handles", 1, model.CheckPass, "Social accounts are written as full links", "")
+	}
+
 	// --- business e-mail
 	channelEmail := false
 	if ctx.Creator != nil && len(ctx.Creator.Emails) > 0 {
