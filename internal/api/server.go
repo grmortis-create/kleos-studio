@@ -45,10 +45,13 @@ type Deps struct {
 	DataDir   string
 	MediaDir  string
 	Version   string
-	BaseURL   string // e.g. http://127.0.0.1:7654
-	Exe       string // path of the running binary (for MCP config snippets)
-	StartedAt time.Time
-	Exposed   bool // listening beyond loopback (LAN / server): open mode is limited to loopback clients
+	// PreviousVersion is the version of the last run when it was different
+	// (the studio was updated); "" otherwise.
+	PreviousVersion string
+	BaseURL         string // e.g. http://127.0.0.1:7654
+	Exe             string // path of the running binary (for MCP config snippets)
+	StartedAt       time.Time
+	Exposed         bool // listening beyond loopback (LAN / server): open mode is limited to loopback clients
 
 	Updater    *update.Updater
 	UpdateRepo func() string // GitHub repository used for updates

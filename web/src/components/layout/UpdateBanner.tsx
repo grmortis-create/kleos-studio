@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Sparkles, X } from 'lucide-react'
 import { api } from '@/lib/api'
 
-/** Thin banner when a new release is available (from the 6-hourly check). */
+/** Thin banner when a new release is available (from the hourly check). */
 export function UpdateBanner() {
   const [hidden, setHidden] = useState<string | null>(null)
   const q = useQuery({ queryKey: ['update'], queryFn: () => api.checkUpdate(true), staleTime: 30 * 60_000, refetchInterval: 30 * 60_000, retry: false })

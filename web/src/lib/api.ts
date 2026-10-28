@@ -169,7 +169,7 @@ export interface PublishInput {
 
 export const api = {
   // auth & team
-  health: () => get<{ ok: boolean; version: string }>('/api/health'),
+  health: () => get<{ ok: boolean; version: string; previous?: string }>('/api/health'),
   me: () => get<T.Me>('/api/auth/me'),
   login: (email: string, password: string) => post<{ user: T.User }>('/api/auth/login', { email, password }),
   logout: () => post<{ ok: boolean }>('/api/auth/logout'),

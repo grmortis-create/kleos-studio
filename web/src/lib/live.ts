@@ -144,6 +144,33 @@ function invalidateFor(qc: QueryClient, type: string, data: any) {
   }
 }
 
+// The server version this page was loaded with. A different version in a
+// later "hello" means the studio was updated and restarted in the background.
+let pageVersion = ''
+let reloadShown = false
+
+function onHello(data: string) {
+  let v = ''
+  try {
+    v = (JSON.parse(data) as { version?: string }).version ?? ''
+  } catch {
+    return
+  }
+  if (!v) return
+  if (!pageVersion) {
+    pageVersion = v
+    return
+  }
+  if (v !== pageVersion && !reloadShown) {
+    reloadShown = true
+    toast.success(`Kleos Studio was updated to ${v}`, {
+      description: 'Reload the page to use the new version.',
+      duration: Infinity,
+      action: { label: 'Reload', onClick: () => window.location.reload() },
+    })
+  }
+}
+
 /** Mount once (in the app shell). */
 export function useLiveEvents() {
   const qc = useQueryClient()
@@ -155,8 +182,9 @@ export function useLiveEvents() {
     const connect = () => {
       if (closed) return
       es = new EventSource('/api/events')
-      es.addEventListener('hello', () => {
+      es.addEventListener('hello', (e) => {
         retry = 1000
+        onHello((e as MessageEvent).data)
       })
       es.addEventListener('job', (e) => {
         const j = JSON.parse((e as MessageEvent).data) as Job

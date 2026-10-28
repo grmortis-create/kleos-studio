@@ -27,6 +27,7 @@ import { Avatar, IconButton, Kbd, Menu, Tooltip } from '@/components/ui'
 import { CommandPalette } from './CommandPalette'
 import { JobsButton } from './JobsPanel'
 import { UpdateBanner } from './UpdateBanner'
+import { WhatsNew } from './WhatsNew'
 import { Logo } from './Logo'
 
 interface NavItem {
@@ -137,6 +138,7 @@ export function Shell() {
             </div>
           ))}
         </nav>
+        <WhatsNew collapsed={collapsed} />
         <div className={cn('flex items-center gap-2 border-t border-line p-3', collapsed && 'flex-col')}>
           {user && (
             <Menu

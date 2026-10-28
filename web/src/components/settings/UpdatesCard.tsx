@@ -47,7 +47,7 @@ export function UpdatesCard() {
             <CloudDownload className="size-4 text-fg-3" /> Updates
           </div>
           <p className="mt-1 max-w-2xl text-[13px] text-fg-3">
-            New versions are published as GitHub Releases. Every studio (yours and your teammates') checks every 6 hours and can install
+            New versions are published as GitHub Releases. Every studio (yours and your teammates') checks every hour and can install
             them with one click - or automatically when no job runs. Only the program file changes; your data folder stays as it is and is
             backed up first.
           </p>

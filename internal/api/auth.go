@@ -9,7 +9,11 @@ import (
 )
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	ok(w, map[string]any{"ok": true, "app": "Kleos Studio", "version": s.Version, "time": time.Now().UTC()})
+	res := map[string]any{"ok": true, "app": "Kleos Studio", "version": s.Version, "time": time.Now().UTC()}
+	if s.PreviousVersion != "" {
+		res["previous"] = s.PreviousVersion
+	}
+	ok(w, res)
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {

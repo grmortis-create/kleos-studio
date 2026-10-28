@@ -70,16 +70,20 @@ keys, caches, generated images). Copy that folder to move the studio to another 
 
 ### 2. Updates reach every installed studio automatically
 
-1. Publish a version: `scripts\release.ps1 1.1.0`. It tags the code and pushes.
-2. GitHub Actions builds Kleos Studio for Windows, macOS and Linux and publishes a
+1. Write what changed in `CHANGELOG.md` (a `## 1.1.0 - <date>` section). Every studio
+   shows this section in **What's new** after the update.
+2. Publish the version: `scripts\release.ps1 1.1.0`. It tags the code and pushes.
+3. GitHub Actions builds Kleos Studio for Windows, macOS and Linux and publishes a
    **GitHub Release** (about 3-5 minutes).
-3. Every running studio checks GitHub every 6 hours and shows **"Update available"**.
+4. Every running studio checks GitHub every hour and shows **"Update available"**.
    One click (or *Install updates automatically* in **Settings → Data & system →
    Updates**) backs up the database, replaces the program file and restarts.
    The data folder is never changed by an update.
 
 For a private repository, each studio needs a read-only GitHub token
 (fine-grained token, *Contents: read*) in **Settings → Data & system → Updates**.
+The owner of the repository makes one token and uses it on every PC: a token that
+a collaborator makes often cannot read a repository of another personal account.
 
 ### 3. Use the same studio and the same data together
 

@@ -203,6 +203,10 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	defer svc.Store.Close()
 	update.CleanupOld()
+	previous := noteVersion(filepath.Dir(svc.Store.Path()), cfg.Version)
+	if previous != "" {
+		log.Printf("updated from %s to %s", previous, cfg.Version)
+	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	upd := update.New(cfg.Version)
@@ -263,7 +267,7 @@ func Run(ctx context.Context, cfg Config) error {
 	srv := api.New(api.Deps{
 		Store: svc.Store, Settings: svc.Settings, Jobs: svc.Jobs, Hub: svc.Hub, Audit: svc.Audit, Discovery: svc.Disc,
 		AI: svc.AI, Creative: svc.Creative, Links: svc.Links, HTTP: svc.HTTP, Web: cfg.Web, DataDir: cfg.DataDir,
-		MediaDir: svc.MediaDir, Version: cfg.Version, BaseURL: base, Exe: exe, StartedAt: time.Now(), Exposed: exposed,
+		MediaDir: svc.MediaDir, Version: cfg.Version, PreviousVersion: previous, BaseURL: base, Exe: exe, StartedAt: time.Now(), Exposed: exposed,
 		Updater: upd, UpdateRepo: repoOf, Restart: restart,
 	})
 	httpSrv := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 15 * time.Second}
@@ -351,10 +355,10 @@ func scheduler(ctx context.Context, svc *Services) {
 }
 
 // updateLoop checks GitHub for a new release 1 minute after start and every
-// 6 hours. With auto-update on, it installs the release when no job runs.
+// hour. With auto-update on, it installs the release when no job runs.
 func updateLoop(ctx context.Context, svc *Services, upd *update.Updater, repoOf func() string, restart func()) {
 	first := time.After(time.Minute)
-	t := time.NewTicker(6 * time.Hour)
+	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
 		select {
@@ -388,9 +392,29 @@ func updateLoop(ctx context.Context, svc *Services, upd *update.Updater, repoOf 
 			continue
 		}
 		log.Printf("updated to %s", v)
+		if a, err := svc.Store.AddActivity(ctx, model.Activity{User: "Kleos Studio", Kind: "system.update",
+			Message: fmt.Sprintf("Updated Kleos Studio automatically from %s to %s", upd.Current, v)}); err == nil {
+			svc.Hub.Publish(jobs.Event{Type: "activity", Data: a})
+		}
 		restart()
 		return
 	}
+}
+
+// noteVersion records the running version in the data folder and returns
+// the version of the previous run when it was different ("" otherwise).
+func noteVersion(dir, version string) string {
+	if version == "" {
+		return ""
+	}
+	path := filepath.Join(dir, ".version")
+	b, _ := os.ReadFile(path)
+	prev := strings.TrimSpace(string(b))
+	if prev == version {
+		return ""
+	}
+	_ = os.WriteFile(path, []byte(version+"\n"), 0o644)
+	return prev
 }
 
 func openBrowser(url string) {
