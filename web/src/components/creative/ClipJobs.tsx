@@ -261,8 +261,8 @@ function ClipCard({ clip, creatorId }: { clip: Clip; creatorId: number }) {
           controls
           preload="none"
           playsInline
-          poster={api.clipThumbUrl(clip.id)}
-          src={api.clipFileUrl(clip.id)}
+          poster={(clip.thumbUrl || api.clipThumbUrl(clip.id))}
+          src={(clip.url || api.clipFileUrl(clip.id))}
           className="size-full object-contain"
           aria-label={`Short: ${title}`}
         />
@@ -376,7 +376,7 @@ function ClipCard({ clip, creatorId }: { clip: Clip; creatorId: number }) {
             {copied ? 'Copied' : 'Copy all metadata'}
           </Button>
           <a
-            href={api.clipFileUrl(clip.id)}
+            href={(clip.url || api.clipFileUrl(clip.id))}
             download={`${slug(title) || `short-${clip.id}`}.mp4`}
             aria-label="Download the clip as MP4"
             className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-fg-2 transition-colors hover:bg-surface-3 hover:text-fg"

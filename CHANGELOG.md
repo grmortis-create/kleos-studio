@@ -4,6 +4,10 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.2.3 - 2026-10-29
+
+- Shorts page fix: clips of the built-in clip engine now play and download correctly. Before, the page could show another clip with the same number or nothing.
+
 ## 1.2.2 - 2026-10-29
 
 - **Groq fix**: Kleos tasks now fit Groq's free plan (8,000 tokens per minute per model). Before, long tasks such as the full rewrite were refused.
