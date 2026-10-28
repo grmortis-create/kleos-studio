@@ -20,6 +20,7 @@ import (
 	"kleos/internal/ai"
 	"kleos/internal/analysis"
 	"kleos/internal/audit"
+	"kleos/internal/clipengine"
 	"kleos/internal/creative"
 	"kleos/internal/discovery"
 	"kleos/internal/jobs"
@@ -48,8 +49,9 @@ type Deps struct {
 	// PreviousVersion is the version of the last run when it was different
 	// (the studio was updated); "" otherwise.
 	PreviousVersion string
-	BaseURL         string // e.g. http://127.0.0.1:7654
-	Exe             string // path of the running binary (for MCP config snippets)
+	ClipEngine      *clipengine.Manager // built-in clip engine (nil in tests)
+	BaseURL         string              // e.g. http://127.0.0.1:7654
+	Exe             string              // path of the running binary (for MCP config snippets)
 	StartedAt       time.Time
 	Exposed         bool // listening beyond loopback (LAN / server): open mode is limited to loopback clients
 

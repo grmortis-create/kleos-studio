@@ -111,13 +111,64 @@ func TestClipFetchBody(t *testing.T) {
 
 func TestMapClip(t *testing.T) {
 	score := 74.0
-	c := mapClip(clipRecord{ID: "36", Caption: "Call Me A Maggot\nsecond line", Hashtags: []string{"#shorts", " battle rap ", "#"}, StartSec: 57.31, EndSec: 85.73, Score: &score})
+	c := mapClip(clipRecord{ID: "36", Caption: "Call Me A Maggot\nsecond line", Hashtags: []string{"#shorts", " battle rap ", "#"}, StartSec: 57.31, EndSec: 85.73, Score: &score}, EngineExternal)
 	want := model.Clip{
 		ID: "36", Title: "Call Me A Maggot", Description: "Call Me A Maggot\nsecond line", Tags: []string{"shorts", "battle rap"},
 		StartSec: 57.31, EndSec: 85.73, Score: 74, URL: "/api/clips/file/36", ThumbURL: "/api/clips/thumb/36",
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("clip = %+v\nwant   %+v", c, want)
+	}
+	// Clip ids of the two engines overlap: built-in clips carry the engine.
+	if b := mapClip(clipRecord{ID: "36"}, EngineBuiltin); b.URL != "/api/clips/file/36?engine=builtin" || b.ThumbURL != "/api/clips/thumb/36?engine=builtin" {
+		t.Errorf("built-in clip URLs = %s %s", b.URL, b.ThumbURL)
+	}
+}
+
+// fakeBuiltin is a built-in engine that runs at url (or is not installed).
+type fakeBuiltin struct {
+	installed bool
+	url       string
+	started   int
+}
+
+func (f *fakeBuiltin) Installed() bool { return f.installed }
+func (f *fakeBuiltin) URL() string {
+	if f.started > 0 {
+		return f.url
+	}
+	return ""
+}
+func (f *fakeBuiltin) EnsureRunning(context.Context) (string, error) { f.started++; return f.url, nil }
+func (f *fakeBuiltin) Kick()                                         {}
+
+func TestActiveEngineAndEndpoint(t *testing.T) {
+	ctx := context.Background()
+	b := &fakeBuiltin{url: "http://127.0.0.1:7690"}
+	cfg := withDefaults(Config{Builtin: b})
+	if activeEngine(cfg) != EngineExternal {
+		t.Fatal("auto mode uses the external system while the built-in engine is not installed")
+	}
+	b.installed = true
+	if activeEngine(cfg) != EngineBuiltin {
+		t.Fatal("auto mode prefers the installed built-in engine")
+	}
+	cfg.ClipsMode = EngineExternal
+	if activeEngine(cfg) != EngineExternal {
+		t.Fatal("explicit external mode")
+	}
+	// Status checks do not block on a start; jobs start the engine.
+	cfg.ClipsMode = EngineBuiltin
+	if _, err := endpoint(ctx, cfg, "", false); !errors.Is(err, ErrOffline) {
+		t.Fatalf("status endpoint of a stopped engine = %v", err)
+	}
+	ep, err := endpoint(ctx, cfg, "", true)
+	if err != nil || ep.base != "http://127.0.0.1:7690" || ep.engine != EngineBuiltin || b.started != 1 {
+		t.Fatalf("endpoint = %+v %v (started %d)", ep, err, b.started)
+	}
+	// Old jobs of the external system keep using it.
+	if ep, _ := endpoint(ctx, cfg, EngineExternal, true); ep.base != DefaultClipsURL {
+		t.Fatalf("external endpoint = %+v", ep)
 	}
 }
 

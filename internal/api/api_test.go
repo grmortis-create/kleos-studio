@@ -125,6 +125,37 @@ func TestAuditContentChoice(t *testing.T) {
 	}
 }
 
+func TestClipEngineEndpoints(t *testing.T) {
+	ts, _ := newServer(t)
+	c := ts.Client()
+	// The LLM bridge is only for the engine's own token.
+	for _, auth := range []string{"", "Bearer guess"} {
+		req, _ := http.NewRequest("POST", ts.URL+"/api/internal/llm", strings.NewReader(`{"prompt":"hi"}`))
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("bridge with %q = %d, want 401", auth, resp.StatusCode)
+		}
+	}
+	code, body := call(t, c, "GET", ts.URL+"/api/clipengine", nil)
+	if code != 200 || !strings.Contains(string(body), `"installed":false`) {
+		t.Errorf("status = %d %s", code, body)
+	}
+	if code, _ := call(t, c, "POST", ts.URL+"/api/clipengine/start", map[string]any{}); code != http.StatusBadRequest {
+		t.Errorf("start without install = %d, want 400", code)
+	}
+	code, body = call(t, c, "GET", ts.URL+"/api/clips/status", nil)
+	if code != 200 || !strings.Contains(string(body), `"engine":"external"`) {
+		t.Errorf("clips status = %d %s", code, body)
+	}
+}
+
 func TestScorePreviewWithoutChannel(t *testing.T) {
 	ts, _ := newServer(t)
 	title := "Εύκολος μουσακάς: η συνταγή της γιαγιάς σε 30 λεπτά"

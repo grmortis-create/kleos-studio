@@ -1,18 +1,20 @@
-// Local services: ComfyUI, the clip system (YouTube Automation Studio) and
-// Asset Studio - URL + live status for each.
+// Local services: ComfyUI, the built-in clip engine, the external clip system
+// (YouTube Automation Studio) and Asset Studio - URL + live status for each.
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Clapperboard, ExternalLink, Layers, RefreshCw, Workflow } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/format'
-import { Badge, Button, Card, Field, Input, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, Field, Input, Segmented, Skeleton } from '@/components/ui'
 import { useProviders } from '@/components/domain'
 import { ComfyLive } from '@/components/aihub/ProviderCard'
 import { RichText, statusMeta } from '@/components/aihub/shared'
 import { LiveDot, SaveBar, SettingsSection, useIsAdmin, useSettingsForm } from './shared'
+import { ClipEnginePanel } from '@/components/creative/ClipEngine'
+import type { Settings } from '@/lib/types'
 
-const KEYS = ['comfyUrl', 'clipsUrl', 'assetStudioUrl'] as const
+const KEYS = ['comfyUrl', 'clipsUrl', 'clipsMode', 'assetStudioUrl'] as const
 const urlOk = (v: string) => /^https?:\/\/[^\s/]+/i.test(v.trim())
 
 function ServiceCard({
@@ -182,10 +184,28 @@ export function ServicesTab() {
             status={<ComfyLive />}
             disabled={!admin}
           />
+          <ClipEnginePanel />
+          <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-semibold text-fg">Which clip engine makes the Shorts</div>
+              <div className="text-[12.5px] text-fg-3">
+                Auto uses the built-in engine when it is installed, else the external clip system. Clips you made before stay with the engine that made them.
+              </div>
+            </div>
+            <Segmented
+              value={d.clipsMode || 'auto'}
+              onChange={(v) => f.set({ clipsMode: v as Settings['clipsMode'] })}
+              options={[
+                { value: 'auto', label: 'Auto' },
+                { value: 'builtin', label: 'Built-in' },
+                { value: 'external', label: 'External' },
+              ]}
+            />
+          </Card>
           <ServiceCard
             icon={<Clapperboard />}
-            title="Clip system"
-            description="YouTube Automation Studio - cuts long videos into captioned Shorts."
+            title="External clip system (optional)"
+            description="YouTube Automation Studio - your separate program that cuts long videos into captioned Shorts."
             url={d.clipsUrl}
             onUrl={(v) => f.set({ clipsUrl: v })}
             placeholder="http://127.0.0.1:8099"

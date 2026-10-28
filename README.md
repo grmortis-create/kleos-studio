@@ -30,7 +30,7 @@ interface. Nothing else needs to be installed to use it.
 | **MCP server** | AI agents (Claude Code, Codex, Claude Desktop, Gemini CLI) connect **into** the studio: read audits, score drafts against the rubric, save suggestions for review. |
 | **Model arena** | Leaderboard of models by real rubric results: average score, lift, wins, approvals, cost, latency. |
 | **Thumbnail lab** | Generate thumbnails with GPT Image, Gemini "Nano Banana", local **ComfyUI** workflows or the local Asset Studio; every image is analyzed and scored; compare, A/B pack, publish. |
-| **Shorts clips** | Sends long videos to your YouTube Automation clip system and shows the Shorts with AI-written metadata. |
+| **Shorts clips** | The **built-in clip engine** cuts long videos into captioned vertical Shorts: speech recognition, AI-picked moments (the AI hub plans them), face framing for 9:16, burned-in captions, AI-written metadata. One-click install, updated with every Kleos release. An external YouTube Automation Studio still works too. |
 | **Team** | Works alone with no setup, or as a shared team server with accounts, roles and API tokens. |
 
 ---

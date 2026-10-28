@@ -18,6 +18,7 @@ import (
 	"strings"
 	"syscall"
 
+	clipsrc "kleos/clipengine"
 	"kleos/internal/app"
 	"kleos/internal/mcpserver"
 	"kleos/web"
@@ -33,6 +34,7 @@ var (
 
 func main() {
 	log.SetFlags(log.Ltime)
+	app.ClipSource = clipsrc.FS() // the built-in clip engine ships inside the program
 	args := os.Args[1:]
 	cmd := "serve"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {

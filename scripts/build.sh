@@ -18,6 +18,8 @@ mkdir -p dist
 # The GitHub repository (owner/name) the studio checks for updates.
 REPO="$(git remote get-url origin 2>/dev/null | sed -E 's#.*github\.com[:/]##; s#\.git$##' || true)"
 LDFLAGS="-s -w -X main.version=$VERSION -X main.updateRepo=$REPO"
+# The clip engine source is embedded as it is on disk: drop Python caches first.
+find clipengine -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 build() {
   echo "==> go build $1/$2 -> $3"
   CGO_ENABLED=0 GOOS="$1" GOARCH="$2" go build -trimpath -ldflags "$LDFLAGS" -o "$3" ./cmd/kleos

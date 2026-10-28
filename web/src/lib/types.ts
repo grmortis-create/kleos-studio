@@ -254,7 +254,7 @@ export interface KeywordStat {
 
 export type Task =
   | 'titles' | 'description' | 'tags' | 'thumbnail' | 'thumbnail_image' | 'links' | 'full'
-  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge'
+  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips'
 
 export interface TitleIdea { text: string; angle?: string; why?: string; score: number }
 
@@ -521,6 +521,7 @@ export interface Clip {
 export interface ClipJob {
   id: string
   externalId?: string
+  engine?: 'builtin' | 'external'
   videoId: string
   creatorId: number
   sourceUrl: string
@@ -541,6 +542,31 @@ export interface ClipsStatus {
   captionPresets: string[] | null
   layouts: string[] | null
   error?: string
+  /** Engine that new clip jobs use. */
+  engine?: 'builtin' | 'external'
+  builtinInstalled?: boolean
+  engineVersion?: string
+}
+
+/** The clip engine inside Kleos (internal/clipengine.Status). */
+export interface ClipEngineStatus {
+  supported: boolean
+  installed: boolean
+  phase: '' | 'installing' | 'updating' | 'starting' | 'running' | 'stopped' | 'error'
+  running: boolean
+  url?: string
+  version: string
+  installedVersion?: string
+  message?: string
+  progress?: number
+  error?: string
+  gpu?: string
+  useGpu: boolean
+  ffmpeg?: string
+  jsRuntime?: string
+  diskBytes: number
+  dir: string
+  installedAt?: string
 }
 
 // ---- API response shapes -------------------------------------------------
@@ -703,6 +729,7 @@ export interface Settings {
   hasGoogleOAuth: boolean
   comfyUrl: string
   clipsUrl: string
+  clipsMode: 'auto' | 'builtin' | 'external'
   assetStudioUrl: string
   agencyName: string
   agencyEmail: string

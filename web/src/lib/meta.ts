@@ -94,6 +94,7 @@ export const TASKS: Record<Task, { label: string; description: string; needsVide
   channel_strategy: { label: 'Channel strategy', description: 'Diagnosis, priorities and a 30-day plan', needsVideo: false },
   outreach: { label: 'Outreach e-mail', description: 'Personal pitch based on the audit', needsVideo: false },
   shorts_metadata: { label: 'Shorts metadata', description: 'Title, description and tags for a Short', needsVideo: false },
+  clips: { label: 'Clip planner', description: 'The built-in clip engine: picks the best moments and checks the cuts', needsVideo: false },
   judge: { label: 'Judge', description: 'A model ranks the answers', needsVideo: false },
 }
 

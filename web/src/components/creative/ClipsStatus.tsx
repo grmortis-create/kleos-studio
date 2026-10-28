@@ -6,6 +6,7 @@ import { cn } from '@/lib/format'
 import type { ClipsStatus } from '@/lib/types'
 import { Badge, Button, Card, CardBody, CardHeader, CodeBlock, IconButton, Skeleton } from '@/components/ui'
 import { KeyValue, OnlineDot } from './shared'
+import { ClipEnginePanel } from './ClipEngine'
 
 /** Caption preset or layout offered by the clip engine (internal/creative.ClipOption). */
 export interface ClipOption {
@@ -147,6 +148,17 @@ export function ClipsStatusCard({ q }: { q: ReturnType<typeof useClipsStatus> })
 }
 
 export function ClipsOffline({ st, error, fetching, onRetry }: { st?: ClipsStatusEx; error?: unknown; fetching: boolean; onRetry: () => void }) {
+  // The built-in engine is installed (or chosen): it only needs to start.
+  if (st?.engine === 'builtin') return <ClipEnginePanel compact />
+  return (
+    <div className="space-y-4">
+      <ClipEnginePanel compact />
+      <ExternalOffline st={st} error={error} fetching={fetching} onRetry={onRetry} />
+    </div>
+  )
+}
+
+function ExternalOffline({ st, error, fetching, onRetry }: { st?: ClipsStatusEx; error?: unknown; fetching: boolean; onRetry: () => void }) {
   const url = st?.url || 'http://127.0.0.1:8099'
   return (
     <Card className="relative h-full overflow-hidden">
@@ -156,8 +168,8 @@ export function ClipsOffline({ st, error, fetching, onRetry }: { st?: ClipsStatu
           <Clapperboard className="size-5" />
         </div>
         <div>
-          <OnlineDot online={false} label="Clip system offline" />
-          <h3 className="mt-2 text-[16px] font-semibold text-fg">Start your clip system to make Shorts</h3>
+          <OnlineDot online={false} label="External clip system offline" />
+          <h3 className="mt-2 text-[16px] font-semibold text-fg">Or use your own YouTube Automation Studio</h3>
           <p className="mt-1 text-[13px] text-fg-2">
             Shorts are cut by your own <span className="font-medium text-fg">YouTube Automation Studio</span>: it transcribes the video, finds the strongest moments,
             reframes them to vertical and burns in captions. Kleos sends it the video and brings the clips back here.

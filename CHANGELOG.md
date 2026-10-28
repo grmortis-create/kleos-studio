@@ -4,6 +4,16 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.1.0 - 2026-10-28
+
+- **Built-in clip engine**: Kleos now makes Shorts by itself. Open **Shorts clips** (or **Settings → Services**) and click **Install the clip engine**. The install is one time, about 1.5–2 GB, and takes a few minutes.
+- The engine downloads a long video, writes a transcript, lets your AI from the AI hub pick the strongest moments, frames faces for 9:16 and burns in captions.
+- No extra AI keys: the engine uses the providers of the AI hub (also the Claude, Codex and Gemini CLIs). Set the model in **AI hub → Routing → Clip planner**.
+- Optional NVIDIA GPU support for faster speech recognition.
+- The engine comes with every Kleos update and starts and stops with Kleos.
+- **Settings → Services → Which clip engine makes the Shorts**: Auto, Built-in or External. Clips you made with YouTube Automation Studio stay available.
+- Clips from long videos now show their real start time in the video.
+
 ## 1.0.3 - 2026-10-28
 
 - **What's new**: after an update, the studio shows this list of changes one time.

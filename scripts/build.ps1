@@ -50,6 +50,9 @@ function Build-One($goos, $goarch, $out) {
     if ($LASTEXITCODE -ne 0) { throw "go build failed for $goos/$goarch" }
 }
 
+# The clip engine source is embedded as it is on disk: drop Python caches first.
+Get-ChildItem -Path clipengine -Recurse -Directory -Filter __pycache__ -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
 $hostOs = (go env GOHOSTOS)
 $hostArch = (go env GOHOSTARCH)
 $ext = if ($hostOs -eq 'windows') { '.exe' } else { '' }

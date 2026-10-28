@@ -51,6 +51,7 @@ type Settings struct {
 	// Local services
 	ComfyURL       string `json:"comfyUrl"`
 	ClipsURL       string `json:"clipsUrl"`
+	ClipsMode      string `json:"clipsMode"` // auto | builtin | external
 	AssetStudioURL string `json:"assetStudioUrl"`
 
 	// Agency (reports & outreach signature)
@@ -173,6 +174,11 @@ func fill(s *Settings) {
 	}
 	s.ComfyURL = strings.TrimRight(s.ComfyURL, "/")
 	s.ClipsURL = strings.TrimRight(s.ClipsURL, "/")
+	switch s.ClipsMode {
+	case "auto", "builtin", "external":
+	default:
+		s.ClipsMode = "auto"
+	}
 	s.AssetStudioURL = strings.TrimRight(s.AssetStudioURL, "/")
 }
 

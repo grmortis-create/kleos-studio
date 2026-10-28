@@ -26,3 +26,5 @@ Thumbs.db
 graphify-out/
 .studio-uploads/
 *.tsbuildinfo
+__pycache__/
+*.pyc

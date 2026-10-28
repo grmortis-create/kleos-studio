@@ -374,6 +374,7 @@ const (
 	TaskChannelStrategy = "channel_strategy" // channel-level plan
 	TaskOutreach        = "outreach"         // pitch email for a lead
 	TaskShortsMetadata  = "shorts_metadata"  // title/desc/tags for a generated short
+	TaskClips           = "clips"            // the built-in clip engine plans clips and checks cuts
 	TaskJudge           = "judge"            // pick the best among candidates
 )
 
@@ -709,6 +710,7 @@ type ComfyWorkflow struct {
 type ClipJob struct {
 	ID         string          `json:"id"`
 	ExternalID string          `json:"externalId,omitempty"`
+	Engine     string          `json:"engine,omitempty"` // builtin | external ("" = external, older jobs)
 	VideoID    string          `json:"videoId"`
 	CreatorID  int64           `json:"creatorId"`
 	SourceURL  string          `json:"sourceUrl"`

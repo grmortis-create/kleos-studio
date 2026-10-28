@@ -14,6 +14,7 @@ const typeLabel: Record<string, string> = {
   thumbgen: 'Images',
   comfy: 'ComfyUI',
   clips: 'Shorts',
+  clipengine: 'Clip engine',
   links: 'Links',
   refresh: 'Refresh',
   publish: 'Publish',

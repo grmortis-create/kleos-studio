@@ -271,6 +271,12 @@ export const api = {
   runComfy: (r: { workflowId: string; inputs: Record<string, unknown>; videoId?: string; creatorId?: number }) =>
     post<T.Job>('/api/comfy/run', r),
   clipsStatus: () => get<T.ClipsStatus>('/api/clips/status'),
+  clipEngine: () => get<T.ClipEngineStatus>('/api/clipengine'),
+  installClipEngine: (p: { gpu: boolean }) => post<T.Job>('/api/clipengine/install', p),
+  startClipEngine: () => post<T.ClipEngineStatus>('/api/clipengine/start', {}),
+  stopClipEngine: () => post<T.ClipEngineStatus>('/api/clipengine/stop', {}),
+  removeClipEngine: (keepClips = true) => post<T.ClipEngineStatus>('/api/clipengine/remove', { keepClips }),
+  clipEngineLog: () => get<{ engine: string; install: string }>('/api/clipengine/log?lines=300'),
   clipJobs: (creatorId?: number) => get<T.ClipJob[]>(`/api/clips/jobs${qs({ creatorId })}`),
   clipJob: (id: string) => get<T.ClipJob>(`/api/clips/jobs/${id}`),
   startClips: (c: ClipsInput) => post<{ clipJob: T.ClipJob; job: T.Job }>('/api/clips/jobs', c),

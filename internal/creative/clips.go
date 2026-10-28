@@ -30,6 +30,79 @@ import (
 //	GET  /api/clips?limit=N -> [clip]; GET /api/clips/{id} -> clip {id,title,caption,hashtags,start_sec,end_sec,
 //	                            score 0-100,status,aspect,out_path,meta,...}
 //	GET  /api/clips/{id}/file (video/mp4), GET /api/clips/{id}/thumb (image/jpeg)
+//
+// Clip engines.
+const (
+	EngineBuiltin  = "builtin"  // the clip engine inside Kleos (package clipengine)
+	EngineExternal = "external" // YouTube Automation Studio at ClipsURL
+)
+
+// BuiltinEngine is the clip engine that ships inside Kleos.
+type BuiltinEngine interface {
+	Installed() bool
+	URL() string // "" when it does not run
+	EnsureRunning(ctx context.Context) (string, error)
+	Kick() // start in the background
+}
+
+type clipEndpoint struct {
+	engine string
+	base   string
+}
+
+func (e clipEndpoint) name() string {
+	if e.engine == EngineBuiltin {
+		return "built-in clip engine"
+	}
+	return "clip system"
+}
+
+// ActiveEngine is the engine that new clip jobs use.
+func (s *Service) ActiveEngine() string { return activeEngine(s.conf()) }
+
+func activeEngine(cfg Config) string {
+	switch cfg.ClipsMode {
+	case EngineBuiltin, EngineExternal:
+		return cfg.ClipsMode
+	}
+	if cfg.Builtin != nil && cfg.Builtin.Installed() {
+		return EngineBuiltin
+	}
+	return EngineExternal
+}
+
+// endpoint resolves an engine ("" = the active one). With start, a stopped
+// built-in engine is started.
+func endpoint(ctx context.Context, cfg Config, engine string, start bool) (clipEndpoint, error) {
+	if engine == "" {
+		engine = activeEngine(cfg)
+	}
+	if engine != EngineBuiltin {
+		return clipEndpoint{engine: EngineExternal, base: cfg.ClipsURL}, nil
+	}
+	ep := clipEndpoint{engine: EngineBuiltin}
+	if cfg.Builtin == nil {
+		return ep, fmt.Errorf("%w: the built-in clip engine is not in this build", ErrOffline)
+	}
+	if u := cfg.Builtin.URL(); u != "" {
+		ep.base = u
+		return ep, nil
+	}
+	if !cfg.Builtin.Installed() {
+		return ep, fmt.Errorf("%w: the built-in clip engine is not installed - install it in Settings → Services", ErrOffline)
+	}
+	if !start {
+		cfg.Builtin.Kick()
+		return ep, fmt.Errorf("%w: the built-in clip engine is starting", ErrOffline)
+	}
+	u, err := cfg.Builtin.EnsureRunning(ctx)
+	if err != nil {
+		return ep, fmt.Errorf("%w: %v", ErrOffline, err)
+	}
+	ep.base = u
+	return ep, nil
+}
+
 const (
 	clipsTimeout     = 10 * time.Second
 	clipsFetchers    = 4
@@ -51,6 +124,10 @@ type ClipsStatus struct {
 	PresetDetails []ClipOption   `json:"presetDetails,omitempty"`
 	LayoutDetails []ClipOption   `json:"layoutDetails,omitempty"`
 	Defaults      map[string]any `json:"defaults,omitempty"` // caption_preset, layout, pacing, title_card
+	// Engine is the engine that new clip jobs use: builtin | external.
+	Engine           string `json:"engine"`
+	BuiltinInstalled bool   `json:"builtinInstalled"`
+	EngineVersion    string `json:"engineVersion,omitempty"`
 }
 
 // ClipOption is a caption preset or layout offered by the clip engine.
@@ -98,21 +175,32 @@ func parseClipOptions(raw []json.RawMessage) ([]string, []ClipOption) {
 // ClipsStatus checks the clip system.
 func (s *Service) ClipsStatus(ctx context.Context) ClipsStatus {
 	cfg := s.conf()
-	st := ClipsStatus{URL: cfg.ClipsURL, CaptionPresets: []string{}, Layouts: []string{}}
+	st := ClipsStatus{URL: cfg.ClipsURL, CaptionPresets: []string{}, Layouts: []string{}, Engine: activeEngine(cfg)}
+	if cfg.Builtin != nil {
+		st.BuiltinInstalled = cfg.Builtin.Installed()
+	}
+	ep, err := endpoint(ctx, cfg, "", false)
+	if err != nil {
+		st.Error = err.Error()
+		return st
+	}
+	st.URL = ep.base
 	ctx, cancel := context.WithTimeout(ctx, statusTimeout)
 	defer cancel()
 	var health struct {
-		OK  bool   `json:"ok"`
-		App string `json:"app"`
+		OK      bool   `json:"ok"`
+		App     string `json:"app"`
+		Version string `json:"version"`
 	}
-	if err := getJSON(ctx, cfg.HTTP, cfg.ClipsURL+"/api/health", &health); err != nil {
-		st.Error = offlineErr("clip system", cfg.ClipsURL, err).Error()
+	if err := getJSON(ctx, cfg.HTTP, ep.base+"/api/health", &health); err != nil {
+		st.Error = offlineErr(ep.name(), ep.base, err).Error()
 		return st
 	}
 	st.Online = health.OK
 	st.App = health.App
+	st.EngineVersion = health.Version
 	var eng clipsEngine
-	if err := getJSON(ctx, cfg.HTTP, cfg.ClipsURL+"/api/clips/engine", &eng); err != nil {
+	if err := getJSON(ctx, cfg.HTTP, ep.base+"/api/clips/engine", &eng); err != nil {
 		st.Error = "engine: " + err.Error()
 		return st
 	}
@@ -178,29 +266,41 @@ func clipFetchBody(req ClipRequest) (map[string]any, error) {
 	return body, nil
 }
 
-// StartClips submits a clip job and returns the external job id.
+// StartClips submits a clip job to the active engine and returns the
+// external job id.
 func (s *Service) StartClips(ctx context.Context, req ClipRequest) (string, error) {
+	id, _, err := s.StartClipsOn(ctx, "", req)
+	return id, err
+}
+
+// StartClipsOn submits a clip job to engine ("" = the active one) and returns
+// the external job id and the engine that runs it.
+func (s *Service) StartClipsOn(ctx context.Context, engine string, req ClipRequest) (string, string, error) {
 	cfg := s.conf()
 	body, err := clipFetchBody(req)
 	if err != nil {
-		return "", err
+		return "", "", err
+	}
+	ep, err := endpoint(ctx, cfg, engine, true)
+	if err != nil {
+		return "", ep.engine, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	var resp struct {
 		JobID json.Number `json:"job_id"`
 	}
-	if err := postJSON(ctx, cfg.HTTP, cfg.ClipsURL+"/api/clips/fetch", body, &resp, nil); err != nil {
-		return "", clipsErr(cfg, err)
+	if err := postJSON(ctx, cfg.HTTP, ep.base+"/api/clips/fetch", body, &resp, nil); err != nil {
+		return "", ep.engine, clipsErr(ep, err)
 	}
 	if resp.JobID == "" {
-		return "", errors.New("creative: clip system returned no job_id")
+		return "", ep.engine, errors.New("creative: clip system returned no job_id")
 	}
-	return resp.JobID.String(), nil
+	return resp.JobID.String(), ep.engine, nil
 }
 
 // clipsErr turns FastAPI errors ({"detail": ...}) into readable errors.
-func clipsErr(cfg Config, err error) error {
+func clipsErr(ep clipEndpoint, err error) error {
 	var he *httpError
 	if errors.As(err, &he) {
 		var d struct {
@@ -217,9 +317,9 @@ func clipsErr(cfg Config, err error) error {
 		if he.Status == http.StatusNotFound {
 			return fmt.Errorf("%w: %s", ErrNotFound, msg)
 		}
-		return fmt.Errorf("creative: clip system: HTTP %d: %s", he.Status, msg)
+		return fmt.Errorf("creative: %s: HTTP %d: %s", ep.name(), he.Status, msg)
 	}
-	return offlineErr("clip system", cfg.ClipsURL, err)
+	return offlineErr(ep.name(), ep.base, err)
 }
 
 // clipJobEnvelope is GET /api/jobs/{id}.
@@ -348,31 +448,41 @@ func parseClipJob(raw []byte) (*model.ClipJob, []string, error) {
 	return job, ids, nil
 }
 
-// ClipJobStatus polls an external job; when done, Clips is filled.
+// ClipJobStatus polls a job of the active engine; when done, Clips is filled.
 func (s *Service) ClipJobStatus(ctx context.Context, externalID string) (*model.ClipJob, error) {
+	return s.ClipJobStatusOn(ctx, "", externalID)
+}
+
+// ClipJobStatusOn polls a job of engine ("" = the active one).
+func (s *Service) ClipJobStatusOn(ctx context.Context, engine, externalID string) (*model.ClipJob, error) {
 	cfg := s.conf()
 	externalID = strings.TrimSpace(externalID)
 	if !digitsRe.MatchString(externalID) {
 		return nil, fmt.Errorf("%w: clip job %q", ErrNotFound, externalID)
 	}
+	ep, err := endpoint(ctx, cfg, engine, true)
+	if err != nil {
+		return nil, err
+	}
 	jctx, cancel := context.WithTimeout(ctx, clipsTimeout)
-	raw, _, err := getBytes(jctx, cfg.HTTP, cfg.ClipsURL+"/api/jobs/"+externalID, maxJSONBytes)
+	raw, _, err := getBytes(jctx, cfg.HTTP, ep.base+"/api/jobs/"+externalID, maxJSONBytes)
 	cancel()
 	if err != nil {
-		return nil, clipsErr(cfg, err)
+		return nil, clipsErr(ep, err)
 	}
 	job, ids, err := parseClipJob(raw)
 	if err != nil {
-		return nil, fmt.Errorf("creative: clip system: %w", err)
+		return nil, fmt.Errorf("creative: %s: %w", ep.name(), err)
 	}
+	job.Engine = ep.engine
 	if len(ids) > 0 {
-		job.Clips = s.fetchClips(ctx, cfg, ids)
+		job.Clips = s.fetchClips(ctx, cfg, ep, ids)
 	}
 	return job, nil
 }
 
 // fetchClips loads clip details concurrently, keeping the order of ids.
-func (s *Service) fetchClips(ctx context.Context, cfg Config, ids []string) []model.Clip {
+func (s *Service) fetchClips(ctx context.Context, cfg Config, ep clipEndpoint, ids []string) []model.Clip {
 	out := make([]model.Clip, len(ids))
 	sem := make(chan struct{}, clipsFetchers)
 	var wg sync.WaitGroup
@@ -382,9 +492,9 @@ func (s *Service) fetchClips(ctx context.Context, cfg Config, ids []string) []mo
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			c, err := s.getClip(ctx, cfg, id)
+			c, err := s.getClip(ctx, cfg, ep, id)
 			if err != nil {
-				c = model.Clip{ID: id, Title: "Clip " + id, URL: clipFileURL(id, false), ThumbURL: clipFileURL(id, true)}
+				c = model.Clip{ID: id, Title: "Clip " + id, URL: clipFileURL(ep.engine, id, false), ThumbURL: clipFileURL(ep.engine, id, true)}
 			}
 			out[i] = c
 		}()
@@ -393,23 +503,33 @@ func (s *Service) fetchClips(ctx context.Context, cfg Config, ids []string) []mo
 	return out
 }
 
-// GetClip returns one clip of the clip system.
+// GetClip returns one clip of the active engine.
 func (s *Service) GetClip(ctx context.Context, clipID string) (model.Clip, error) {
+	return s.GetClipOn(ctx, "", clipID)
+}
+
+// GetClipOn returns one clip of engine ("" = the active one).
+func (s *Service) GetClipOn(ctx context.Context, engine, clipID string) (model.Clip, error) {
 	clipID = strings.TrimSpace(clipID)
 	if !digitsRe.MatchString(clipID) {
 		return model.Clip{}, fmt.Errorf("%w: clip %q", ErrNotFound, clipID)
 	}
-	return s.getClip(ctx, s.conf(), clipID)
+	cfg := s.conf()
+	ep, err := endpoint(ctx, cfg, engine, true)
+	if err != nil {
+		return model.Clip{}, err
+	}
+	return s.getClip(ctx, cfg, ep, clipID)
 }
 
-func (s *Service) getClip(ctx context.Context, cfg Config, id string) (model.Clip, error) {
+func (s *Service) getClip(ctx context.Context, cfg Config, ep clipEndpoint, id string) (model.Clip, error) {
 	ctx, cancel := context.WithTimeout(ctx, clipsTimeout)
 	defer cancel()
 	var rec clipRecord
-	if err := getJSON(ctx, cfg.HTTP, cfg.ClipsURL+"/api/clips/"+id, &rec); err != nil {
-		return model.Clip{}, clipsErr(cfg, err)
+	if err := getJSON(ctx, cfg.HTTP, ep.base+"/api/clips/"+id, &rec); err != nil {
+		return model.Clip{}, clipsErr(ep, err)
 	}
-	return mapClip(rec), nil
+	return mapClip(rec, ep.engine), nil
 }
 
 // clipRecord is a clip of the clip system.
@@ -424,11 +544,16 @@ type clipRecord struct {
 	Status   string      `json:"status"`
 	Aspect   string      `json:"aspect"`
 	OutPath  string      `json:"out_path"`
+	Meta     struct {
+		// Fast runs cut a downloaded part of the video; offset is where the
+		// part starts in the full video.
+		Offset float64 `json:"offset"`
+	} `json:"meta"`
 }
 
 // mapClip converts a clip record; Score stays on the 0-100 scale and the
-// URLs point to our proxy (/api/clips/<id>/file and /thumb).
-func mapClip(r clipRecord) model.Clip {
+// URLs point to our proxy (/api/clips/file/<id> and /thumb/<id>).
+func mapClip(r clipRecord, engine string) model.Clip {
 	id := r.ID.String()
 	title := strings.TrimSpace(r.Title)
 	if title == "" {
@@ -445,10 +570,10 @@ func mapClip(r clipRecord) model.Clip {
 		Title:       title,
 		Description: strings.TrimSpace(r.Caption),
 		Tags:        tags,
-		StartSec:    r.StartSec,
-		EndSec:      r.EndSec,
-		URL:         clipFileURL(id, false),
-		ThumbURL:    clipFileURL(id, true),
+		StartSec:    r.StartSec + r.Meta.Offset,
+		EndSec:      r.EndSec + r.Meta.Offset,
+		URL:         clipFileURL(engine, id, false),
+		ThumbURL:    clipFileURL(engine, id, true),
 	}
 	if r.Score != nil {
 		c.Score = *r.Score
@@ -456,11 +581,17 @@ func mapClip(r clipRecord) model.Clip {
 	return c
 }
 
-func clipFileURL(id string, thumb bool) string {
+// clipFileURL: clips of the built-in engine carry ?engine=builtin (clip ids
+// of the two engines overlap); URLs without it are clips of the external one.
+func clipFileURL(engine, id string, thumb bool) string {
+	u := "/api/clips/file/" + id
 	if thumb {
-		return "/api/clips/thumb/" + id
+		u = "/api/clips/thumb/" + id
 	}
-	return "/api/clips/file/" + id
+	if engine == EngineBuiltin {
+		u += "?engine=" + EngineBuiltin
+	}
+	return u
 }
 
 // ListClips lists recent clips of the clip system.
@@ -472,32 +603,45 @@ func (s *Service) ListClips(ctx context.Context, limit int) ([]model.Clip, error
 	if limit > 500 {
 		limit = 500
 	}
+	ep, err := endpoint(ctx, cfg, "", true)
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, clipsTimeout)
 	defer cancel()
 	var recs []clipRecord
-	if err := getJSON(ctx, cfg.HTTP, cfg.ClipsURL+"/api/clips?limit="+strconv.Itoa(limit), &recs); err != nil {
-		return nil, clipsErr(cfg, err)
+	if err := getJSON(ctx, cfg.HTTP, ep.base+"/api/clips?limit="+strconv.Itoa(limit), &recs); err != nil {
+		return nil, clipsErr(ep, err)
 	}
 	out := make([]model.Clip, 0, len(recs))
 	for _, r := range recs {
-		out = append(out, mapClip(r))
+		out = append(out, mapClip(r, ep.engine))
 	}
 	return out, nil
 }
 
 var digitsRe = regexp.MustCompile(`^[0-9]{1,18}$`)
 
-// ClipFile streams a clip mp4 (or its thumbnail when thumb is true).
-// The caller must close the returned reader.
+// ClipFile streams a clip mp4 (or its thumbnail when thumb is true) of the
+// active engine. The caller must close the returned reader.
 func (s *Service) ClipFile(ctx context.Context, clipID string, thumb bool) (io.ReadCloser, string, error) {
+	return s.ClipFileOn(ctx, "", clipID, thumb)
+}
+
+// ClipFileOn streams a clip file of engine ("" = the active one).
+func (s *Service) ClipFileOn(ctx context.Context, engine, clipID string, thumb bool) (io.ReadCloser, string, error) {
 	cfg := s.conf()
 	clipID = strings.TrimSpace(clipID)
 	if !digitsRe.MatchString(clipID) {
 		return nil, "", fmt.Errorf("%w: clip %q", ErrNotFound, clipID)
 	}
-	u := cfg.ClipsURL + "/api/clips/" + clipID + "/file"
+	ep, err := endpoint(ctx, cfg, engine, true)
+	if err != nil {
+		return nil, "", err
+	}
+	u := ep.base + "/api/clips/" + clipID + "/file"
 	if thumb {
-		u = cfg.ClipsURL + "/api/clips/" + clipID + "/thumb"
+		u = ep.base + "/api/clips/" + clipID + "/thumb"
 	}
 	// The body is streamed, so only the wait for headers is time-limited.
 	sctx, cancel := context.WithCancel(ctx)
@@ -512,13 +656,13 @@ func (s *Service) ClipFile(ctx context.Context, clipID string, thumb bool) (io.R
 	timer.Stop()
 	if err != nil {
 		cancel()
-		return nil, "", offlineErr("clip system", cfg.ClipsURL, err)
+		return nil, "", offlineErr(ep.name(), ep.base, err)
 	}
 	if resp.StatusCode != http.StatusOK {
 		b, _ := readLimited(resp.Body, 4096)
 		resp.Body.Close()
 		cancel()
-		return nil, "", clipsErr(cfg, &httpError{Status: resp.StatusCode, Body: truncate(string(b), 300)})
+		return nil, "", clipsErr(ep, &httpError{Status: resp.StatusCode, Body: truncate(string(b), 300)})
 	}
 	ct := resp.Header.Get("Content-Type")
 	if ct == "" {

@@ -332,18 +332,27 @@ func (s *Server) startClips(w http.ResponseWriter, r *http.Request) {
 	if in.Aspect == "" {
 		in.Aspect = "9:16"
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-	extID, err := s.Creative.StartClips(ctx, in.ClipRequest)
+	engine := s.Creative.ActiveEngine()
+	wait := 20 * time.Second
+	if engine == creative.EngineBuiltin {
+		wait = 4 * time.Minute // the engine may still start or update its packages
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), wait)
+	extID, engine, err := s.Creative.StartClipsOn(ctx, engine, in.ClipRequest)
 	cancel()
 	if err != nil {
 		if errors.Is(err, creative.ErrOffline) {
-			writeErr(w, http.StatusServiceUnavailable, "the clip system is not running at %s - start YouTube Automation Studio first", s.Settings.Get().ClipsURL)
+			if engine == creative.EngineBuiltin {
+				writeErr(w, http.StatusServiceUnavailable, "%s", strings.TrimPrefix(err.Error(), creative.ErrOffline.Error()+": "))
+				return
+			}
+			writeErr(w, http.StatusServiceUnavailable, "the clip system is not running at %s - start YouTube Automation Studio first, or install the built-in clip engine in Settings → Services", s.Settings.Get().ClipsURL)
 			return
 		}
 		fail(w, err)
 		return
 	}
-	cj := &model.ClipJob{ID: fmt.Sprintf("clip-%d", time.Now().UnixNano()), ExternalID: extID, VideoID: in.VideoID, CreatorID: in.CreatorID,
+	cj := &model.ClipJob{ID: fmt.Sprintf("clip-%d", time.Now().UnixNano()), ExternalID: extID, Engine: engine, VideoID: in.VideoID, CreatorID: in.CreatorID,
 		SourceURL: in.URL, Status: model.JobQueued, Message: "Submitted to the clip system"}
 	if err := s.Store.SaveClipJob(r.Context(), cj); err != nil {
 		fail(w, err)
@@ -367,7 +376,7 @@ func (s *Server) followClips(ctx context.Context, ctl *jobs.Ctl, cj *model.ClipJ
 	tick := time.NewTicker(4 * time.Second)
 	defer tick.Stop()
 	for {
-		st, err := s.Creative.ClipJobStatus(ctx, cj.ExternalID)
+		st, err := s.Creative.ClipJobStatusOn(ctx, firstNonEmpty(cj.Engine, creative.EngineExternal), cj.ExternalID)
 		if err == nil && st != nil {
 			cj.Status, cj.Progress, cj.Message, cj.Raw = st.Status, st.Progress, st.Message, st.Raw
 			if len(st.Clips) > 0 {
@@ -435,7 +444,13 @@ func (s *Server) clipFile(w http.ResponseWriter, r *http.Request)  { s.proxyClip
 func (s *Server) clipThumb(w http.ResponseWriter, r *http.Request) { s.proxyClip(w, r, true) }
 
 func (s *Server) proxyClip(w http.ResponseWriter, r *http.Request, thumb bool) {
-	rc, ctype, err := s.Creative.ClipFile(r.Context(), r.PathValue("clipId"), thumb)
+	// Clips of the built-in engine carry ?engine=builtin; others are clips of
+	// the external clip system (also every clip made before 1.1).
+	engine := creative.EngineExternal
+	if r.URL.Query().Get("engine") == creative.EngineBuiltin {
+		engine = creative.EngineBuiltin
+	}
+	rc, ctype, err := s.Creative.ClipFileOn(r.Context(), engine, r.PathValue("clipId"), thumb)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "%v", err)
 		return

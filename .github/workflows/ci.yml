@@ -22,6 +22,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Clip engine - syntax check
+        run: python -m compileall -q clipengine/app && find clipengine -type d -name __pycache__ -prune -exec rm -rf {} +
       - name: Go - vet and test
         run: |
           go vet ./...

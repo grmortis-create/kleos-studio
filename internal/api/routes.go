@@ -108,6 +108,14 @@ func (s *Server) routes() {
 	h("GET /api/clips/jobs/{id}", viewer, s.getClipJob)
 	h("GET /api/clips/file/{clipId}", viewer, s.clipFile)
 	h("GET /api/clips/thumb/{clipId}", viewer, s.clipThumb)
+	h("GET /api/clipengine", viewer, s.clipEngineStatus)
+	h("POST /api/clipengine/install", admin, s.installClipEngine)
+	h("POST /api/clipengine/start", admin, s.startClipEngine)
+	h("POST /api/clipengine/stop", admin, s.stopClipEngine)
+	h("POST /api/clipengine/remove", admin, s.removeClipEngine)
+	h("GET /api/clipengine/log", admin, s.clipEngineLog)
+	// Called by the built-in clip engine only (token of its run, this machine).
+	h("POST /api/internal/llm", public, s.internalLLM)
 
 	// discovery & leads
 	h("GET /api/discovery/niches", viewer, s.niches)

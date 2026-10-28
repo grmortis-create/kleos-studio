@@ -13,7 +13,7 @@ import { AITargetPicker } from '@/components/domain'
 import { SaveBar, useSettings } from '@/components/settings/shared'
 import { TargetSelect, isImageProvider, isReady, isTextProvider, providerLabel } from './shared'
 
-const ROUTED_TASKS: Task[] = ['titles', 'description', 'tags', 'thumbnail', 'full', 'channel_strategy', 'outreach', 'shorts_metadata']
+const ROUTED_TASKS: Task[] = ['titles', 'description', 'tags', 'thumbnail', 'full', 'channel_strategy', 'outreach', 'shorts_metadata', 'clips']
 const VISION_TASKS: Task[] = ['thumbnail', 'full']
 // ComfyUI / Asset Studio are kind "local" too, so the picker is limited to API + CLI text models.
 const TEXT_KINDS = ['api', 'cli']

@@ -21,6 +21,7 @@ import (
 	"kleos/internal/api"
 	"kleos/internal/audit"
 	"kleos/internal/benchmark"
+	"kleos/internal/clipengine"
 	"kleos/internal/creative"
 	"kleos/internal/discovery"
 	"kleos/internal/jobs"
@@ -93,7 +94,13 @@ type Services struct {
 	Links    *analysis.LinkChecker
 	HTTP     *http.Client
 	MediaDir string
+	// ClipEngine is the built-in clip engine (Python, managed by the studio).
+	ClipEngine *clipengine.Manager
 }
+
+// ClipSource is the source of the built-in clip engine (app/, VERSION,
+// requirements.lock). The program sets it from the embedded files; nil in tests.
+var ClipSource fs.FS
 
 // Open opens the database and wires the services.
 func Open(dataDir string) (*Services, error) {
@@ -119,6 +126,7 @@ func Open(dataDir string) (*Services, error) {
 	hub := jobs.NewHub()
 	jm := jobs.NewManager(hub, st, map[string]int{
 		"audit": 2, "discovery": 1, "ai": 4, "thumbgen": 2, "comfy": 1, "clips": 3, "links": 2, "refresh": 3, "brief": 2, "review": 2, "benchmark": 1,
+		"clipengine": 1,
 	})
 	thumbs := analysis.NewThumbAnalyzer(httpClient, filepath.Join(dataDir, "cache", "thumbs"))
 	links := analysis.NewLinkChecker(httpClient)
@@ -149,8 +157,11 @@ func Open(dataDir string) (*Services, error) {
 			log.Printf("record usage: %v", err)
 		}
 	}
+	// Built-in clip engine: the source ships in this program (ClipSource).
+	ce := clipengine.New(filepath.Join(dataDir, "clipengine"), ClipSource, &http.Client{})
 	creativeCfg := func(s settings.Settings) creative.Config {
 		return creative.Config{MediaDir: mediaDir, WorkflowsDir: workflows, ComfyURL: s.ComfyURL, ClipsURL: s.ClipsURL,
+			ClipsMode: s.ClipsMode, Builtin: ce,
 			AssetStudioURL: s.AssetStudioURL, HTTP: httpClient, ProviderConfig: providerCfg, RecordUsage: recordUsage}
 	}
 	// AI vision review of thumbnails during audits (opt-in in settings).
@@ -175,7 +186,7 @@ func Open(dataDir string) (*Services, error) {
 	set.OnChange(func(s settings.Settings) { cr.SetConfig(creativeCfg(s)) })
 
 	return &Services{Store: st, Settings: set, Hub: hub, Jobs: jm, Audit: au, Disc: disc, AI: aim, Creative: cr,
-		Links: links, HTTP: httpClient, MediaDir: mediaDir}, nil
+		Links: links, HTTP: httpClient, MediaDir: mediaDir, ClipEngine: ce}, nil
 }
 
 func isLoopbackHost(h string) bool {
@@ -268,8 +279,14 @@ func Run(ctx context.Context, cfg Config) error {
 		Store: svc.Store, Settings: svc.Settings, Jobs: svc.Jobs, Hub: svc.Hub, Audit: svc.Audit, Discovery: svc.Disc,
 		AI: svc.AI, Creative: svc.Creative, Links: svc.Links, HTTP: svc.HTTP, Web: cfg.Web, DataDir: cfg.DataDir,
 		MediaDir: svc.MediaDir, Version: cfg.Version, PreviousVersion: previous, BaseURL: base, Exe: exe, StartedAt: time.Now(), Exposed: exposed,
-		Updater: upd, UpdateRepo: repoOf, Restart: restart,
+		Updater: upd, UpdateRepo: repoOf, Restart: restart, ClipEngine: svc.ClipEngine,
 	})
+	// The clip engine asks the studio's AI through this bridge.
+	svc.ClipEngine.SetBridge(base + "/api/internal/llm")
+	if svc.Settings.Get().ClipsMode != "external" {
+		svc.ClipEngine.Kick()
+	}
+	defer svc.ClipEngine.Stop()
 	httpSrv := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 15 * time.Second}
 
 	go scheduler(ctx, svc)

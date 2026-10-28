@@ -66,6 +66,8 @@ type Config struct {
 	WorkflowsDir   string // ComfyUI workflow templates (*.json)
 	ComfyURL       string // default http://127.0.0.1:8188
 	ClipsURL       string // external clip system, default http://127.0.0.1:8099
+	ClipsMode      string // auto (default) | builtin | external
+	Builtin        BuiltinEngine
 	AssetStudioURL string // default http://127.0.0.1:8777
 	HTTP           *http.Client
 	// ProviderConfig returns the stored config (API key, model) of a provider id
