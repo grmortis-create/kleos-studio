@@ -506,6 +506,7 @@ type AIProvider struct {
 	LastTestMs   int        `json:"lastTestMs"`
 	DocsURL      string     `json:"docsUrl,omitempty"`
 	KeyURL       string     `json:"keyUrl,omitempty"` // where to get a key
+	Free         string     `json:"free,omitempty"`   // free tier and its limits ("" = paid only)
 }
 
 // AITarget picks a provider and a model for one run.

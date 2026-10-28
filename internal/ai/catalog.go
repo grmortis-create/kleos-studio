@@ -15,6 +15,9 @@ const (
 	ProviderDeepSeek   = "deepseek"
 	ProviderGemini     = "gemini"
 	ProviderOpenRouter = "openrouter"
+	ProviderGroq       = "groq"
+	ProviderCloudflare = "cloudflare"
+	ProviderMistral    = "mistral"
 	ProviderOllama     = "ollama"
 	ProviderCustom     = "custom"
 	ProviderClaudeCLI  = "claude-cli"
@@ -65,12 +68,17 @@ type providerSpec struct {
 	DocsURL      string
 	KeyURL       string
 	Binary       string // CLI executable name
+	Free         string // free tier: what it gives and its limits ("" = paid only)
 }
+
+// cloudflareAccountPlaceholder marks the account id the user must fill in.
+const cloudflareAccountPlaceholder = "ACCOUNT_ID"
 
 // providerOrder is the fixed display order (and the preference order when a
 // caller does not name a provider).
 var providerOrder = []string{
 	ProviderAnthropic, ProviderOpenAI, ProviderGemini, ProviderDeepSeek, ProviderOpenRouter,
+	ProviderGroq, ProviderCloudflare, ProviderMistral,
 	ProviderClaudeCLI, ProviderCodexCLI, ProviderGeminiCLI, ProviderOllama, ProviderCustom,
 }
 
@@ -107,7 +115,7 @@ var specs = map[string]providerSpec{
 	},
 	ProviderGemini: {
 		ID: ProviderGemini, Name: "Gemini (API)", Vendor: "Google", Kind: model.KindAPI,
-		Description: "Google Gemini through its OpenAI-compatible endpoint. gemini-3.8-flash works on free AI Studio keys; gemini-4-argon (flagship) needs a paid key. Vision and JSON mode.",
+		Description: "Google Gemini through its OpenAI-compatible endpoint. gemini-3.8-flash works on free AI Studio keys; gemini-4-argon (flagship) needs a paid key. Vision and JSON mode. Note: Google's terms allow only paid keys for apps used by people in the EEA, Switzerland or the UK.",
 		Driver:      drvOpenAI, NeedsKey: true, BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
 		DefaultModel: "gemini-3.8-flash",
 		Models:       []string{"gemini-3.8-flash", "gemini-4-argon", "gemini-3.1-pro-preview", "gemini-3.5-flash-lite"},
@@ -125,6 +133,40 @@ var specs = map[string]providerSpec{
 		Vision: true, JSONMode: true,
 		DocsURL: "https://openrouter.ai/docs/quickstart",
 		KeyURL:  "https://openrouter.ai/settings/keys",
+		Free:    "Models ending in :free cost nothing: 20 requests/minute, 50 a day (1,000 a day after buying 10 credits). Some free endpoints log prompts - do not send client data to them.",
+	},
+	ProviderGroq: {
+		ID: ProviderGroq, Name: "Groq", Vendor: "Groq", Kind: model.KindAPI,
+		Description: "Very fast open-weight models (GPT-OSS 120B, Qwen 3.8) through Groq's OpenAI-compatible API. Free plan without a card. Prompts are not kept by default (up to 30 days for abuse checks; zero data retention can be switched on).",
+		Driver:      drvOpenAI, NeedsKey: true, BaseURL: "https://api.groq.com/openai/v1",
+		DefaultModel: "openai/gpt-oss-120b",
+		Models:       []string{"openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"},
+		Vision:       true, JSONMode: true,
+		DocsURL: "https://console.groq.com/docs/models",
+		KeyURL:  "https://console.groq.com/keys",
+		Free:    "Free plan, no card: per model 30 requests/minute, 1,000 a day, 200K tokens a day. qwen/qwen3.8-27b also reads images.",
+	},
+	ProviderCloudflare: {
+		ID: ProviderCloudflare, Name: "Cloudflare Workers AI", Vendor: "Cloudflare", Kind: model.KindAPI,
+		Description: "Open-weight models on Cloudflare's network (Qwen 3.8, GPT-OSS, Llama 3.3). Cloudflare does not train on your prompts and keeps no data. Put your account id into the base URL.",
+		Driver:      drvOpenAI, NeedsKey: true, BaseURL: "https://api.cloudflare.com/client/v4/accounts/" + cloudflareAccountPlaceholder + "/ai/v1",
+		DefaultModel: "@cf/qwen/qwen3.8-27b",
+		Models:       []string{"@cf/qwen/qwen3.8-27b", "@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"},
+		Vision:       true, JSONMode: true,
+		DocsURL: "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
+		KeyURL:  "https://dash.cloudflare.com/profile/api-tokens",
+		Free:    "Workers Free plan: 10,000 Neurons a day (about 30-80 requests), reset at 00:00 UTC. API token with the Workers AI permission.",
+	},
+	ProviderMistral: {
+		ID: ProviderMistral, Name: "Mistral", Vendor: "Mistral AI", Kind: model.KindAPI,
+		Description: "Mistral's European (French) models through its OpenAI-compatible API. Mistral Medium 3.5 reads images. Free mode uses prompts to improve the models unless you turn off Admin → Privacy → Anonymous improvement data.",
+		Driver:      drvOpenAI, NeedsKey: true, BaseURL: "https://api.mistral.ai/v1",
+		DefaultModel: "mistral-medium-3-5",
+		Models:       []string{"mistral-medium-3-5", "mistral-small-2603"},
+		Vision:       true, JSONMode: true,
+		DocsURL: "https://docs.mistral.ai/models",
+		KeyURL:  "https://console.mistral.ai/api-keys",
+		Free:    "Free mode, no card: low limits (shown in Admin → Limits). Turn off \"Anonymous improvement data\" before you send client data.",
 	},
 	ProviderOllama: {
 		ID: ProviderOllama, Name: "Ollama (local)", Vendor: "Ollama", Kind: model.KindLocal,
@@ -283,6 +325,10 @@ func (m *Manager) supportsVision(providerID, modelID string, cfg model.AIProvide
 		return strings.Contains(id, "flash") // V4.1 Flash reads images; V4 Pro does not
 	case ProviderOllama:
 		return ollamaVisionModel(id)
+	case ProviderGroq, ProviderCloudflare:
+		return strings.Contains(id, "qwen3.8") // the Qwen 3.8 models read images, GPT-OSS and Llama do not
+	case ProviderMistral:
+		return strings.Contains(id, "medium") || strings.Contains(id, "ministral") || strings.Contains(id, "pixtral")
 	case ProviderOpenRouter:
 		if v, known := m.orVisionLookup(id); known {
 			return v

@@ -325,6 +325,8 @@ export type ProviderStatus = 'ready' | 'missing_key' | 'not_installed' | 'offlin
 export interface AIProvider {
   id: string
   name: string
+  /** Free tier and its limits ("" or missing = paid only). */
+  free?: string
   vendor: string
   kind: ProviderKind
   description: string

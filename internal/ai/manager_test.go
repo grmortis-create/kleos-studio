@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"kleos/internal/model"
@@ -22,8 +23,8 @@ func TestProvidersViewAndStatus(t *testing.T) {
 		ProviderOllama:    {Installed: true, Reachable: false},
 	})
 	ps := m.Providers(context.Background())
-	if len(ps) != 10 {
-		t.Fatalf("providers = %d, want 10", len(ps))
+	if len(ps) != 13 {
+		t.Fatalf("providers = %d, want 13", len(ps))
 	}
 	byID := map[string]model.AIProvider{}
 	for i, p := range ps {
@@ -37,11 +38,19 @@ func TestProvidersViewAndStatus(t *testing.T) {
 		ProviderGemini: StatusMissingKey, ProviderOpenRouter: StatusMissingKey, ProviderClaudeCLI: StatusReady,
 		ProviderCodexCLI: StatusError, ProviderGeminiCLI: StatusNotInstalled, ProviderOllama: StatusOffline,
 		ProviderCustom: StatusMissingKey, // base URL set but no model
+		ProviderGroq:   StatusMissingKey, ProviderCloudflare: StatusMissingKey, ProviderMistral: StatusMissingKey,
 	}
 	for id, st := range want {
 		if byID[id].Status != st {
 			t.Errorf("%s status = %s (%s), want %s", id, byID[id].Status, byID[id].StatusText, st)
 		}
+	}
+	// Free providers say what their free tier gives; paid ones say nothing.
+	if byID[ProviderGroq].Free == "" || byID[ProviderMistral].Free == "" || byID[ProviderAnthropic].Free != "" {
+		t.Error("free tier text")
+	}
+	if !m.SupportsVision(ProviderGroq, "qwen/qwen3.8-27b") || m.SupportsVision(ProviderGroq, "openai/gpt-oss-120b") {
+		t.Error("groq vision per model")
 	}
 	a := byID[ProviderAnthropic]
 	if a.KeyHint != "...WXYZ" || !a.HasKey || !a.NeedsKey || a.DefaultModel != "claude-opus-5-5" || a.KeyURL == "" || a.DocsURL == "" {
@@ -196,5 +205,17 @@ func TestKeyHint(t *testing.T) {
 		if got := keyHint(in); got != want {
 			t.Errorf("keyHint(%q) = %q want %q", in, got, want)
 		}
+	}
+}
+
+func TestCloudflareNeedsAccountID(t *testing.T) {
+	store := newFakeStore(model.AIProviderConfig{ID: ProviderCloudflare, Enabled: true, APIKey: "cf-token"})
+	m := newTestManager(t, store, map[string]detection{})
+	p, _ := m.Provider(context.Background(), ProviderCloudflare)
+	if p.Status != StatusMissingKey || !strings.Contains(p.StatusText, "account id") {
+		t.Fatalf("status %s %q", p.Status, p.StatusText)
+	}
+	if _, err := m.Complete(context.Background(), Request{Provider: ProviderCloudflare, Prompt: "hi"}); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("Complete = %v", err)
 	}
 }

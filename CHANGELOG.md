@@ -4,6 +4,15 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.2.1 - 2026-10-28
+
+- **Free AI providers** in the AI hub, next to Claude, DeepSeek and the others:
+  - **Groq**: free plan without a card. GPT-OSS 120B / 20B and Qwen 3.8 (reads images); 1,000 requests a day per model. Prompts are not kept by default.
+  - **Cloudflare Workers AI**: free daily allowance. Cloudflare does not train on prompts and keeps no data. Put your account id into the base URL.
+  - **Mistral**: free mode, European provider. Turn off "Anonymous improvement data" before you send client data.
+- A **Free tier** label on each provider that has one, with its limits.
+- Gemini: note that Google allows only paid keys for apps used by people in the EEA.
+
 ## 1.2.0 - 2026-10-28
 
 - **Real YouTube data**: for a channel that its owner connects in **Settings → Publishing**, Kleos reads impressions, click-through rate, views, watch time, average view % and subscribers every day (YouTube Analytics and Reporting APIs).

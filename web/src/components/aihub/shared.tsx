@@ -31,7 +31,7 @@ import { Badge, IconButton, Input, Select, Spinner, Tooltip } from '@/components
 /* ------------------------------------------------------------------ */
 
 export const IMAGE_IDS = ['openai-image', 'gemini-image', 'comfyui', 'asset-studio']
-export const API_ORDER = ['anthropic', 'openai', 'deepseek', 'gemini', 'openrouter', 'ollama', 'custom']
+export const API_ORDER = ['anthropic', 'openai', 'deepseek', 'gemini', 'openrouter', 'groq', 'cloudflare', 'mistral', 'ollama', 'custom']
 export const CLI_ORDER = ['claude-cli', 'codex-cli', 'gemini-cli']
 
 export const isImageProvider = (p: Pick<AIProvider, 'id' | 'kind'>) => p.kind === 'image' || IMAGE_IDS.includes(p.id)
@@ -55,6 +55,9 @@ const KNOWN_NAMES: Record<string, string> = {
   deepseek: 'DeepSeek (API)',
   gemini: 'Gemini (API)',
   openrouter: 'OpenRouter',
+  groq: 'Groq',
+  cloudflare: 'Cloudflare Workers AI',
+  mistral: 'Mistral',
   ollama: 'Ollama (local)',
   custom: 'Custom (OpenAI-compatible)',
   'claude-cli': 'Claude Code (CLI)',

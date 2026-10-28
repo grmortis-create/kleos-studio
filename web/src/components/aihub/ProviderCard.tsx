@@ -37,6 +37,7 @@ const BASE_LABEL: Record<string, string> = {
 const BASE_HINT: Record<string, string> = {
   openai: 'Optional - only for Azure / a proxy. Leave the default for OpenAI.',
   openrouter: 'Leave the default unless you use a proxy.',
+  cloudflare: 'Replace ACCOUNT_ID with your account id (Cloudflare dashboard → Workers AI → Use REST API).',
   ollama: 'Local default http://127.0.0.1:11434/v1 - or the URL of a remote Ollama.',
   custom: 'Any OpenAI-compatible server: LM Studio, vLLM, LiteLLM, Together, Groq …',
   comfyui: 'Default http://127.0.0.1:8188',
@@ -171,6 +172,13 @@ export function ProviderCard({ provider: p, all }: { provider: AIProvider; all: 
             <h3 className="text-[15px] font-semibold text-fg">{p.name}</h3>
             <StatusBadge status={p.status} />
             {p.kind === 'local' && <Badge tone="info">Runs on this PC</Badge>}
+            {p.free && (
+              <Tooltip content={p.free}>
+                <span>
+                  <Badge tone="good">Free tier</Badge>
+                </span>
+              </Tooltip>
+            )}
           </div>
           <div className="mt-0.5 text-[12.5px] text-fg-3">{p.vendor}</div>
         </div>

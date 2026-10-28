@@ -214,6 +214,7 @@ func (m *Manager) view(id string, cfg providerConfig) model.AIProvider {
 		Capabilities: []string{CapText},
 		DocsURL:      s.DocsURL,
 		KeyURL:       s.KeyURL,
+		Free:         s.Free,
 	}
 	if s.Driver != drvCLI {
 		p.BaseURL = cfg.baseURL(s)
@@ -279,6 +280,8 @@ func (m *Manager) view(id string, cfg providerConfig) model.AIProvider {
 	default:
 		if s.NeedsKey && cfg.APIKey == "" {
 			p.Status, p.StatusText = StatusMissingKey, "Add an API key."
+		} else if strings.Contains(p.BaseURL, cloudflareAccountPlaceholder) {
+			p.Status, p.StatusText = StatusMissingKey, "Put your Cloudflare account id into the base URL (in place of ACCOUNT_ID)."
 		} else {
 			p.Status = StatusReady
 		}
@@ -676,6 +679,8 @@ func (m *Manager) Complete(ctx context.Context, req Request) (*Response, error) 
 	switch {
 	case s.NeedsKey && cfg.APIKey == "":
 		return nil, fmt.Errorf("%w: %s has no API key", ErrNotConfigured, id)
+	case strings.Contains(cfg.baseURL(s), cloudflareAccountPlaceholder):
+		return nil, fmt.Errorf("%w: put your Cloudflare account id into the base URL", ErrNotConfigured)
 	case id == ProviderCustom && strings.TrimSpace(cfg.BaseURL) == "":
 		return nil, fmt.Errorf("%w: custom provider has no base URL", ErrNotConfigured)
 	case id == ProviderCustom && modelID == "":
