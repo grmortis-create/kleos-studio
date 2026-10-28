@@ -268,7 +268,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
-	return nil
+	return s.migrateSocial(ctx) // Instagram / TikTok tables (social.go)
 }
 
 // ---------------------------------------------------------------------------

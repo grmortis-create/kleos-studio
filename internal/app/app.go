@@ -127,7 +127,7 @@ func Open(dataDir string) (*Services, error) {
 	hub := jobs.NewHub()
 	jm := jobs.NewManager(hub, st, map[string]int{
 		"audit": 2, "discovery": 1, "ai": 4, "thumbgen": 2, "comfy": 1, "clips": 3, "links": 2, "refresh": 3, "brief": 2, "review": 2, "benchmark": 1,
-		"clipengine": 1, "analytics": 2,
+		"clipengine": 1, "analytics": 2, "social": 2,
 	})
 	thumbs := analysis.NewThumbAnalyzer(httpClient, filepath.Join(dataDir, "cache", "thumbs"))
 	links := analysis.NewLinkChecker(httpClient)
@@ -282,6 +282,21 @@ func Run(ctx context.Context, cfg Config) error {
 		MediaDir: svc.MediaDir, Version: cfg.Version, PreviousVersion: previous, BaseURL: base, Exe: exe, StartedAt: time.Now(), Exposed: exposed,
 		Updater: upd, UpdateRepo: repoOf, Restart: restart, ClipEngine: svc.ClipEngine,
 	})
+	// Instagram tokens last 60 days: renew the ones older than a week daily.
+	go func() {
+		t := time.NewTicker(24 * time.Hour)
+		defer t.Stop()
+		first := time.After(5 * time.Minute)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-first:
+			case <-t.C:
+			}
+			srv.SocialMaintenance(ctx)
+		}
+	}()
 	// The clip engine asks the studio's AI through this bridge.
 	svc.ClipEngine.SetBridge(base + "/api/internal/llm")
 	if svc.Settings.Get().ClipsMode != "external" {

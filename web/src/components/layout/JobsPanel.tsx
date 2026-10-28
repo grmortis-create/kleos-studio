@@ -15,6 +15,8 @@ const typeLabel: Record<string, string> = {
   comfy: 'ComfyUI',
   clips: 'Shorts',
   clipengine: 'Clip engine',
+  social: 'Instagram & TikTok',
+  analytics: 'YouTube Analytics',
   links: 'Links',
   refresh: 'Refresh',
   publish: 'Publish',

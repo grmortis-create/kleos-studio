@@ -4,6 +4,18 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.2.0 - 2026-10-28
+
+- **Real YouTube data**: for a channel that its owner connects in **Settings → Publishing**, Kleos reads impressions, click-through rate, views, watch time, average view % and subscribers every day (YouTube Analytics and Reporting APIs).
+- New **Performance** tab on each creator page: the real numbers with charts, Kleos thumbnail score against real click-through rate, and a table per video.
+- **Results of applied changes**: every new title, thumbnail, description or tags is measured after 7 and 28 days against the days before it. The verdict is "Improved", "Worse" or "No clear change", and it needs a 95% significant difference.
+- A **Real performance** card in the video optimizer.
+- **Instagram & TikTok** tab on each creator page: a researched 1-10 rubric for the profile, bio, links, captions, hashtags, format, posting rhythm, engagement and cross-platform consistency. Each fix shows its official source.
+- Four ways to get the data: connect the account (Instagram Login, TikTok Login Kit), look up public Instagram Business and Creator profiles, import the creator's data export, or enter it by hand.
+- AI rewrites of the bio and of captions, re-scored by the rubric before you see them.
+- **Settings → Instagram & TikTok** with the setup steps for the developer apps. The Methodology page lists the new rules.
+- Google sign-in now also asks for the analytics permission. Channels connected before must connect again one time.
+
 ## 1.1.0 - 2026-10-28
 
 - **Built-in clip engine**: Kleos now makes Shorts by itself. Open **Shorts clips** (or **Settings → Services**) and click **Install the clip engine**. The install is one time, about 1.5–2 GB, and takes a few minutes.

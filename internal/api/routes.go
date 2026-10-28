@@ -144,6 +144,20 @@ func (s *Server) routes() {
 	h("GET /api/youtube/oauth/start", editor, s.ytOAuthStart)
 	h("GET /api/youtube/oauth/callback", public, s.ytOAuthCallback)
 
+	// Instagram + TikTok: connect, look up, import, edit, score, rewrite (social.go)
+	h("GET /api/social/status", viewer, s.socialStatus)
+	h("GET /api/social/methodology", viewer, s.socialMethodology)
+	h("GET /api/social/oauth/{platform}/start", editor, s.socialOAuthStart)
+	h("GET /api/social/oauth/{platform}/callback", public, s.socialOAuthCallback)
+	h("DELETE /api/social/discovery", admin, s.socialDiscoveryDisconnect)
+	h("GET /api/creators/{id}/social", viewer, s.creatorSocial)
+	h("POST /api/creators/{id}/social/discover", editor, s.socialDiscover)
+	h("POST /api/creators/{id}/social/import", editor, s.socialImport)
+	h("PATCH /api/creators/{id}/social/{platform}", editor, s.socialPatch)
+	h("DELETE /api/creators/{id}/social/{platform}", editor, s.socialDisconnect)
+	h("POST /api/creators/{id}/social/{platform}/refresh", editor, s.socialRefreshHandler)
+	h("POST /api/creators/{id}/social/{platform}/rewrite", editor, s.socialRewrite)
+
 	// static
 	s.mux.HandleFunc("GET /media/", s.serveMedia)
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

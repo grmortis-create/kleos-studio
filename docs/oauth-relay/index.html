@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Kleos Studio · sign-in relay</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #0c0c0e; color: #e8e8ea; }
+  main { max-width: 34rem; padding: 2rem; }
+  h1 { font-size: 1.15rem; margin: 0 0 .5rem; }
+  p { margin: .4rem 0; color: #b6b6bd; }
+  .error h1 { color: #ff7b72; }
+  code { background: #1c1c21; padding: .1rem .35rem; border-radius: .3rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Returning to Kleos Studio…</h1>
+  <p id="msg">You signed in with Instagram or Facebook. This page hands the result back to the studio running on your computer.</p>
+</main>
+<script>
+// Kleos Studio OAuth relay (docs/SOCIAL.md).
+//
+// Meta only redirects to HTTPS pages; Kleos Studio listens on plain
+// http://127.0.0.1:<port>. This static page receives ?code=&state= (or
+// ?error=), reads the studio's local callback URL from the signed state
+// (base64url JSON, field "r") and forwards the parameters there - ONLY when
+// that URL points at this computer (127.0.0.1 or localhost, any port). The
+// studio verifies the state's signature and the one-time nonce itself.
+// No cookies, no storage, no external requests.
+(function () {
+  "use strict";
+  var title = document.getElementById("title");
+  var msg = document.getElementById("msg");
+  function fail(text) {
+    document.body.className = "error";
+    title.textContent = "This sign-in cannot continue";
+    msg.textContent = text;
+  }
+  var q = new URLSearchParams(window.location.search);
+  var state = q.get("state") || "";
+  var payload = state.split(".")[0];
+  if (!payload) {
+    return fail("The link has no Kleos sign-in state. Start the connection again from Kleos Studio.");
+  }
+  var data;
+  try {
+    var b64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    data = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) {
+    return fail("The sign-in state is damaged. Start the connection again from Kleos Studio.");
+  }
+  var target;
+  try {
+    target = new URL(String(data && data.r));
+  } catch (e) {
+    return fail("The sign-in state has no return address. Start the connection again from Kleos Studio.");
+  }
+  var host = target.hostname.toLowerCase();
+  var local = host === "127.0.0.1" || host === "localhost";
+  if (!local || (target.protocol !== "http:" && target.protocol !== "https:")) {
+    return fail("Refused: this relay only returns to Kleos Studio on this computer (127.0.0.1 or localhost), not to " + target.host + ".");
+  }
+  var out = new URL(target.origin + target.pathname);
+  ["code", "state", "error", "error_reason", "error_description", "error_code", "error_message", "scopes"].forEach(function (k) {
+    var v = q.get(k);
+    if (v !== null) out.searchParams.set(k, v);
+  });
+  window.location.replace(out.toString());
+})();
+</script>
+<noscript><p>This page needs JavaScript to hand the sign-in back to Kleos Studio.</p></noscript>
+</body>
+</html>

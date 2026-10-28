@@ -10,6 +10,7 @@ import type { Element, Impact, Rule } from '@/lib/types'
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Input, PageHeader, Segmented, Skeleton, Slider } from '@/components/ui'
 import { BandBadge, ElementLabel, ScorePill } from '@/components/score'
 import { HBarChart } from '@/components/charts'
+import { socialApi, type SocialRule } from '@/lib/social'
 
 /** Rules may carry a generic fix text (newer API). */
 type RuleX = Rule & { fix?: string }
@@ -299,6 +300,61 @@ function MethodologySkeleton() {
   )
 }
 
+
+const IMPACT_TONE_SOCIAL: Record<string, 'critical' | 'warning' | 'neutral'> = { high: 'critical', medium: 'warning', low: 'neutral' }
+
+/** Instagram and TikTok rubric (internal/social), grouped by platform. */
+function SocialRules() {
+  const q = useQuery({ queryKey: ['social-methodology'], queryFn: socialApi.methodology, staleTime: 5 * 60_000 })
+  const [platform, setPlatform] = useState<'instagram' | 'tiktok'>('instagram')
+  const rules = (q.data?.rules ?? []).filter((r: SocialRule) => r.platform === platform || r.platform === 'both')
+  if (!q.data) return null
+  return (
+    <Card>
+      <CardHeader
+        title="Instagram & TikTok rules"
+        subtitle={`${q.data.rules.length} research-based checks on the same 1-10 scale: profile, links, captions, hashtags, format, cadence, engagement and cross-platform consistency`}
+        icon={<BookOpenText className="size-4" />}
+        actions={
+          <Segmented
+            size="sm"
+            value={platform}
+            onChange={setPlatform}
+            options={[
+              { value: 'instagram', label: 'Instagram' },
+              { value: 'tiktok', label: 'TikTok' },
+            ]}
+          />
+        }
+      />
+      <CardBody className="space-y-2">
+        {rules.map((r) => (
+          <div key={r.id} className="rounded-xl border border-line bg-surface-2 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[13.5px] font-semibold text-fg">{r.label}</span>
+              <Badge tone={IMPACT_TONE_SOCIAL[r.impact] ?? 'neutral'}>{r.impact} impact</Badge>
+              <span className="font-mono text-[11px] text-fg-3">{r.id}</span>
+            </div>
+            {r.rationale && <p className="mt-1 text-[12.5px] text-fg-2">{r.rationale}</p>}
+            {r.pass && <p className="mt-1 text-[12px] text-fg-3">Passes when: {r.pass}</p>}
+            {r.fix && <p className="mt-1 text-[12px] text-fg-2">Fix: {r.fix}</p>}
+            {r.sources.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
+                {r.sources.map((src) => (
+                  <a key={src.url} href={src.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
+                    <ExternalLink className="size-3" />
+                    {src.title || host(src.url)}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </CardBody>
+    </Card>
+  )
+}
+
 export default function Methodology() {
   const q = useQuery({ queryKey: ['methodology'], queryFn: api.methodology, staleTime: 5 * 60_000 })
   const [search, setSearch] = useState('')
@@ -478,6 +534,7 @@ export default function Methodology() {
             })}
         </div>
       </div>
+      <SocialRules />
     </div>
   )
 }

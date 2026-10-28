@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router'
-import { Building2, HardDrive, Lock, MonitorPlay, Scale, Server, Upload, Users } from 'lucide-react'
+import { AtSign, Building2, HardDrive, Lock, MonitorPlay, Scale, Server, Upload, Users } from 'lucide-react'
 import { Badge, PageHeader, Tabs } from '@/components/ui'
 import { GeneralTab } from '@/components/settings/GeneralTab'
 import { YouTubeTab } from '@/components/settings/YouTubeTab'
@@ -8,10 +8,11 @@ import { PublishingTab } from '@/components/settings/PublishingTab'
 import { ServicesTab } from '@/components/settings/ServicesTab'
 import { TeamTab } from '@/components/settings/TeamTab'
 import { SystemTab } from '@/components/settings/SystemTab'
+import { SocialSettingsCard } from '@/components/social/SocialSettingsCard'
 import { useIsAdmin, useSettings } from '@/components/settings/shared'
 
-type Tab = 'general' | 'youtube' | 'scoring' | 'publishing' | 'services' | 'team' | 'system'
-const TABS: Tab[] = ['general', 'youtube', 'scoring', 'publishing', 'services', 'team', 'system']
+type Tab = 'general' | 'youtube' | 'scoring' | 'publishing' | 'social' | 'services' | 'team' | 'system'
+const TABS: Tab[] = ['general', 'youtube', 'scoring', 'publishing', 'social', 'services', 'team', 'system']
 
 export default function Settings() {
   const [params, setParams] = useSearchParams()
@@ -25,7 +26,7 @@ export default function Settings() {
       <PageHeader
         eyebrow="Studio"
         title="Settings"
-        subtitle="Agency details, YouTube data, scoring, publishing, local services, team access and backups."
+        subtitle="Agency details, YouTube data, scoring, publishing, Instagram & TikTok, local services, team access and backups."
         actions={
           !admin ? (
             <Badge tone="warning" icon={<Lock />}>
@@ -42,6 +43,7 @@ export default function Settings() {
           { value: 'youtube', label: 'YouTube data', icon: <MonitorPlay /> },
           { value: 'scoring', label: 'Scoring', icon: <Scale /> },
           { value: 'publishing', label: 'Publishing', icon: <Upload /> },
+          { value: 'social', label: 'Instagram & TikTok', icon: <AtSign /> },
           { value: 'services', label: 'Local services', icon: <Server /> },
           { value: 'team', label: 'Team & API', icon: <Users /> },
           { value: 'system', label: 'Data & system', icon: <HardDrive /> },
@@ -60,6 +62,7 @@ export default function Settings() {
           {tab === 'youtube' && <YouTubeTab />}
           {tab === 'scoring' && <ScoringTab />}
           {tab === 'publishing' && <PublishingTab />}
+          {tab === 'social' && <SocialSettingsCard />}
           {tab === 'services' && <ServicesTab />}
           {tab === 'team' && <TeamTab />}
           {tab === 'system' && <SystemTab />}

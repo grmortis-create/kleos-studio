@@ -48,6 +48,15 @@ type Settings struct {
 	GoogleClientID     string `json:"googleClientId"`
 	GoogleClientSecret string `json:"googleClientSecret"`
 
+	// Social: Instagram + TikTok developer apps (internal/social)
+	InstagramAppID     string `json:"instagramAppId"` // Instagram API with Instagram Login
+	InstagramAppSecret string `json:"instagramAppSecret"`
+	FacebookAppID      string `json:"facebookAppId"` // Facebook Login (Business Discovery)
+	FacebookAppSecret  string `json:"facebookAppSecret"`
+	TikTokClientKey    string `json:"tiktokClientKey"` // TikTok Login Kit (desktop)
+	TikTokClientSecret string `json:"tiktokClientSecret"`
+	SocialRedirectURL  string `json:"socialRedirectUrl"` // HTTPS OAuth relay page ("" = the studio's own callback)
+
 	// Local services
 	ComfyURL       string `json:"comfyUrl"`
 	ClipsURL       string `json:"clipsUrl"`
@@ -114,6 +123,9 @@ func Load(st *store.Store) (*Manager, error) {
 		cur.YouTubeAPIKey = st.Unseal(cur.YouTubeAPIKey)
 		cur.GoogleClientSecret = st.Unseal(cur.GoogleClientSecret)
 		cur.GitHubToken = st.Unseal(cur.GitHubToken)
+		cur.InstagramAppSecret = st.Unseal(cur.InstagramAppSecret)
+		cur.FacebookAppSecret = st.Unseal(cur.FacebookAppSecret)
+		cur.TikTokClientSecret = st.Unseal(cur.TikTokClientSecret)
 		fill(&cur)
 		m.cur = cur
 	}
@@ -180,6 +192,8 @@ func fill(s *Settings) {
 		s.ClipsMode = "auto"
 	}
 	s.AssetStudioURL = strings.TrimRight(s.AssetStudioURL, "/")
+	s.InstagramAppID, s.FacebookAppID, s.TikTokClientKey = strings.TrimSpace(s.InstagramAppID), strings.TrimSpace(s.FacebookAppID), strings.TrimSpace(s.TikTokClientKey)
+	s.SocialRedirectURL = strings.TrimSpace(s.SocialRedirectURL) // kept exactly (redirect URIs must match)
 }
 
 // Get returns a copy of the current settings (with secrets).
@@ -208,7 +222,9 @@ func (m *Manager) Update(patch json.RawMessage) (Settings, error) {
 	m.mu.Lock()
 	next := m.cur
 	oldYT, oldGoogle, oldGH := next.YouTubeAPIKey, next.GoogleClientSecret, next.GitHubToken
+	oldIG, oldFB, oldTT := next.InstagramAppSecret, next.FacebookAppSecret, next.TikTokClientSecret
 	next.YouTubeAPIKey, next.GoogleClientSecret, next.GitHubToken = "", "", ""
+	next.InstagramAppSecret, next.FacebookAppSecret, next.TikTokClientSecret = "", "", ""
 	if err := json.Unmarshal(patch, &next); err != nil {
 		m.mu.Unlock()
 		return Settings{}, err
@@ -216,11 +232,17 @@ func (m *Manager) Update(patch json.RawMessage) (Settings, error) {
 	next.YouTubeAPIKey = mergeSecret(oldYT, next.YouTubeAPIKey)
 	next.GoogleClientSecret = mergeSecret(oldGoogle, next.GoogleClientSecret)
 	next.GitHubToken = mergeSecret(oldGH, next.GitHubToken)
+	next.InstagramAppSecret = mergeSecret(oldIG, next.InstagramAppSecret)
+	next.FacebookAppSecret = mergeSecret(oldFB, next.FacebookAppSecret)
+	next.TikTokClientSecret = mergeSecret(oldTT, next.TikTokClientSecret)
 	fill(&next)
 	stored := next
 	stored.YouTubeAPIKey = m.st.Seal(next.YouTubeAPIKey)
 	stored.GoogleClientSecret = m.st.Seal(next.GoogleClientSecret)
 	stored.GitHubToken = m.st.Seal(next.GitHubToken)
+	stored.InstagramAppSecret = m.st.Seal(next.InstagramAppSecret)
+	stored.FacebookAppSecret = m.st.Seal(next.FacebookAppSecret)
+	stored.TikTokClientSecret = m.st.Seal(next.TikTokClientSecret)
 	if err := m.st.PutSetting(key, stored); err != nil {
 		m.mu.Unlock()
 		return Settings{}, err
@@ -271,5 +293,11 @@ func (m *Manager) Public() map[string]any {
 	out["hasGithubToken"] = s.GitHubToken != ""
 	out["hasYoutubeApiKey"] = s.YouTubeAPIKey != ""
 	out["hasGoogleOAuth"] = s.GoogleClientID != "" && s.GoogleClientSecret != ""
+	out["instagramAppSecret"] = Mask(s.InstagramAppSecret)
+	out["facebookAppSecret"] = Mask(s.FacebookAppSecret)
+	out["tiktokClientSecret"] = Mask(s.TikTokClientSecret)
+	out["hasInstagramApp"] = s.InstagramAppID != "" && s.InstagramAppSecret != ""
+	out["hasFacebookApp"] = s.FacebookAppID != "" && s.FacebookAppSecret != ""
+	out["hasTiktokApp"] = s.TikTokClientKey != "" && s.TikTokClientSecret != ""
 	return out
 }
