@@ -4,6 +4,11 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.2.2 - 2026-10-29
+
+- **Groq fix**: Kleos tasks now fit Groq's free plan (8,000 tokens per minute per model). Before, long tasks such as the full rewrite were refused.
+- GPT-OSS on Groq thinks at "low" effort by default, so the answer is not cut off. Set another level with the `effort` setting of the Groq card.
+
 ## 1.2.1 - 2026-10-28
 
 - **Free AI providers** in the AI hub, next to Claude, DeepSeek and the others:

@@ -23,6 +23,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"kleos/internal/model"
 )
@@ -810,6 +811,9 @@ func (m *Manager) completeOpenAI(ctx context.Context, id string, cfg providerCon
 	if id == ProviderOpenRouter {
 		p.Extra = map[string]any{"usage": map[string]bool{"include": true}}
 	}
+	if id == ProviderGroq {
+		groqLimits(&p, req)
+	}
 	r, err := m.oai(id, cfg).chat(ctx, p)
 	if r == nil {
 		return nil, err
@@ -819,6 +823,27 @@ func (m *Manager) completeOpenAI(ctx context.Context, id string, cfg providerCon
 		res.Cost, res.CostReported = r.Cost, true
 	}
 	return res, err
+}
+
+// groqTPM is the free plan's tokens-per-minute limit per model. Groq counts
+// the prompt plus the requested max_tokens against it, so a large max_tokens
+// fails even for a short answer.
+const groqTPM = 8000
+
+// groqLimits fits a call into Groq's free plan: max_tokens leaves room for the
+// prompt, and GPT-OSS thinks at low effort unless the user set an effort.
+func groqLimits(p *oaiChatParams, req Request) {
+	promptTokens := (utf8.RuneCountInString(req.System+req.Prompt)*2)/5 + 300*len(req.Images) // about 2.5 characters per token (Greek is denser than English)
+	budget := groqTPM - promptTokens - 200
+	if budget < 1024 {
+		budget = 1024
+	}
+	if p.MaxTokens <= 0 || p.MaxTokens > budget {
+		p.MaxTokens = budget
+	}
+	if p.ReasoningEffort == "" && strings.Contains(strings.ToLower(p.Model), "gpt-oss") {
+		p.ReasoningEffort = "low"
+	}
 }
 
 // ---------------------------------------------------------------------------

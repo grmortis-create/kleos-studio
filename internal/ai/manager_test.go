@@ -219,3 +219,19 @@ func TestCloudflareNeedsAccountID(t *testing.T) {
 		t.Fatalf("Complete = %v", err)
 	}
 }
+
+func TestGroqLimits(t *testing.T) {
+	p := oaiChatParams{Model: "openai/gpt-oss-120b", MaxTokens: 16000}
+	groqLimits(&p, Request{Prompt: strings.Repeat("λέξη ", 2000)}) // 10,000 characters
+	if p.MaxTokens >= groqTPM-3000 || p.MaxTokens < 1024 {
+		t.Fatalf("max tokens %d must leave room for the prompt", p.MaxTokens)
+	}
+	if p.ReasoningEffort != "low" {
+		t.Fatalf("effort %q", p.ReasoningEffort)
+	}
+	q := oaiChatParams{Model: "qwen/qwen3.8-27b", MaxTokens: 500, ReasoningEffort: "high"}
+	groqLimits(&q, Request{Prompt: "short"})
+	if q.MaxTokens != 500 || q.ReasoningEffort != "high" {
+		t.Fatalf("small requests and a chosen effort stay as they are: %+v", q)
+	}
+}
