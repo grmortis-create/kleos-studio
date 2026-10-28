@@ -136,6 +136,10 @@ func (s *Server) routes() {
 
 	// YouTube publishing (OAuth)
 	h("GET /api/youtube/accounts", viewer, s.ytAccounts)
+	h("GET /api/performance/status", viewer, s.performanceStatus)
+	h("POST /api/performance/sync", editor, s.performanceSync)
+	h("GET /api/creators/{id}/performance", viewer, s.creatorPerformance)
+	h("GET /api/videos/{id}/performance", viewer, s.videoPerformance)
 	h("DELETE /api/youtube/accounts/{id}", admin, s.ytDisconnect)
 	h("GET /api/youtube/oauth/start", editor, s.ytOAuthStart)
 	h("GET /api/youtube/oauth/callback", public, s.ytOAuthCallback)

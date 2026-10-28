@@ -29,7 +29,7 @@ func TestAuthURL(t *testing.T) {
 	q := u.Query()
 	want := map[string]string{
 		"client_id": testApp.ClientID, "redirect_uri": testApp.RedirectURL, "response_type": "code",
-		"scope": ScopeYouTubeForceSSL, "access_type": "offline", "prompt": "consent",
+		"scope": ScopeYouTubeForceSSL + " " + ScopeAnalytics + " " + ScopeYouTubeRead, "access_type": "offline", "prompt": "consent",
 		"include_granted_scopes": "true", "state": "st4te",
 	}
 	for k, v := range want {

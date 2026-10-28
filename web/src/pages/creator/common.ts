@@ -1,8 +1,8 @@
 import type { Creator, Element } from '@/lib/types'
 
-export type TabKey = 'overview' | 'videos' | 'links' | 'thumbnails' | 'keywords' | 'plan' | 'brief' | 'activity'
+export type TabKey = 'overview' | 'performance' | 'videos' | 'links' | 'thumbnails' | 'keywords' | 'plan' | 'brief' | 'activity'
 
-export const TAB_KEYS: TabKey[] = ['overview', 'videos', 'links', 'thumbnails', 'keywords', 'plan', 'brief', 'activity']
+export const TAB_KEYS: TabKey[] = ['overview', 'performance', 'videos', 'links', 'thumbnails', 'keywords', 'plan', 'brief', 'activity']
 
 /** Switch tab; `extra` search params are set on the new URL (e.g. { el: 'thumbnail' }). */
 export type GoToTab = (tab: TabKey, extra?: Record<string, string>) => void

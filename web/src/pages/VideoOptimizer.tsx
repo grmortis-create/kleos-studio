@@ -15,6 +15,7 @@ import { DraftEditor } from '@/components/optimizer/DraftEditor'
 import { AIPanel } from '@/components/optimizer/AIPanel'
 import { Previews } from '@/components/optimizer/Previews'
 import { AuditSection } from '@/components/optimizer/AuditSection'
+import { RealPerformance } from '@/components/optimizer/RealPerformance'
 import { ApplyBar } from '@/components/optimizer/ApplyBar'
 import { OptimizerSkeleton } from '@/components/optimizer/OptimizerSkeleton'
 
@@ -108,7 +109,8 @@ function Workspace() {
         <div className="min-w-0 xl:col-start-1 xl:row-start-2">
           <Previews />
         </div>
-        <div className="min-w-0 xl:col-start-1 xl:row-start-3">
+        <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-3">
+          <RealPerformance />
           <AuditSection />
         </div>
       </div>

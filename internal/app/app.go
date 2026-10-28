@@ -24,6 +24,7 @@ import (
 	"kleos/internal/clipengine"
 	"kleos/internal/creative"
 	"kleos/internal/discovery"
+	"kleos/internal/insights"
 	"kleos/internal/jobs"
 	"kleos/internal/model"
 	"kleos/internal/review"
@@ -126,7 +127,7 @@ func Open(dataDir string) (*Services, error) {
 	hub := jobs.NewHub()
 	jm := jobs.NewManager(hub, st, map[string]int{
 		"audit": 2, "discovery": 1, "ai": 4, "thumbgen": 2, "comfy": 1, "clips": 3, "links": 2, "refresh": 3, "brief": 2, "review": 2, "benchmark": 1,
-		"clipengine": 1,
+		"clipengine": 1, "analytics": 2,
 	})
 	thumbs := analysis.NewThumbAnalyzer(httpClient, filepath.Join(dataDir, "cache", "thumbs"))
 	links := analysis.NewLinkChecker(httpClient)
@@ -329,6 +330,23 @@ func Run(ctx context.Context, cfg Config) error {
 }
 
 // scheduler re-audits tracked creators periodically (keeps history charts fresh).
+// syncDueAnalytics reads the YouTube Analytics of connected channels once a day.
+func syncDueAnalytics(ctx context.Context, svc *Services) {
+	for _, j := range svc.Jobs.Active() {
+		if j.Type == "analytics" {
+			return
+		}
+	}
+	sy := &insights.Syncer{Store: svc.Store, Settings: svc.Settings}
+	for _, a := range sy.Due(ctx, 20*time.Hour) {
+		chID := a.ChannelID
+		svc.Jobs.Start("analytics", "YouTube Analytics · "+a.ChannelName, model.Job{CreatedBy: "Scheduler"},
+			func(ctx context.Context, ctl *jobs.Ctl) (any, error) {
+				return sy.SyncChannel(ctx, chID, ctl.Progress)
+			})
+	}
+}
+
 func scheduler(ctx context.Context, svc *Services) {
 	t := time.NewTicker(20 * time.Minute)
 	defer t.Stop()
@@ -340,6 +358,7 @@ func scheduler(ctx context.Context, svc *Services) {
 		case <-first:
 		case <-t.C:
 		}
+		syncDueAnalytics(ctx, svc)
 		hrs := svc.Settings.Get().AutoReauditHrs
 		if hrs <= 0 {
 			continue

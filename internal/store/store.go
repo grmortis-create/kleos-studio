@@ -248,6 +248,13 @@ CREATE TABLE IF NOT EXISTS briefs (
   data       TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS briefs_creator ON briefs(creator_id, id DESC);
+CREATE TABLE IF NOT EXISTS video_daily (
+  video_id TEXT NOT NULL,
+  day      TEXT NOT NULL,
+  data     TEXT NOT NULL,
+  PRIMARY KEY (video_id, day)
+);
+CREATE INDEX IF NOT EXISTS video_daily_day ON video_daily(day);
 CREATE TABLE IF NOT EXISTS clip_jobs (
   id         TEXT PRIMARY KEY,
   video_id   TEXT NOT NULL DEFAULT '',

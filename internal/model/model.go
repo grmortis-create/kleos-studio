@@ -674,6 +674,33 @@ type YouTubeAccount struct {
 	Email       string    `json:"email,omitempty"`
 	Scopes      string    `json:"scopes"`
 	ConnectedAt time.Time `json:"connectedAt"`
+	// Real performance data (YouTube Analytics + Reporting API).
+	Analytics       bool       `json:"analytics"` // the analytics scope was granted
+	ReachJobID      string     `json:"reachJobId,omitempty"`
+	ReachReportedAt string     `json:"reachReportedAt,omitempty"` // createTime of the newest processed reach report
+	SyncedAt        *time.Time `json:"syncedAt,omitempty"`
+	SyncedThrough   string     `json:"syncedThrough,omitempty"` // newest day with analytics data (YYYY-MM-DD)
+	SyncError       string     `json:"syncError,omitempty"`
+}
+
+// VideoDay is the real performance of one video on one day, read from the
+// owner's YouTube Analytics (nil = not reported). Kleos never mixes the data
+// of different channels.
+type VideoDay struct {
+	VideoID           string   `json:"videoId"`
+	Day               string   `json:"day"` // YYYY-MM-DD (Pacific time, as YouTube reports it)
+	Views             *int64   `json:"views,omitempty"`
+	EngagedViews      *int64   `json:"engagedViews,omitempty"`
+	MinutesWatched    *float64 `json:"minutesWatched,omitempty"`
+	AvgViewDuration   *float64 `json:"avgViewDuration,omitempty"`   // seconds
+	AvgViewPercentage *float64 `json:"avgViewPercentage,omitempty"` // 0-100
+	Likes             *int64   `json:"likes,omitempty"`
+	Comments          *int64   `json:"comments,omitempty"`
+	Shares            *int64   `json:"shares,omitempty"`
+	SubscribersGained *int64   `json:"subscribersGained,omitempty"`
+	SubscribersLost   *int64   `json:"subscribersLost,omitempty"`
+	Impressions       *int64   `json:"impressions,omitempty"` // thumbnail impressions
+	CTR               *float64 `json:"ctr,omitempty"`         // impressions click-through rate, 0-1
 }
 
 // Change is one applied edit (for history and rollback).

@@ -60,13 +60,15 @@ func (t *Token) Valid() bool {
 	return t != nil && t.AccessToken != "" && (t.Expiry.IsZero() || time.Until(t.Expiry) > refreshMargin)
 }
 
-// AuthURL builds the consent URL (scope youtube.force-ssl, offline access, consent prompt).
+// AuthURL builds the consent URL: publishing (youtube.force-ssl) and the
+// channel's real performance data (yt-analytics.readonly, youtube.readonly),
+// offline access, consent prompt.
 func (a OAuthApp) AuthURL(state string) string {
 	q := url.Values{
 		"client_id":              {a.ClientID},
 		"redirect_uri":           {a.RedirectURL},
 		"response_type":          {"code"},
-		"scope":                  {ScopeYouTubeForceSSL},
+		"scope":                  {strings.Join([]string{ScopeYouTubeForceSSL, ScopeAnalytics, ScopeYouTubeRead}, " ")},
 		"access_type":            {"offline"},
 		"prompt":                 {"consent"},
 		"include_granted_scopes": {"true"},
@@ -172,6 +174,10 @@ func (a OAuthApp) Refresh(ctx context.Context, t *Token) (*Token, error) {
 // authedCall performs an authorized request against the Data API and decodes
 // the JSON answer into out (when non-nil).
 func authedCall(ctx context.Context, t *Token, method, rawURL, contentType string, body []byte, apiMethod string, out any) error {
+	return authedCallClient(ctx, publishHTTP, t, method, rawURL, contentType, body, apiMethod, out)
+}
+
+func authedCallClient(ctx context.Context, hc *http.Client, t *Token, method, rawURL, contentType string, body []byte, apiMethod string, out any) error {
 	if t == nil || t.AccessToken == "" {
 		return fmt.Errorf("%w: no access token", ErrUnauthorized)
 	}
@@ -191,7 +197,7 @@ func authedCall(ctx context.Context, t *Token, method, rawURL, contentType strin
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	resp, err := publishHTTP.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return fmt.Errorf("youtube %s: %w", apiMethod, err)
 	}

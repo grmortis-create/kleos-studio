@@ -467,6 +467,11 @@ export interface YouTubeAccount {
   email?: string
   scopes: string
   connectedAt: string
+  /** Real performance data (YouTube Analytics) was granted. */
+  analytics?: boolean
+  syncedAt?: string
+  syncedThrough?: string
+  syncError?: string
 }
 
 export interface Change {
@@ -978,4 +983,108 @@ export interface BenchmarkReport {
   groups: BenchmarkGroupInfo[] | null
   metrics: BenchmarkMetric[] | null
   shares: BenchmarkShare[] | null
+}
+
+// ---- Real performance (owner's YouTube Analytics) -----------------------
+
+export interface PerfSummary {
+  from: string
+  to: string
+  days: number
+  views: number
+  engagedViews: number
+  watchHours: number
+  avgViewDuration: number
+  avgViewPercentage: number
+  impressions: number
+  clicks: number
+  ctr: number
+  hasReach: boolean
+  likes: number
+  comments: number
+  shares: number
+  subscribersGained: number
+  subscribersLost: number
+  viewsPerDay: number
+  impressionsPerDay: number
+}
+
+export interface PerfDay {
+  day: string
+  views: number
+  watchHours: number
+  impressions: number
+  ctr: number
+  hasReach: boolean
+}
+
+export interface PerfAccount {
+  connected: boolean
+  analytics: boolean
+  channelName?: string
+  syncedAt?: string
+  syncedThrough?: string
+  syncError?: string
+  reachReady: boolean
+}
+
+export type PerfVerdict = 'waiting' | 'improved' | 'worse' | 'no_change' | 'too_small'
+
+export interface PerfComparison {
+  changeId: number
+  videoId: string
+  field: string
+  at: string
+  window: number
+  before: PerfSummary
+  after: PerfSummary
+  afterDays: number
+  metric: 'ctr' | 'views'
+  change: number
+  z: number
+  verdict: PerfVerdict
+  note?: string
+}
+
+export interface PerfChangeResult {
+  change: { id: number; videoId: string; field: string; at: string; published: boolean; user: string }
+  week: PerfComparison
+  month: PerfComparison
+  oldValue: string
+  newValue: string
+}
+
+export interface PerfVideo {
+  videoId: string
+  title: string
+  thumbnail: string
+  isShort: boolean
+  publishedAt: string
+  overall: number
+  titleScore: number
+  thumbScore: number
+  period: PerfSummary
+}
+
+export interface CreatorPerformance {
+  account: PerfAccount
+  lastDay?: string
+  window?: number
+  current?: PerfSummary
+  previous?: PerfSummary
+  series?: PerfDay[]
+  videos?: PerfVideo[]
+  changes?: PerfChangeResult[]
+}
+
+export interface VideoPerformance {
+  account: PerfAccount
+  lastDay?: string
+  series?: PerfDay[]
+  week?: PerfSummary
+  month?: PerfSummary
+  lifetime?: PerfSummary
+  changes?: PerfChangeResult[]
+  retention?: { at: number; watching: number; relative: number }[]
+  retentionError?: string
 }

@@ -63,7 +63,10 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
       <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div>
           <div className="text-[14px] font-semibold text-fg">Connected channels</div>
-          <div className="text-[12.5px] text-fg-3">The channel owner (or a manager) signs in with Google once.</div>
+          <div className="text-[12.5px] text-fg-3">
+            The channel owner signs in with Google once. Kleos can then publish, and it reads the channel's real data (impressions, click-through rate,
+            views, watch time) every day.
+          </div>
         </div>
         {canConnect ? connectBtn : <Tooltip content="Save the OAuth client id and secret first.">{<span>{connectBtn}</span>}</Tooltip>}
       </div>
@@ -93,6 +96,21 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
                 </div>
               </div>
               <Badge tone="good">Can publish</Badge>
+              {a.scopes.includes('yt-analytics.readonly') ? (
+                <Tooltip content={a.syncError ? `Last sync: ${a.syncError}` : a.syncedAt ? `Analytics synced ${ago(a.syncedAt)}` : 'The first analytics sync runs now'}>
+                  <span>
+                    <Badge tone={a.syncError ? 'warning' : 'good'}>{a.syncError ? 'Analytics: check' : 'Real data'}</Badge>
+                  </span>
+                </Tooltip>
+              ) : (
+                <Tooltip content="Connected before Kleos asked for analytics. Connect it again (same button) to read impressions, click-through rate and watch time.">
+                  <span>
+                    <Button size="xs" variant="secondary" disabled={!canConnect} onClick={() => (window.location.href = api.ytConnectUrl())}>
+                      Add real data
+                    </Button>
+                  </span>
+                </Tooltip>
+              )}
               <Tooltip content={admin ? 'Disconnect' : 'Only admins can disconnect'}>
                 <span>
                   <IconButton label={`Disconnect ${a.channelName}`} disabled={!admin} onClick={() => setConfirm(a)}>
@@ -219,15 +237,18 @@ export function PublishingTab() {
               items={[
                 <>
                   In the <ExtLink href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">Google Cloud console</ExtLink> pick your
-                  project and enable the <b className="text-fg">YouTube Data API v3</b>.
+                  project and enable three APIs: <b className="text-fg">YouTube Data API v3</b>,{' '}
+                  <ExtLink href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com">YouTube Analytics API</ExtLink> and{' '}
+                  <ExtLink href="https://console.cloud.google.com/apis/library/youtubereporting.googleapis.com">YouTube Reporting API</ExtLink>.
                 </>,
                 <>
                   Open <ExtLink href="https://console.cloud.google.com/auth/branding">Google Auth Platform</ExtLink> (OAuth consent screen): app name,
                   support e-mail, audience <b className="text-fg">External</b>.
                 </>,
                 <>
-                  Under <b className="text-fg">Audience → Test users</b> add your own Google account and every channel owner who will connect (while the
-                  app is in “Testing”).
+                  Under <b className="text-fg">Audience</b> click <b className="text-fg">Publish app</b> (“In production”). In “Testing” Google ends
+                  every sign-in after 7 days. An unverified app shows a warning screen and allows up to 100 users - enough for an agency; Google
+                  verification removes both.
                 </>,
                 <>
                   Go to <ExtLink href="https://console.cloud.google.com/auth/clients">Clients</ExtLink> → Create client → type{' '}
@@ -254,8 +275,9 @@ export function PublishingTab() {
               ]}
             />
             <p className="mt-3 text-[12px] text-fg-3">
-              Scope requested: <Code>youtube.force-ssl</Code> (edit metadata and thumbnails of the signed-in channel). Google shows an “unverified app”
-              warning while in testing - click Continue.
+              Scopes requested: <Code>youtube.force-ssl</Code> (edit metadata and thumbnails), <Code>yt-analytics.readonly</Code> and{' '}
+              <Code>youtube.readonly</Code> (read the channel's real performance). Google shows an “unverified app” warning until the app is verified -
+              the channel owner clicks Advanced → Continue.
             </p>
           </div>
         </FormCard>

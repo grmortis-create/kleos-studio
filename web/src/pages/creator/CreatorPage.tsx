@@ -2,11 +2,12 @@ import { useCallback, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { Activity, ChevronRight, Hash, Image, LayoutDashboard, Link2, ListTodo, Send, UserX, Video as VideoIcon } from 'lucide-react'
+import { Activity, ChevronRight, Hash, Image, LayoutDashboard, LineChart as LineChartIcon, Link2, ListTodo, Send, UserX, Video as VideoIcon } from 'lucide-react'
 import { ApiError, api } from '@/lib/api'
 import { Button, EmptyState, ErrorState, Skeleton, Tabs } from '@/components/ui'
 import { CreatorHero, HeroSkeleton } from './Hero'
 import { OverviewTab } from './OverviewTab'
+import { PerformanceTab } from './PerformanceTab'
 import { VideosTab } from './VideosTab'
 import { LinksTab } from './LinksTab'
 import { ThumbnailsTab } from './ThumbnailsTab'
@@ -18,6 +19,7 @@ import { TAB_KEYS, type TabKey, type TabProps } from './common'
 
 const TAB_META: Record<TabKey, { label: string; icon: ReactNode }> = {
   overview: { label: 'Overview', icon: <LayoutDashboard /> },
+  performance: { label: 'Performance', icon: <LineChartIcon /> },
   videos: { label: 'Videos', icon: <VideoIcon /> },
   links: { label: 'Links & socials', icon: <Link2 /> },
   thumbnails: { label: 'Thumbnails', icon: <Image /> },
@@ -29,6 +31,7 @@ const TAB_META: Record<TabKey, { label: string; icon: ReactNode }> = {
 
 const TAB_COMPONENT: Record<TabKey, (p: TabProps) => ReactNode> = {
   overview: OverviewTab,
+  performance: PerformanceTab,
   videos: VideosTab,
   links: LinksTab,
   thumbnails: ThumbnailsTab,

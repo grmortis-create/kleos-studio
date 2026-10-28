@@ -96,6 +96,11 @@ export function WhatsNew({ collapsed }: { collapsed: boolean }) {
     if (!version) return
     const seen = readSeen()
     if (seen === baseVersion(version)) return
+    // A new install (no earlier version anywhere) has nothing "new" to show.
+    if (!seen && !previous) {
+      writeSeen(version)
+      return
+    }
     // The server knows the version of its previous run; the browser knows the
     // last version it showed. Either one tells us what is new.
     const base = seen ?? (previous || null)
