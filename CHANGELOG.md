@@ -4,6 +4,21 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.0 - 2026-10-29
+
+- **Shorts editor** (Shorts clips → a Short → **Edit**):
+  - Edit by text: cut words in the transcript, remove all filler words, tighten silences.
+  - Move and zoom the 9:16 frame with keyframes; Single, Split (two speakers) and Fit layouts; face boxes; "Track faces" and "Use suggested".
+  - Captions: 13 styles, position, size, words per line, uppercase, highlight color. Fix any misheard word with a double-click. Title card and hook text.
+  - Speed 0.75–1.5x, a live 9:16 preview with the safe zones of YouTube, TikTok and Reels, a timeline with filmstrip, waveform, cuts, sentence ends and keyframes.
+  - A fast preview render in seconds, final renders as versions, A/B compare, undo/redo (200 steps), drafts kept after a reload, keyboard shortcuts.
+- **Viral score for every Short** (1-10 for YouTube Shorts, Reels and TikTok): 22 researched rules on the hook, length, pacing, picture, captions, sound, story, Most-replayed moments and loops, with a fix and sources for each, plus an optional AI review of the transcript and four frames. One-click "Fix it" in the editor.
+- **Clean version and caption files**: every Short now also comes without any text, plus SRT and VTT captions.
+- **Send to the creator**: one ZIP with all Shorts (captioned and clean MP4, captions, title and description) and an offline page in Greek or English.
+- **Better cuts**: clips never start or end in the middle of a word, the first word starts within 0.6 s, and overlapping clips are merged.
+- Greek title cards and captions now show Greek letters correctly.
+- The engine updates itself to 1.1.0 with this release (no new download).
+
 ## 1.2.3 - 2026-10-29
 
 - Shorts page fix: clips of the built-in clip engine now play and download correctly. Before, the page could show another clip with the same number or nothing.

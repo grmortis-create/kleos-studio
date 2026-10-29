@@ -38,6 +38,7 @@ from clip_engine.services.clip_editor import (
     window_words,
 )
 from clip_engine.services.layout_analyzer import ClipLayoutPlan, LayoutAnalyzer, LayoutType, ShotLayout
+from clip_engine.services.font_fallback import covers as font_covers, fallback as font_fallback, font_file_for
 from clip_engine.services.framing_trace import make_trace, save_trace
 from clip_engine.services.editorial_context import window_protection, record_prevented_cuts
 from clip_engine.services.editorial_review import review_retained_clip
@@ -54,6 +55,7 @@ from clip_engine.services.layout_renderer import (
     face_zones,
     measured_loudness_filter,
     per_shot_expr,
+    shot_views,
     title_y,
 )
 from clip_engine.services.transcription_service import TranscriptSegment
@@ -134,6 +136,23 @@ class RenderRequest:
     editorial_context: Optional[dict] = None
     editorial_service: Optional[JevService] = field(default=None, repr=False)
     coherence_reviewer: Optional[CoherenceReviewer] = field(default=None, repr=False)
+    # Kleos variants: the same cut and framing without captions, title card,
+    # hook text or banner, encoded in the same FFmpeg run.
+    clean_output_path: Optional[str] = None
+    # JSON next to the render: window, kept source ranges, the caption words on
+    # the output clock, shots, faces and face metrics (see _write_sidecar).
+    sidecar_path: Optional[str] = None
+    # On-screen hook text {"text", "start", "end", "position"}; start/end in
+    # output seconds (after speed), position 0-1 of the height. Captioned only.
+    hook_text: Optional[dict] = None
+    # Quick check render: 540x960, fastest encoder settings, no clean variant.
+    preview: bool = False
+    # Faces (window ms, [Box]) known from an earlier analysis, for manual plans
+    # (captions stay off them; face metrics in the sidecar).
+    face_hint: list = field(default_factory=list)
+
+
+PREVIEW_SIZE = (540, 960)
 
 
 @dataclass
@@ -212,12 +231,13 @@ class RenderingService:
             raise RuntimeError("ffmpeg not found in PATH")
         if self.settings.local_mode and sys.platform != "darwin":
             encoders = run_media(["ffmpeg", "-hide_banner", "-encoders"], timeout=10, check=True).stdout.decode("utf-8", errors="replace")
+            self._has_x264 = bool(re.search(r"\blibx264\b", encoders))
             self._local_cpu_encoder = next((name for name in ("libopenh264", "libx264") if re.search(rf"\b{name}\b", encoders)), None)
             if self._local_cpu_encoder is None:
                 raise RuntimeError("FFmpeg needs a CPU H.264 encoder (OpenH264 or x264)")
         logger.info("FFmpeg available")
 
-    def _video_codec_args(self, out_w: int = 1080, out_h: int = 1920, fps: str = "30") -> list[str]:
+    def _video_codec_args(self, out_w: int = 1080, out_h: int = 1920, fps: str = "30", preview: bool = False) -> list[str]:
         """Use the bundled LGPL encoders in BridgeClip; retain server encoding.
 
         Keyframes every 2 s keep long clips seekable. Landscape bitrates scale
@@ -225,6 +245,11 @@ class RenderingService:
         """
         rate = float(Fraction(fps))
         gop = ["-g", str(max(1, round(rate * 2)))]
+        if preview:
+            # A quick look, not an export: smallest frame, fastest settings.
+            if getattr(self, "_has_x264", sys.platform != "win32"):
+                return ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-tune", "fastdecode", *gop]
+            return ["-c:v", getattr(self, "_local_cpu_encoder", None) or "libopenh264", "-b:v", "1.5M", *gop]
         if self.settings.local_mode and sys.platform == "darwin":
             # VideoToolbox otherwise requires a free hardware encoder. Allow
             # Apple's software fallback on Intel VMs and Macs with a busy GPU.
@@ -352,6 +377,8 @@ class RenderingService:
         plan: Optional[ClipLayoutPlan] = None
         if request.manual_plan is not None:
             plan = request.manual_plan
+            if request.face_hint and not plan.face_samples:
+                plan.face_samples = list(request.face_hint)
         elif not is_landscape:
             plan = await self._plan_layout(request, source_w, source_h, window_start_ms, window_ms)
         analyzed = plan is not None
@@ -371,7 +398,8 @@ class RenderingService:
                 source_width=source_w, source_height=source_h, face_samples=face_samples,
             )
 
-        if request.manual_plan is not None:
+        if request.manual_ranges_ms is not None:
+            # Exact editor cuts (with editor crops, or with analyzed framing).
             ranges = request.manual_ranges_ms
             if not ranges or any(start < window_start_ms or end > window_start_ms + window_ms or end <= start or
                                  (i > 0 and start < ranges[i - 1][1]) for i, (start, end) in enumerate(ranges)):
@@ -449,6 +477,12 @@ class RenderingService:
 
         file_size = os.path.getsize(request.output_path)
         removed_ms = time_map.removed_ms
+        if request.sidecar_path:
+            try:
+                self._write_sidecar(request, plan, time_map, window_start_ms, window_ms,
+                                    target_width, target_height, fps, render_fallback, analyzed)
+            except Exception:
+                logger.warning("Render sidecar could not be written", exc_info=True)
         chapters = self._output_chapters(request, window_start_ms, time_map)
         subtitle_path = await self._write_subtitles(request, window_start_ms, time_map)
         if request.editorial_context is not None:
@@ -560,13 +594,28 @@ class RenderingService:
         caption_path = await self._generate_captions(
             request, target_width, target_height, window_start_ms, time_map, out_plan, is_landscape, plan,
         )
-        graph += self._caption_graph(caption_path, request.caption_suppression_ranges_ms, window_start_ms, time_map)
+        clean = bool(request.clean_output_path) and not request.preview
+        if clean:
+            # One decode, one framing pass: the clean variant branches off the
+            # framed picture before captions and overlays are drawn.
+            graph += ";[base]split=2[base_cap][base_clean]"
+            if has_audio:
+                graph += ";[aout]asplit=2[aout_cap][aout_clean]"
+            graph += self._caption_graph(caption_path, request.caption_suppression_ranges_ms,
+                                         window_start_ms, time_map).replace("[base]", "[base_cap]")
+        else:
+            graph += self._caption_graph(caption_path, request.caption_suppression_ranges_ms, window_start_ms, time_map)
         overlays = self._overlays(request, out_plan, target_width, target_height, is_landscape)
         # Burn captions and animate framing/overlays on the edited source clock,
         # then speed up the entire composited picture to match the tempo audio.
-        filter_complex, extra_inputs = self._compose_overlays(
-            graph, overlays, speed_video_filter(request.video_speed, fps),
-        )
+        video_filter = speed_video_filter(request.video_speed, fps, scaled_duration_ms(time_map.output_ms, request.video_speed))
+        if request.preview:
+            video_filter += f",scale={PREVIEW_SIZE[0]}:{PREVIEW_SIZE[1]}:flags=bilinear,setsar=1"
+        filter_complex, extra_inputs = self._compose_overlays(graph, overlays, video_filter)
+        second = None
+        if clean:
+            filter_complex += f";[base_clean]{video_filter}[out_clean]"
+            second = (request.clean_output_path, "[out_clean]", "[aout_clean]" if has_audio else None)
 
         try:
             await self._run_ffmpeg_complex(
@@ -575,11 +624,13 @@ class RenderingService:
                 start_time_ms=window_start_ms,
                 duration_ms=window_ms,
                 filter_complex=filter_complex,
-                audio_label="[aout]" if has_audio else None,
+                audio_label=("[aout_cap]" if clean else "[aout]") if has_audio else None,
                 extra_inputs=extra_inputs if extra_inputs else None,
                 fps=fps,
-                output_size=(target_width, target_height),
+                output_size=PREVIEW_SIZE if request.preview else (target_width, target_height),
                 output_duration_ms=scaled_duration_ms(time_map.output_ms, request.video_speed),
+                second_output=second,
+                preview=request.preview,
                 **({'progress': lambda percent: request.progress_callback('Rendering video', percent)} if request.progress_callback else {}),
             )
         finally:
@@ -591,6 +642,103 @@ class RenderingService:
 
         if not os.path.isfile(request.output_path):
             raise RenderingError("Render failed: output file not created")
+        if clean and not os.path.isfile(request.clean_output_path):
+            raise RenderingError("Render failed: clean variant not created")
+
+    def _write_sidecar(self, request: RenderRequest, plan: ClipLayoutPlan, time_map: TimeMap,
+                       window_start_ms: int, window_ms: int, out_w: int, out_h: int, fps: str,
+                       render_fallback: Optional[str], analyzed: bool) -> None:
+        """What the render did, for caption files, the editor and clip features.
+
+        Times: ``window``/``keeps``/``shots``/``faces`` in SOURCE seconds;
+        ``words`` on the output clock (seconds, after cuts and speed) — the
+        exact words the captions were built from."""
+        speed = request.video_speed
+
+        def out_s(abs_ms: int) -> float:
+            return round(scaled_duration_ms(abs_ms - window_start_ms, speed) / 1000, 3)
+
+        words = []
+        for seg in remap_segments(request.transcript_segments or [], window_start_ms, time_map):
+            for w in seg.words:
+                words.append({"word": w.word, "start": out_s(w.start_time_ms), "end": out_s(w.end_time_ms)})
+        src = lambda ms: round((window_start_ms + ms) / 1000, 3)  # noqa: E731
+        src_w, src_h = plan.source_width, plan.source_height
+        shots = []
+        for shot in plan.shots:
+            views = []
+            sample_ms = sorted({shot.start_ms, (shot.start_ms + shot.end_ms) // 2, max(shot.start_ms, shot.end_ms - 1),
+                                *[shot.start_ms + t for t, _, _ in (shot.focus_path or [])[:12]]})
+            for t in sample_ms:
+                try:
+                    panels = shot_views(shot, t, src_w, src_h, out_w, out_h)
+                except Exception:
+                    continue
+                views.append({"t": src(t), "panels": [[round(x / src_w, 4), round(y / src_h, 4), round(w / src_w, 4),
+                                                       round(h / src_h, 4)] for (x, y, w, h), _ in panels]})
+            shots.append({**shot.summary(), "start": src(shot.start_ms), "end": src(shot.end_ms), "views": views})
+        faces = [[src(t), [b.to_list() for b in boxes]] for t, boxes in sorted(plan.face_samples or [], key=lambda s: s[0])]
+        data = {
+            "version": 1,
+            "window": {"start": src(0), "end": src(window_ms)},
+            "requested": [round(request.start_time_ms / 1000, 3), round(request.end_time_ms / 1000, 3)],
+            "keeps": [[src(a), src(b)] for a, b in time_map.keeps],
+            "speed": speed, "fps": fps, "output": {"width": out_w, "height": out_h},
+            "duration": round(scaled_duration_ms(time_map.output_ms, speed) / 1000, 3),
+            "removed_sec": round(time_map.removed_ms / 1000, 3),
+            "words": words,
+            "captions_burned": bool(request.include_captions and words),
+            "caption_y": request.caption_y,
+            "title": {"text": request.title_text or "", "shown": bool(request.include_title and request.title_text)},
+            "hook": request.hook_text,
+            "layout_type": plan.dominant_layout if analyzed else "fit",
+            "render_fallback": render_fallback,
+            "manual": request.manual_plan is not None,
+            "shots": shots,
+            "faces": faces,
+            "face_metrics": self._face_metrics(plan, time_map, out_w, out_h),
+            "clean_output": request.clean_output_path if request.clean_output_path and not request.preview else None,
+            "preview": request.preview,
+        }
+        tmp = request.sidecar_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, request.sidecar_path)
+
+    @staticmethod
+    def _face_metrics(plan: ClipLayoutPlan, time_map: TimeMap, out_w: int, out_h: int) -> Optional[dict]:
+        """Faces as they appear in the OUTPUT frame, over the kept timeline:
+        coverage = share of analysed instants with a face; size = median face
+        height / frame height; center_offset = median |face centre x - 0.5|
+        (share of the frame width) of the biggest face."""
+        from clip_engine.services.layout_renderer import face_rects
+        samples = sorted(plan.face_samples or [], key=lambda s: s[0])
+        if not samples:
+            return None
+        kept = hits = 0
+        sizes, offsets = [], []
+        for t, boxes in samples:
+            if time_map.to_output(t) is None:
+                continue
+            kept += 1
+            shot = next((s for s in plan.shots if s.start_ms <= t < s.end_ms), plan.shots[-1] if plan.shots else None)
+            if shot is None or not boxes:
+                continue
+            try:
+                rects = face_rects(shot, boxes, t, plan.source_width, plan.source_height, out_w, out_h)
+            except Exception:
+                rects = []
+            if not rects:
+                continue
+            hits += 1
+            big = max(rects, key=lambda r: (r[3] - r[1]) * (r[2] - r[0]))
+            sizes.append((big[3] - big[1]) / out_h)
+            offsets.append(abs((big[0] + big[2]) / 2 / out_w - 0.5))
+        if not kept:
+            return None
+        med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None  # noqa: E731
+        return {"coverage": round(hits / kept, 3), "size": round(med(sizes), 3) if sizes else None,
+                "center_offset": round(med(offsets), 3) if offsets else None, "samples": kept}
 
     async def _plan_layout(
         self,
@@ -685,6 +833,10 @@ class RenderingService:
                 overlays.append((path, "(W-w)/2", per_shot_expr(out_plan, [
                     title_y(s, src_w, src_h, target_width, target_height, height) for s in out_plan.shots
                 ])))
+        hook = self._hook_overlay_image(request, target_width, target_height)
+        if hook:
+            path, y, start_s, end_s = hook
+            overlays.append((path, "(W-w)/2", str(y), f"between(t,{start_s:.3f},{end_s:.3f})", "format=rgba"))
         banner = self._banner_overlay_image(request, round(28 * scale) if is_landscape else 34)
         if banner:
             if is_landscape:
@@ -828,6 +980,7 @@ class RenderingService:
         style = request.caption_style
         if is_landscape:
             style = self._landscape_caption_style(style or self.settings.get_caption_style(), target_height)
+        style = self._style_for_script(style or self.settings.get_caption_style(), segments)
         return await self.caption_generator.generate_captions(
             transcript_segments=segments,
             clip_start_ms=window_start_ms,
@@ -840,6 +993,26 @@ class RenderingService:
             emphasis_words=request.emphasis_words,
             placer=placer,
         )
+
+    @staticmethod
+    def _style_for_script(style: CaptionStyle, segments: list[TranscriptSegment]) -> CaptionStyle:
+        """The preset's face when it can draw these words; else a heavy system
+        face that can (so Greek or Cyrillic captions keep one look per word)."""
+        from clip_engine.services.caption_generator import _caption_font
+        text = " ".join(w.word for seg in segments for w in (seg.words or [])) or " ".join(seg.text for seg in segments)
+        if style.uppercase:
+            text += " " + text.upper()
+        metrics = _caption_font(style.font_name)
+        path = getattr(getattr(metrics, "font", None), "path", None)
+        if font_covers(path, text):
+            return style
+        alt = font_fallback(text)
+        if not alt:
+            return style
+        logger.info("Caption face %s lacks glyphs of this text; using %s", style.font_name, alt[0])
+        swapped = copy.copy(style)
+        swapped.font_name = alt[0]
+        return swapped
 
     # Pixel-sized caption style fields, scaled together for landscape output.
     _CAPTION_PIXEL_FIELDS = (
@@ -978,7 +1151,8 @@ class RenderingService:
         corner_radius = round(16 * scale)
 
         try:
-            font = ImageFont.truetype(self._font_path, font_size)
+            # Greek, Cyrillic…: the bundled face is Latin only; use a system face that has the glyphs
+            font = ImageFont.truetype(font_file_for(self._font_path, " ".join(lines)), font_size)
         except Exception:
             font = ImageFont.load_default()
 
@@ -1018,6 +1192,51 @@ class RenderingService:
         card_y = max(10, bar_center - img_h // 2)
 
         return {"y": card_y, "width": img_w, "height": img_h}
+
+    def _hook_overlay_image(self, request: RenderRequest, out_w: int, out_h: int) -> Optional[tuple[str, int, float, float]]:
+        """The hook text card (white bold type on a dark rounded plate) as a PNG.
+
+        Returns (path, y, start, end) with start/end on the overlay clock,
+        which runs before the speed change (so output seconds x speed)."""
+        hook = request.hook_text or {}
+        text = " ".join(str(hook.get("text") or "").split())[:MAX_TITLE_CHARS]
+        if not text:
+            return None
+        try:
+            font = ImageFont.truetype(font_file_for(self._font_path, text), 58)
+        except Exception:
+            font = ImageFont.load_default()
+        probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+        max_w = int(out_w * 0.84)
+        lines, line = [], ""
+        for word in text.split():
+            trial = f"{line} {word}".strip()
+            if line and probe.textbbox((0, 0), trial, font=font)[2] > max_w:
+                lines.append(line)
+                line = word
+            else:
+                line = trial
+        lines.append(line)
+        lines = lines[:3]
+        boxes = [probe.textbbox((0, 0), ln, font=font) for ln in lines]
+        line_h = int(58 * 1.25)
+        pad_x, pad_y = 34, 22
+        img_w = min(out_w - 20, max(b[2] - b[0] for b in boxes) + 2 * pad_x)
+        img_h = line_h * len(lines) + 2 * pad_y
+        img = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle([(0, 0), (img_w - 1, img_h - 1)], radius=22, fill=(12, 12, 12, 205))
+        for i, (ln, b) in enumerate(zip(lines, boxes)):
+            x = (img_w - (b[2] - b[0])) // 2 - b[0]
+            draw.text((x, pad_y + i * line_h), ln, font=font, fill=(255, 255, 255, 255),
+                      stroke_width=2, stroke_fill=(0, 0, 0, 255))
+        path = os.path.join(os.path.dirname(request.output_path),
+                            f"hook-{request.start_time_ms}-{request.end_time_ms}.png")
+        img.save(path, "PNG")
+        pos = min(1.0, max(0.0, float(hook.get("position", 0.3))))
+        y = int(max(10, min(out_h - img_h - 10, pos * out_h - img_h / 2)))
+        speed = float(request.video_speed or 1.0)
+        return path, y, float(hook.get("start", 0)) * speed, float(hook.get("end", 3)) * speed
 
     def _banner_overlay_image(self, request: RenderRequest, font_size: int) -> Optional[tuple[str, int, int]]:
         """Render the channel URL banner as a transparent PNG.
@@ -1089,10 +1308,14 @@ class RenderingService:
         output_size: tuple[int, int] = (1080, 1920),
         output_duration_ms: Optional[int] = None,
         progress=None,
+        second_output: Optional[tuple[str, str, Optional[str]]] = None,
+        preview: bool = False,
     ) -> None:
         """Run FFmpeg over the render window [start, start + duration) with a filter graph.
 
         The graph must output [out] and, when `audio_label` is given, that audio label.
+        `second_output` (path, video label, audio label or None) writes another
+        file from the same graph (the clean variant), with the same encoding.
         """
         start_sec = start_time_ms / 1000
         duration_sec = duration_ms / 1000
@@ -1119,14 +1342,15 @@ class RenderingService:
             # MP4 edit lists account for AAC priming and reordered video.
             # make_zero shifts presentation time by encoder delay, moving the
             # media away from captions and the edit's zero-based clock.
-            *self._video_codec_args(output_size[0], output_size[1], fps),
+            *self._video_codec_args(output_size[0], output_size[1], fps, preview),
             "-pix_fmt", "yuv420p",
             "-r", fps,
             "-movflags", "+faststart",
         ])
 
+        audio_rate = "96k" if preview else "192k"
         if audio_label:
-            cmd.extend(["-map", audio_label, "-c:a", "aac", "-b:a", "192k"])
+            cmd.extend(["-map", audio_label, "-c:a", "aac", "-b:a", audio_rate])
         else:
             cmd.append("-an")
 
@@ -1134,23 +1358,31 @@ class RenderingService:
             cmd.append("-shortest")
 
         cmd.append(output_path)
+        if second_output:
+            second_path, second_video, second_audio = second_output
+            cmd.extend(["-map", second_video, *self._video_codec_args(output_size[0], output_size[1], fps, preview),
+                        "-pix_fmt", "yuv420p", "-r", fps, "-movflags", "+faststart"])
+            cmd.extend(["-map", second_audio, "-c:a", "aac", "-b:a", audio_rate] if second_audio else ["-an"])
+            cmd.append(second_path)
 
         try:
             if progress:
                 await self._run_cmd(cmd, progress=progress, duration_ms=output_duration_ms or duration_ms)
             else:
                 await self._run_cmd(cmd)
-            await self._validate_output_timing(
-                output_path, output_duration_ms if output_duration_ms is not None else duration_ms,
-                fps, bool(audio_label),
-            )
+            for path in [output_path] + ([second_output[0]] if second_output else []):
+                await self._validate_output_timing(
+                    path, output_duration_ms if output_duration_ms is not None else duration_ms,
+                    fps, bool(audio_label),
+                )
         except RenderingError:
             # A failed validation enters the existing fallback ladder. Never
             # leave the failed export looking like a completed clip.
-            try:
-                os.remove(output_path)
-            except OSError:
-                pass
+            for path in [output_path] + ([second_output[0]] if second_output else []):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
             raise
 
     async def _validate_output_timing(

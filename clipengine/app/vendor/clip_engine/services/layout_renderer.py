@@ -367,14 +367,15 @@ def shot_chain(
         for j, ((x, y, w, h), (_, _, pw, ph)) in enumerate(views):
             source = f"mc{i}_{j}" if n > 1 else f"t{i}"
             target = f"mp{i}_{j}" if n > 1 else f"v{i}"
-            if shot.manual_transition_ms:
+            motion = panel_motion(shot, j)
+            if motion is not None:
                 # Eased pan/zoom with LGPL filters only (shipped FFmpeg builds
                 # have no GPL `perspective`). A static crop to the union of both
                 # rectangles bounds every intermediate one, since each edge moves
                 # monotonically. Per frame, scale that region so the moving crop
                 # becomes qw x qh (odd sizes are fine mid-graph; rounding to even
                 # would distort small panels), then cut a fixed qw x qh window.
-                origin, dest = shot.manual_from_crops[j], shot.manual_crops[j]
+                origin, dest, motion_start_ms, motion_ms, motion_ease = motion
                 bx = max(0, int(min(origin[0], dest[0]) * src_w) // 2 * 2)
                 by = max(0, int(min(origin[1], dest[1]) * src_h) // 2 * 2)
                 bw = max(2, min(src_w - bx, (ceil(max(origin[0] + origin[2], dest[0] + dest[2]) * src_w) - bx + 1) // 2 * 2))
@@ -389,8 +390,8 @@ def shot_chain(
                 # Frames arrive on the window's fps grid (pts = frame index), so
                 # `t` is the exact source clock across trims and removed gaps.
                 # Frame counters are not: scale's `n` starts at 1 in FFmpeg 8.
-                p = f"clip((t*1000-({shot.manual_transition_start_ms}))/{shot.manual_transition_ms},0,1)"
-                ease = f"({p}*{p}*(3-2*{p}))"
+                p = f"clip((t*1000-({motion_start_ms}))/{motion_ms},0,1)"
+                ease = f"({p})" if motion_ease == "linear" else f"({p}*{p}*(3-2*{p}))"
                 x0, y0, cw, ch = (f"({a[k]:.10f}+({b[k] - a[k]:.10f})*{ease})" for k in range(4))
                 transform = (f"crop={bw}:{bh}:{bx}:{by},"
                     f"scale=w='round({qw}/{cw})':h='round({qh}/{ch})':eval=frame:{scale},"
@@ -733,15 +734,36 @@ class FaceZone:
     rects: tuple[Rect, ...]
 
 
+def panel_motion(shot, j):
+    """(from_crop, to_crop, start_ms, duration_ms, ease) of panel j, or None
+    when the panel holds still."""
+    if shot.manual_motion:
+        m = shot.manual_motion[j] if j < len(shot.manual_motion) else None
+        if not m or list(m[0]) == list(m[1]) or m[3] <= 0:
+            return None
+        return m
+    if shot.manual_transition_ms:
+        return (shot.manual_from_crops[j], shot.manual_crops[j], shot.manual_transition_start_ms,
+                shot.manual_transition_ms, "smooth")
+    return None
+
+
 def manual_views(shot, src_w, src_h, out_w, out_h, t_ms=None):
     """Exact normalized crops shared with the editor. Round inward for yuv420p."""
     result = []
     panel_h = even(out_h / len(shot.manual_crops))
     crops = shot.manual_crops
-    if shot.manual_transition_ms and t_ms is not None:
-        p = max(0, min(1, (t_ms - shot.manual_transition_start_ms) / shot.manual_transition_ms))
-        ease = p * p * (3 - 2 * p)
-        crops = [[a + (b - a) * ease for a, b in zip(start, end)] for start, end in zip(shot.manual_from_crops, crops)]
+    if t_ms is not None and (shot.manual_transition_ms or shot.manual_motion):
+        moved = []
+        for j, crop in enumerate(crops):
+            m = panel_motion(shot, j)
+            if m is None:
+                moved.append(crop)
+                continue
+            p = max(0, min(1, (t_ms - m[2]) / m[3]))
+            ease = p if m[4] == "linear" else p * p * (3 - 2 * p)
+            moved.append([a + (b - a) * ease for a, b in zip(m[0], m[1])])
+        crops = moved
     for i, (x, y, w, h) in enumerate(crops):
         px, py = max(0, int(x * src_w) // 2 * 2), max(0, int(y * src_h) // 2 * 2)
         pw, ph = min(even(w * src_w), src_w - px), min(even(h * src_h), src_h - py)

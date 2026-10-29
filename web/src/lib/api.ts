@@ -272,6 +272,14 @@ export const api = {
     post<T.Job>('/api/comfy/run', r),
   clipsStatus: () => get<T.ClipsStatus>('/api/clips/status'),
   clipEngine: () => get<T.ClipEngineStatus>('/api/clipengine'),
+  clipRating: (clipId: string) => get<{ report: T.ShortsReport; features: Record<string, unknown> }>(`/api/clips/rating/${clipId}`),
+  clipReview: (clipId: string, target?: T.AITarget) => post<T.Job>(`/api/clips/review/${clipId}`, { target }),
+  clipDeliveryUrl: (clipJobId: string, clipIds: string[] = [], lang: 'el' | 'en' = 'el') =>
+    `/api/clips/jobs/${encodeURIComponent(clipJobId)}/delivery.zip${qs({ clips: clipIds.length ? clipIds.join(',') : undefined, lang })}`,
+  shortsMethodology: () =>
+    get<{ rules: T.ShortsRule[]; aiQuestions: { id: string; text: string; measures: string }[]; weights: Record<string, number>; elements: string[]; blend: string; version: number }>('/api/shorts/methodology'),
+  /** Built-in clip engine paths through the studio (editor): clips/{id}/project, source.mp4, render … */
+  clipEngineUrl: (path: string) => `/api/clipengine/x/${path.replace(/^\/+/, '')}`,
   creatorPerformance: (id: number, days = 28) => get<T.CreatorPerformance>(`/api/creators/${id}/performance?days=${days}`),
   videoPerformance: (id: string, retention = false) => get<T.VideoPerformance>(`/api/videos/${encodeURIComponent(id)}/performance${retention ? '?retention=1' : ''}`),
   syncPerformance: (channelId?: string) => post<{ jobs: T.Job[] }>('/api/performance/sync', { channelId }),

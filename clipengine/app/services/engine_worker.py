@@ -24,8 +24,10 @@ What changes against the original engine (everything else is untouched):
     runs on the engine's local face tracking (YuNet).
 
 Actions:
-  ``auto``   — find the best moments in a source and render them (9:16 or 16:9)
-  ``render`` — render one exact window (used to re-render a polished cut)
+  ``auto``   — find the best moments in a source and render them (9:16 or 16:9),
+               each with its clean variant and a render sidecar
+  ``render`` — render one exact window (a polished cut, or a manual editor edit:
+               exact kept ranges, crop keyframes, speed, hook text, preview)
 """
 from __future__ import annotations
 
@@ -110,7 +112,10 @@ def _make_services():
                              keyterms=None, start_seconds=None, end_seconds=None):
             from app.services import transcribe as tr
             res = await asyncio.to_thread(tr.transcribe, video_path)
-            return words_to_result(self, res, start_seconds, end_seconds, TranscriptionResult)
+            out = words_to_result(self, res, start_seconds, end_seconds, TranscriptionResult)
+            _STATE["segments"] = out.segments            # the render wrapper re-filters per clip
+            _STATE["words"] = res.get("words") or []
+            return out
 
     class HostPlanner(IntelligencePlannerService):
         """The engine's planner prompt + schema, answered by the host LLM chain."""
@@ -123,11 +128,11 @@ def _make_services():
             try:
                 res = await super().plan_clips(*args, **kw)
                 if res.segments or not review_first:
-                    return res
+                    return _post_plan(res, kw)
             except Exception:  # noqa: BLE001
                 if not review_first:
                     raise
-            return await super().plan_clips(*args, **{**kw, "jev_enabled": False})
+            return _post_plan(await super().plan_clips(*args, **{**kw, "jev_enabled": False}), kw)
 
         async def _call_openrouter(self, model, messages, fallback_models=None):
             parts = messages[1]["content"]
@@ -148,6 +153,7 @@ def _make_services():
                 raise IntelligencePlanningError(str(e), retryable=False) from e
             except Exception as e:  # noqa: BLE001
                 raise IntelligencePlanningError(f"host LLM failed: {e}", retryable=True) from e
+            _remember_plan(text)
             return ({"model": f"host/{served}",
                      "choices": [{"message": {"content": text}, "finish_reason": "stop"}]},
                     {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "cost": 0.0})
@@ -188,6 +194,112 @@ def _host_llm(system: str, prompt: str, max_tokens: int, prefer: tuple[str, ...]
     msg = f"{NO_AI_MESSAGE} (tried: {' | '.join(errors)})"[:700]
     _NO_AI[:] = [msg, task]
     raise NoAIError(msg)
+
+
+# ── exact cuts, de-duplication, planner notes ──────────────────────────────
+# Per-process state of one ``auto`` run: the transcript (for re-filtering a
+# clip's words after its cut moved), what the planner said about each clip,
+# and why each cut sits where it does. Returned to the parent as ``notes``.
+_STATE: dict = {"segments": [], "words": [], "raw": [], "insights": "", "plan": {}, "cuts": {}, "dropped": [],
+                "durations": (None, None), "review": False}
+
+
+def _norm_title(text) -> str:
+    return " ".join(str(text or "").lower().split())
+
+
+def _remember_plan(text: str) -> None:
+    """Keep the planner's own rubric scores + topic per clip (the engine only
+    keeps the combined score)."""
+    import re as _re
+    try:
+        m = _re.search(r"\{.*\}", text or "", _re.S)
+        data = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        return
+    if isinstance(data.get("insights"), str):
+        _STATE["insights"] = data["insights"][:1500]
+    for c in data.get("clips") or []:
+        if isinstance(c, dict):
+            _STATE["raw"].append(c)
+
+
+def _segment_words(segments) -> list[dict]:
+    return [{"word": w.word, "start": w.start_time_ms / 1000, "end": w.end_time_ms / 1000}
+            for s in segments or [] for w in (s.words or [])]
+
+
+def _post_plan(res, kw: dict):
+    """Planned clips → exact cuts (sentence + word edges, air, no dead air at
+    the start) and no two overlapping clips (the higher score stays)."""
+    from app.services import cuts
+    try:
+        from clip_engine.config import resolve_clip_duration_bounds
+        lo, hi = resolve_clip_duration_bounds(kw.get("duration_ranges"), kw.get("min_duration_seconds"),
+                                              kw.get("max_duration_seconds"))
+    except Exception:  # noqa: BLE001
+        lo, hi = None, None
+    _STATE["durations"] = (lo, hi)
+    tr = kw.get("transcript_result")
+    words = _segment_words(getattr(tr, "segments", None)) or _STATE["words"]
+    segs = list(res.segments or [])
+    for seg in segs:
+        a, b = seg.start_time_ms / 1000, seg.end_time_ms / 1000
+        na, nb, why = cuts.refine_bounds(words, a, b, min_dur=lo, max_dur=hi)
+        if hi and nb - na > hi + 1:            # never longer than the planner's limit
+            na, nb, why = cuts.refine_bounds(words, a, b, sentence=False)
+        seg.start_time_ms, seg.end_time_ms = int(round(na * 1000)), int(round(nb * 1000))
+        raw = next((c for c in _STATE["raw"] if _norm_title(c.get("summary")) == _norm_title(seg.summary)), {})
+        moment = raw.get("moment") if isinstance(raw.get("moment"), dict) else {}
+        scores = raw.get("scores") if isinstance(raw.get("scores"), dict) else {}
+        reason = ", ".join(f"{k} {v:g}" for k, v in scores.items() if isinstance(v, (int, float)))
+        if moment.get("topic"):
+            reason = f"{moment['topic']}" + (f" ({reason})" if reason else "")
+        _STATE["plan"][_norm_title(seg.summary)] = {
+            "virality_score": round(float(seg.virality_score or 0), 4), "scores": scores,
+            "topic": moment.get("topic"), "reason": reason[:600], "emphasis": list(seg.emphasis_words or []),
+            "planned": [round(a, 3), round(b, 3)], "plan_cut": why}
+    kept, dropped = cuts.dedupe(segs, window=lambda s: (s.start_time_ms / 1000, s.end_time_ms / 1000),
+                                score=lambda s: s.virality_score)
+    for s in dropped:
+        logging.getLogger("kce.cuts").info("planned clip %r (%.1f-%.1fs) dropped: overlaps a higher-scored clip",
+                                           s.summary, s.start_time_ms / 1000, s.end_time_ms / 1000)
+        _STATE["dropped"].append({"title": s.summary, "window": [s.start_time_ms / 1000, s.end_time_ms / 1000],
+                                  "score": round(float(s.virality_score or 0), 4), "reason": "overlaps a higher-scored clip"})
+    res.segments = kept
+    res.total_clips = len(kept)
+    return res
+
+
+def _install_variant_renders(pipe, variants_dir: str, review: bool) -> None:
+    """Every clip the pipeline renders also gets its clean variant and a
+    sidecar (``<key>.clean.mp4``, ``<key>.json`` in ``variants_dir``; key =
+    the planned ``<start_ms>-<end_ms>`` the artifact reports). The cut gets a
+    last word-edge check (with the cut review on, its reviewed sentence edges
+    stay; only the air around the words is set)."""
+    from app.services import cuts
+    os.makedirs(variants_dir, exist_ok=True)
+    render = pipe.rendering_service.render_clip
+
+    async def render_with_variants(rr):
+        key = f"{rr.start_time_ms}-{rr.end_time_ms}"
+        words = _segment_words(_STATE["segments"]) or _STATE["words"]
+        a, b = rr.start_time_ms / 1000, rr.end_time_ms / 1000
+        lo, hi = _STATE["durations"]
+        na, nb, why = cuts.refine_bounds(words, a, b, sentence=not review, min_dur=lo, max_dur=hi)
+        if hi and nb - na > hi + 1:
+            na, nb, why = cuts.refine_bounds(words, a, b, sentence=False)
+        rr.start_time_ms, rr.end_time_ms = int(round(na * 1000)), int(round(nb * 1000))
+        rr.apply_padding = False                 # the air is part of the cut now
+        if _STATE["segments"]:
+            rr.transcript_segments = [s for s in _STATE["segments"]
+                                      if s.end_time_ms > rr.start_time_ms and s.start_time_ms < rr.end_time_ms]
+        rr.clean_output_path = os.path.join(variants_dir, f"{key}.clean.mp4")
+        rr.sidecar_path = os.path.join(variants_dir, f"{key}.json")
+        _STATE["cuts"][key] = why
+        return await render(rr)
+
+    pipe.rendering_service.render_clip = render_with_variants
 
 
 # ── the engine's cut review on the host LLM chain ─────────────────────────
@@ -295,6 +407,9 @@ STYLE_FIELDS = {
     "highlight_box_color": str, "glow_color": str, "line_box_color": str, "emphasis_color": str,
     "shadow_opacity": float, "future_words": str, "karaoke_fill": bool, "entrance_pop": bool,
     "word_by_word_highlight": bool,
+    # pixel sizes the editor's caption scale changes together with font_size
+    "shadow_blur": int, "shadow_offset": int, "shadow_spread": int, "highlight_box_padding": int,
+    "glow_radius": int, "glow_blur": int, "line_box_padding": int,
 }
 
 
@@ -411,6 +526,9 @@ async def action_auto(req: dict) -> dict:
     pipe = AIClippingPipeline(progress_callback=progress)
     pipe.transcription_service = LocalWhisper()
     pipe.intelligence_planner = HostPlanner()
+    variants_dir = req.get("variants_dir") or os.path.join(req["output_dir"], req["job_id"] + "-variants")
+    _STATE["review"] = bool(req.get("review"))
+    _install_variant_renders(pipe, variants_dir, bool(req.get("review")))
     preset = req.get("caption_preset") or "pop"
     count = req.get("count")
     job = ClippingJobRequest(
@@ -442,12 +560,63 @@ async def action_auto(req: dict) -> dict:
             raise why
         raise RuntimeError(err)
     return {"type": "result", "status": str(getattr(result.status, "value", result.status)),
-            "output": asdict(result.output), "seconds": round(result.processing_time_seconds, 1)}
+            "output": asdict(result.output), "seconds": round(result.processing_time_seconds, 1),
+            "variants_dir": variants_dir,
+            "notes": {"plan": _STATE["plan"], "cuts": _STATE["cuts"], "dropped": _STATE["dropped"],
+                      "insights": _STATE["insights"]}}
+
+
+def segments_plan(segments, start_ms, end_ms, width, height):
+    """Editor crop segments (SOURCE seconds) → the engine's manual ClipLayoutPlan.
+
+    segments = [{"start", "end", "panels": [{"from": box, "to": box, "t0", "t1",
+                 "ease": "hold" | "linear" | "smooth"}]}] with boxes [x, y, w, h]
+    (0-1 of the source); one panel = single 9:16 crop, two = split (top, bottom).
+    A moving panel runs over its keyframe span [t0, t1]; the segment shows its part."""
+    from clip_engine.services.layout_analyzer import ClipLayoutPlan, LayoutType, ShotLayout
+
+    def box(v):
+        x, y, w, h = (max(0.0, min(1.0, float(c))) for c in v[:4])
+        w, h = max(0.01, min(w, 1 - x)), max(0.01, min(h, 1 - y))
+        return [x, y, w, h]
+
+    shots = []
+    for seg in segments or []:
+        a = max(start_ms, int(round(float(seg["start"]) * 1000)))
+        b = min(end_ms, int(round(float(seg["end"]) * 1000)))
+        panels = seg.get("panels") or []
+        if b <= a or len(panels) not in (1, 2):
+            continue
+        crops, motion = [], []
+        for p in panels:
+            src, dst = box(p["from"]), box(p["to"])
+            if p.get("ease") == "hold" or src == dst:
+                crops.append(src)
+                motion.append(None)
+            else:
+                t0 = int(round(float(p["t0"]) * 1000)) - start_ms
+                t1 = int(round(float(p["t1"]) * 1000)) - start_ms
+                crops.append(dst)
+                motion.append((src, dst, t0, max(1, t1 - t0), "linear" if p.get("ease") == "linear" else "smooth"))
+        kind = LayoutType.TWO_SHOT if len(panels) == 2 else LayoutType.TALKING_HEAD
+        shots.append(ShotLayout(a - start_ms, b - start_ms, kind, source="manual", manual_crops=crops,
+                                manual_motion=motion if any(motion) else []))
+    if not shots:
+        return None
+    shots[0].start_ms = 0
+    shots[-1].end_ms = end_ms - start_ms
+    return ClipLayoutPlan(shots, width, height)
 
 
 async def action_render(req: dict) -> dict:
-    """Render one window [start, end] of a source with smart framing + captions."""
-    from clip_engine.config import get_caption_preset
+    """Render one window [start, end] of a source with smart framing + captions.
+
+    Optional editor fields: ``ranges`` (kept SOURCE seconds — exact cuts, no
+    pacing), ``segments`` (editor crops, see :func:`segments_plan`), ``layout``
+    auto | single | split | fit, ``speed``, ``hook``, ``preview``,
+    ``clean_output_path`` + ``sidecar_path`` (variants), ``face_hint``
+    ([[t source s, [[x, y, w, h]…]]…]: faces from an earlier analysis)."""
+    from clip_engine.services.layout_analyzer import Box
     from clip_engine.services.rendering_service import RenderingService, RenderRequest
     from clip_engine.services.transcription_service import TranscriptionResult
     from clip_engine.services.video_downloader import VideoDownloaderService
@@ -461,7 +630,7 @@ async def action_render(req: dict) -> dict:
     if words is None:
         from app.services import transcribe as tr
         res = await asyncio.to_thread(tr.transcribe, src)
-    else:  # explicit words (e.g. a voice-over) in SOURCE time
+    else:  # explicit words (a voice-over, or the editor's caption text) in SOURCE time
         res = {"words": words, "duration": meta.duration_seconds, "language": req.get("language")}
     tres = words_to_result(LocalWhisper(), res, None, None, TranscriptionResult)
     segs = [s for s in tres.segments if s.end_time_ms > start_ms and s.start_time_ms < end_ms]
@@ -477,6 +646,9 @@ async def action_render(req: dict) -> dict:
         last[0] = now
         _out({"type": "progress", "percent": round(float(percent or 0), 1), "step": str(detail)})
 
+    layout = req.get("layout") or "auto"
+    style = {"single": "fill", "split": "auto"}.get(layout, layout)
+    ranges = req.get("ranges")
     rr = RenderRequest(
         video_path=src, output_path=out, start_time_ms=start_ms, end_time_ms=end_ms,
         source_width=meta.width, source_height=meta.height,
@@ -488,22 +660,40 @@ async def action_render(req: dict) -> dict:
         # The engine's channel banner doubles as the on-screen source credit.
         banner_platform="credit" if req.get("banner") else None,
         banner_channel_url=req.get("banner") or None,
-        aspect_ratio=req.get("aspect") or "9:16", layout_style=req.get("layout") or "auto",
+        aspect_ratio=req.get("aspect") or "9:16", layout_style=style,
         pacing=req.get("pacing") or "natural", video_speed=float(req.get("speed") or 1.0),
-        include_audio=True, apply_padding=bool(req.get("padding", True)), progress_callback=progress,
+        include_audio=True, apply_padding=bool(req.get("padding", True)) and not ranges,
+        progress_callback=progress,
+        clean_output_path=req.get("clean_output_path") or None, sidecar_path=req.get("sidecar_path") or None,
+        hook_text=req.get("hook") or None, preview=bool(req.get("preview")),
     )
-    plan = manual_plan(req.get("framing") or {}, start_ms, end_ms, meta.width, meta.height) \
-        if (req.get("aspect") or "9:16") == "9:16" else None
+    if ranges:
+        # exact editor cuts: the kept pieces as selected, no pacing
+        kept = [(max(start_ms, int(round(float(a) * 1000))), min(end_ms, int(round(float(b) * 1000))))
+                for a, b in ranges]
+        rr.manual_ranges_ms = [(a, b) for a, b in kept if b > a]
+        rr.pacing = "natural"
+    plan = None
+    if (req.get("aspect") or "9:16") == "9:16":
+        if req.get("segments"):
+            plan = segments_plan(req["segments"], start_ms, end_ms, meta.width, meta.height)
+        elif req.get("framing"):
+            plan = manual_plan(req.get("framing") or {}, start_ms, end_ms, meta.width, meta.height)
     if plan is not None:
         # exact editor framing: the engine renders these crops — no face tracking,
         # no padding, the window as selected (pacing cannot move the cuts)
         rr.manual_plan = plan
-        rr.manual_ranges_ms = [(start_ms, end_ms)]
+        if not rr.manual_ranges_ms:
+            rr.manual_ranges_ms = [(start_ms, end_ms)]
         rr.apply_padding = False
+        rr.face_hint = [(int(round(float(t) * 1000)) - start_ms, [Box(*[float(c) for c in b[:4]]) for b in boxes])
+                        for t, boxes in (req.get("face_hint") or []) if start_ms <= float(t) * 1000 <= end_ms]
     r = await RenderingService().render_clip(rr)
     return {"type": "result", "output_path": r.output_path, "duration_ms": r.duration_ms,
             "layout_type": r.layout_type, "removed_ms": r.removed_ms,
-            "render_fallback": r.render_fallback, "shots": r.layout_shots}
+            "render_fallback": r.render_fallback, "shots": r.layout_shots,
+            "clean_output_path": rr.clean_output_path if rr.clean_output_path and not rr.preview else None,
+            "sidecar_path": rr.sidecar_path}
 
 
 def main() -> int:

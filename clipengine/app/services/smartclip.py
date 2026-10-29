@@ -90,16 +90,21 @@ def _vendor_on_path() -> None:
         sys.path.insert(0, str(VENDOR))
 
 
-def caption_presets() -> list[dict]:
-    """The engine's caption styles for the style picker ([] if unavailable)."""
+def caption_presets(with_style: bool = False) -> list[dict]:
+    """The engine's caption styles for the style picker ([] if unavailable).
+    ``with_style`` adds each preset's CaptionStyle values (font, size, colours,
+    words per line…) so an editor can draw a matching live preview."""
     try:
         _vendor_on_path()
         os.environ.setdefault("BRIDGECLIP_WORK_ROOT", str(ENGINE_DIR / "work"))
         from clip_engine.config import get_available_presets
-        return get_available_presets()
+        presets = get_available_presets()
     except Exception as e:  # noqa: BLE001
         log.debug("caption presets unavailable: %s", e)
         return []
+    if with_style:
+        presets = [{**p, "style": preset_style(p["id"])} for p in presets]
+    return presets
 
 
 def layout_styles() -> list[dict]:
@@ -293,6 +298,7 @@ def auto_clips(source_path: str, *, count: int | None = None, ranges: list[str] 
            "caption_custom": default_caption_custom(), "caption_y": settings.get("clip_caption_y"),
            # the engine's cut review: clean start, complete point, no sponsor reads
            "review": bool(settings.get("clip_cut_check", True))}
+    req["variants_dir"] = str(ENGINE_DIR / "out" / (req["job_id"] + "-variants"))
     try:
         res = _run_worker(req, emit=emit, cancelled=cancelled)
     except (Cancelled, NoAIError):
@@ -306,23 +312,37 @@ def auto_clips(source_path: str, *, count: int | None = None, ranges: list[str] 
         if emit:
             emit(level="warn", stage="clip", message="AI cut check unavailable right now — planning without it")
         req = {**req, "review": False, "job_id": _job_id("auto")}
+        req["variants_dir"] = str(ENGINE_DIR / "out" / (req["job_id"] + "-variants"))
         res = _run_worker(req, emit=emit, cancelled=cancelled)
     out = res.get("output") or {}
+    notes = res.get("notes") or {}
+    vdir = Path(res.get("variants_dir") or (ENGINE_DIR / "out" / (req["job_id"] + "-variants")))
     info = sources.sidecar(source_path)
+    all_words = tr.get("words") or []
     made: list[dict] = []
     for art in sorted(out.get("clips") or [], key=lambda a: -(a.get("virality_score") or 0)):
         src_file = _local(art.get("s3_url", ""))
         if not src_file or not Path(src_file).exists():
             continue
-        a, b = art["start_time_ms"] / 1000.0, art["end_time_ms"] / 1000.0
-        words = transcribe.words_in(tr["words"], a, b)
+        key = f"{art['start_time_ms']}-{art['end_time_ms']}"
+        side, clean = vdir / f"{key}.json", vdir / f"{key}.clean.mp4"
+        try:
+            render = json.loads(side.read_text("utf-8")) if side.is_file() else {}
+        except ValueError:
+            render = {}
+        win = render.get("window") or {}
+        a = float(win.get("start", art["start_time_ms"] / 1000.0))
+        b = float(win.get("end", art["end_time_ms"] / 1000.0))
+        planner = (notes.get("plan") or {}).get(" ".join(str(art.get("summary") or "").lower().split())) or {}
+        cut_meta = {"final": [round(a, 3), round(b, 3)], "planned": planner.get("planned"),
+                    "plan_stage": planner.get("plan_cut"), "render_stage": (notes.get("cuts") or {}).get(key)}
         with session_scope() as s:
             c = Clip(source_video_id=source_video_id, source_path=str(source_path), origin=origin,
                      title=(art.get("summary") or "")[:120], caption=art.get("description") or art.get("summary") or "",
                      hashtags=[t for t in (art.get("tags") or []) if t][:8],
-                     start_sec=round(a, 2), end_sec=round(b, 2), aspect=aspect, status="ready",
+                     start_sec=round(a, 2), end_sec=round(b, 2), aspect=aspect, status="rendering",
                      score=round(100 * float(art.get("virality_score") or 0), 1), auto=True,
-                     words=words,
+                     words=transcribe.words_in(all_words, a, b),
                      options={"engine": "smart", "caption_preset": preset, "layout": req["layout"],
                               "pacing": req["pacing"], "title_card": req["title_card"]},
                      meta={**(meta or {}), "engine": {"layout_type": art.get("layout_type"),
@@ -330,60 +350,189 @@ def auto_clips(source_path: str, *, count: int | None = None, ranges: list[str] 
                                                       "chapters": art.get("chapters"),
                                                       "duration_ms": art.get("duration_ms"),
                                                       "job_id": req["job_id"]},
-                           "source": info, "seconds": round((art.get("duration_ms") or 0) / 1000, 1)})
+                           "source": info, "seconds": round((art.get("duration_ms") or 0) / 1000, 1),
+                           "source_path_kind": "part" if (meta or {}).get("fast") else "full",
+                           "planner": {k: planner.get(k) for k in ("virality_score", "scores", "topic", "reason",
+                                                                   "emphasis")} if planner else {},
+                           "cut": cut_meta})
             s.add(c)
             s.flush()
             s.refresh(c)
             cid = c.id
-        dest_dir = CLIPS_DIR / f"clip_{cid}"
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        dest = dest_dir / f"clip_{cid}_{aspect.replace(':', 'x')}.mp4"
-        shutil.move(src_file, dest)
-        with session_scope() as s:
-            c = s.get(Clip, cid)
-            c.out_path = str(dest)
-            s.add(c)
-            s.flush()
-            made.append(c.model_dump())
+            row = c.model_dump()
+        from . import clipstore, editor
+        state = editor.state_from_render(row, render, all_words, preset=preset,
+                                         title_card=bool(req["title_card"]))
+        state["captions"]["position"] = req.get("caption_y")
+        vid, vd = clipstore.new_version(cid)
+        try:
+            clipstore.finalize(cid, vid, vd, captioned=src_file, clean=str(clean) if clean.is_file() else None,
+                               sidecar=str(side) if side.is_file() else None, state=state, kind="auto",
+                               summary="engine render", cancelled=cancelled)
+        except Exception as e:  # noqa: BLE001
+            log.warning("clip %s: could not store its files: %s", cid, e)
+            _drop_clip(cid)
+            continue
+        made.append(clipstore.get_clip(cid))
     shutil.rmtree(ENGINE_DIR / "out" / req["job_id"], ignore_errors=True)
+    shutil.rmtree(vdir, ignore_errors=True)
+    if emit:
+        for d in notes.get("dropped") or []:
+            emit(level="info", stage="clip", data=d,
+                 message=f"Planned clip “{d.get('title') or '?'}” ({d['window'][0]:.1f}-{d['window'][1]:.1f}s) "
+                         "not rendered: it overlaps a higher-scored clip")
     if not made:
         raise EngineError("the engine finished but no clip file came back")
-    made = [_polish(c, tr["words"], emit) for c in made]       # always: it only re-renders a bad cut
+    made = dedupe_clips(made, emit)
+    made = [_polish(c, all_words, emit, cancelled) for c in made]   # only re-renders a bad cut
     return made
 
 
-def _polish(clip: dict, words: list[dict], emit: Callable | None) -> dict:
-    """Last safety net after the engine: a clip that starts or ends mid-sentence
-    gets its cut moved to the sentence edge and is rendered again."""
-    fix = polish_bounds(words, clip["start_sec"], clip["end_sec"])
-    if not fix:
-        return clip
-    from . import clipper, transcribe
-    a, b = fix
+def _drop_clip(cid: int) -> None:
+    from . import clipstore
     with session_scope() as s:
-        c = s.get(Clip, clip["id"])
-        c.start_sec, c.end_sec = a, b
-        c.words = transcribe.words_in(words, a, b)
-        c.meta = {**(c.meta or {}), "polished": {"from": [clip["start_sec"], clip["end_sec"]], "to": [a, b]}}
-        s.add(c)
+        c = s.get(Clip, cid)
+        if c:
+            s.delete(c)
+    clipstore.delete_clip_files(cid)
+
+
+def dedupe_clips(clips: list[dict], emit: Callable | None = None) -> list[dict]:
+    """Overlapping clips of one job (same video, windows in full-video time):
+    the higher score stays, the other is deleted."""
+    from . import cuts
+
+    def window(c):
+        off = float((c.get("meta") or {}).get("offset") or 0)
+        return off + float(c["start_sec"]), off + float(c["end_sec"])
+
+    kept, dropped = cuts.dedupe(clips, window=window, score=lambda c: c.get("score") or 0)
+    for c in dropped:
+        _drop_clip(c["id"])
+        if emit:
+            emit(level="info", stage="clip",
+                 message=f"Clip #{c['id']} dropped: it overlaps a higher-scored clip ({window(c)[0]:.1f}-{window(c)[1]:.1f}s)")
+    return kept
+
+
+def _polish(clip: dict, words: list[dict], emit: Callable | None, cancelled: Callable | None = None) -> dict:
+    """Last safety net after the engine: a clip that starts or ends
+    mid-sentence gets its cut moved to the sentence edge and is rendered again
+    (as a new version; the engine's render stays as version 1)."""
+    from . import clipstore, cuts, editor
+    st = (clip.get("meta") or {}).get("edit")
+    if not st:
+        return clip
+    na, nb, why = cuts.refine_bounds(words, st["start_sec"], st["end_sec"])
+    if abs(na - st["start_sec"]) < 0.3 and abs(nb - st["end_sec"]) < 0.3:
+        return clip
+    try:
+        ctx = edit_context(clip)
+        new = editor.apply_edit(st, {"start_sec": na, "end_sec": nb}, ctx)
+    except editor.EditError as e:
+        log.info("polish skipped for clip %s: %s", clip["id"], e)
+        return clip
     if emit:
         emit(level="info", stage="clip",
-             message=f"Clip #{clip['id']}: cut moved to the sentence edge ({clip['start_sec']:.1f}–{clip['end_sec']:.1f}s → {a:.1f}–{b:.1f}s)")
+             message=f"Clip #{clip['id']}: cut moved to the sentence edge ({st['start_sec']:.1f}–{st['end_sec']:.1f}s → {na:.1f}–{nb:.1f}s)")
     try:
-        clipper.render_clip(clip["id"], emit=emit)
+        render_version(clip["id"], new, kind="polish", summary="cut moved to the sentence edge",
+                       emit=emit, cancelled=cancelled)
+        clipstore.update_clip(clip["id"], meta={"polished": {"from": [st["start_sec"], st["end_sec"]], "to": [na, nb],
+                                                             "why": why}})
+    except Cancelled:
+        raise
     except Exception as e:  # noqa: BLE001 — keep the engine's render if the fix fails
         log.warning("polish render failed for clip %s: %s", clip["id"], e)
-        with session_scope() as s:          # the file on disk still holds the engine's cut
-            c = s.get(Clip, clip["id"])
-            c.start_sec, c.end_sec = clip["start_sec"], clip["end_sec"]
-            c.words = clip.get("words") or []
-            c.status = "ready"
-            meta = dict(c.meta or {})
-            meta.pop("polished", None)
-            c.meta = {**meta, "polish_failed": str(e)[:200]}
-            s.add(c)
-    with session_scope() as s:
-        return s.get(Clip, clip["id"]).model_dump()
+        clipstore.update_clip(clip["id"], status="ready", meta={"polish_failed": str(e)[:200]})
+    return clipstore.get_clip(clip["id"])
+
+
+# ── editor renders ─────────────────────────────────────────────────────────
+def preset_style(preset: str) -> dict:
+    """A caption preset's CaptionStyle values ({} when the engine is missing)."""
+    try:
+        _vendor_on_path()
+        os.environ.setdefault("BRIDGECLIP_WORK_ROOT", str(ENGINE_DIR / "work"))
+        from clip_engine.config import CaptionStyle, get_caption_preset
+        st = get_caption_preset(preset)
+        keys = [k for k in getattr(CaptionStyle, "__annotations__", {})]
+        return {k: getattr(st, k) for k in keys}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def edit_context(clip: dict) -> dict:
+    """What :func:`app.services.editor.apply_edit` validates against."""
+    from . import clipstore, editor
+    info = clipstore.source_info(clip)
+    tr = clipstore.transcript(clip)
+    ana = clipstore.analysis(clip["id"])
+    people = next((s.get("people") for s in ana.get("shots") or [] if len(s.get("people") or []) >= 2), None)
+    split = editor.default_split(info.get("width") or 1920, info.get("height") or 1080, people)
+    st = (clip.get("meta") or {}).get("edit") or {}
+    for track in split:
+        track[0]["t"] = float(st.get("start_sec", clip.get("start_sec") or 0))
+    return {"duration": info.get("duration") or float(clip.get("end_sec") or 0) + 1,
+            "width": info.get("width") or 1920, "height": info.get("height") or 1080,
+            "words": clipstore.indexed_words(tr), "presets": [p["id"] for p in caption_presets()] or ["pop"],
+            "default_split": split, "aspect": clip.get("aspect") or "9:16"}
+
+
+def render_version(cid: int, state: dict, *, kind: str = "edit", summary: str = "", preview: bool = False,
+                   emit: Callable | None = None, cancelled: Callable[[], bool] | None = None) -> dict:
+    """Render an edit state of a clip from its full-resolution source as a new
+    version: both variants + caption files + features (a preview: a quick
+    540x960 captioned file only)."""
+    from . import clipstore, editor
+    ok, why = available()
+    if not ok:
+        raise EngineError(f"the smart clip engine cannot run — {why}")
+    clip = clipstore.get_clip(cid)
+    if not clip:
+        raise ValueError(f"clip {cid} not found")
+    src = clipstore.ensure_source(clip, emit=emit, cancelled=cancelled)
+    clip = clipstore.get_clip(cid)
+    tr = clipstore.transcript(clip)
+    words = clipstore.indexed_words(tr)
+    cap = state.get("captions") or {}
+    plan = editor.render_plan(state, words, preset_style=preset_style(cap.get("preset") or DEFAULT_PRESET),
+                              base_custom=default_caption_custom())
+    ana = clipstore.analysis(cid)
+    a, b = float(state["start_sec"]), float(state["end_sec"])
+    vid, vd = clipstore.new_version(cid)
+    out = vd / "captioned.render.mp4"
+    req = {"action": "render", "job_id": _job_id("edit"), "source_path": src, **plan,
+           "aspect": clip.get("aspect") or "9:16", "pacing": "natural",
+           "output_path": str(out), "clean_output_path": None if preview else str(vd / "clean.render.mp4"),
+           "sidecar_path": str(vd / "render.part.json"), "preview": bool(preview),
+           "face_hint": [f for f in ana.get("faces") or [] if a - 1 <= f[0] <= b + 1],
+           "emphasis": ((clip.get("meta") or {}).get("planner") or {}).get("emphasis") or []}
+    if emit:
+        emit(level="info", stage="clip", message=("Preview render" if preview else "Rendering")
+             + f" {editor.output_duration(state):.1f}s ({len(plan['ranges'])} piece(s), layout {plan['layout']})…")
+    try:
+        res = _run_worker(req, emit=emit, cancelled=cancelled, timeout=1800, stage="clip")
+    except BaseException:
+        shutil.rmtree(vd, ignore_errors=True)
+        raise
+    finally:
+        for p in vd.glob("*.ass"):
+            p.unlink(missing_ok=True)
+        for p in vd.glob("*.png"):
+            p.unlink(missing_ok=True)
+    rendered = Path(res.get("output_path") or out)
+    if not rendered.is_file() or rendered.stat().st_size == 0:
+        shutil.rmtree(vd, ignore_errors=True)
+        raise EngineError("the engine returned no video")
+    done = clipstore.finalize(cid, vid, vd, captioned=str(rendered), clean=res.get("clean_output_path"),
+                              sidecar=req["sidecar_path"], state=state, kind=kind,
+                              summary=summary or ("preview" if preview else "edit"), preview=preview,
+                              cancelled=cancelled)
+    if emit:
+        emit(level="success", stage="clip",
+             message=f"Clip #{cid} version {vid} ready ({done['duration_sec']}s{', preview' if preview else ''})")
+    return {"clip_id": cid, **done}
 
 
 _SENT_END = (".", "!", "?", "…")

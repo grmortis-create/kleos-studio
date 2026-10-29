@@ -355,6 +355,58 @@ function SocialRules() {
   )
 }
 
+
+/** Shorts viral-potential rubric (internal/shorts). */
+function ShortsRules() {
+  const q = useQuery({ queryKey: ['shorts-methodology'], queryFn: api.shortsMethodology, staleTime: 5 * 60_000 })
+  if (!q.data) return null
+  const d = q.data
+  return (
+    <Card id="shorts">
+      <CardHeader
+        title="Shorts: viral potential"
+        subtitle={`${d.rules.length} measured checks per clip (YouTube Shorts, Reels, TikTok) and a ${d.aiQuestions.length}-question AI review. ${d.blend}.`}
+        icon={<BookOpenText className="size-4" />}
+      />
+      <CardBody className="space-y-4">
+        <div className="space-y-2">
+          {d.rules.map((r) => (
+            <div key={r.id} className="rounded-xl border border-line bg-surface-2 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13.5px] font-semibold text-fg">{r.label}</span>
+                <Badge tone={IMPACT_TONE_SOCIAL[r.impact] ?? 'neutral'}>{r.impact} impact</Badge>
+                <Badge tone="neutral">{r.element}</Badge>
+                {(r.platforms ?? []).length > 0 && <span className="text-[11.5px] text-fg-3">only {(r.platforms ?? []).join(', ')}</span>}
+                <span className="font-mono text-[11px] text-fg-3">{r.id}</span>
+              </div>
+              <p className="mt-1 text-[12px] text-fg-3">Passes when: {r.pass}</p>
+              <p className="mt-1 text-[12px] text-fg-2">Fix: {r.fix}</p>
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
+                {r.sources.map((src) => (
+                  <a key={src.url} href={src.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
+                    <ExternalLink className="size-3" />
+                    {src.title || host(src.url)}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div>
+          <div className="mb-2 text-[13px] font-semibold text-fg">AI review questions (each 0, 1 or 2)</div>
+          <ol className="space-y-1 text-[12.5px] text-fg-2">
+            {d.aiQuestions.map((qq) => (
+              <li key={qq.id}>
+                <span className="font-mono text-[11px] text-fg-3">{qq.id}</span> {qq.text} <span className="text-fg-3">({qq.measures})</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </CardBody>
+    </Card>
+  )
+}
+
 export default function Methodology() {
   const q = useQuery({ queryKey: ['methodology'], queryFn: api.methodology, staleTime: 5 * 60_000 })
   const [search, setSearch] = useState('')
@@ -534,6 +586,7 @@ export default function Methodology() {
             })}
         </div>
       </div>
+      <ShortsRules />
       <SocialRules />
     </div>
   )

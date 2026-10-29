@@ -27,6 +27,7 @@ class JobStatus:
 
 class JobType:
     CLIP = "clip"                # fetch a link and cut AI clips from it
+    RENDER = "render"            # render an editor edit of one clip as a new version
 
 
 class Job(SQLModel, table=True):

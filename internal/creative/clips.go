@@ -622,6 +622,42 @@ func (s *Service) ListClips(ctx context.Context, limit int) ([]model.Clip, error
 
 var digitsRe = regexp.MustCompile(`^[0-9]{1,18}$`)
 
+// EngineGet reads a path of the built-in engine (e.g. "/api/clips/12/features").
+// The caller closes the body.
+func (s *Service) EngineGet(ctx context.Context, path string) (*http.Response, error) {
+	cfg := s.conf()
+	ep, err := endpoint(ctx, cfg, EngineBuiltin, true)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ep.base+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := cfg.HTTP.Do(req)
+	if err != nil {
+		return nil, offlineErr(ep.name(), ep.base, err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		b, _ := readLimited(resp.Body, 4096)
+		resp.Body.Close()
+		return nil, clipsErr(ep, &httpError{Status: resp.StatusCode, Body: truncate(string(b), 300)})
+	}
+	return resp, nil
+}
+
+// EngineJSON reads a JSON path of the built-in engine into out.
+func (s *Service) EngineJSON(ctx context.Context, path string, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	resp, err := s.EngineGet(ctx, path)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	return json.NewDecoder(io.LimitReader(resp.Body, maxJSONBytes)).Decode(out)
+}
+
 // ClipFile streams a clip mp4 (or its thumbnail when thumb is true) of the
 // active engine. The caller must close the returned reader.
 func (s *Service) ClipFile(ctx context.Context, clipID string, thumb bool) (io.ReadCloser, string, error) {

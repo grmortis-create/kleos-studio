@@ -252,6 +252,12 @@ class ShotLayout:
     manual_from_crops: list[tuple[float, float, float, float]] = field(default_factory=list)
     manual_transition_start_ms: int = 0
     manual_transition_ms: int = 0
+    # Editor keyframes, per panel (overrides the shot-wide transition above):
+    # None = the panel holds manual_crops[j]; else (from_crop, to_crop,
+    # start_ms, duration_ms, ease) in window time, ease "smooth" | "linear".
+    # The span may be longer than the shot: the motion runs over the whole
+    # keyframe span and this shot shows its part of it.
+    manual_motion: list = field(default_factory=list)
 
     def summary(self) -> dict:
         return {

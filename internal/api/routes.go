@@ -108,12 +108,19 @@ func (s *Server) routes() {
 	h("GET /api/clips/jobs/{id}", viewer, s.getClipJob)
 	h("GET /api/clips/file/{clipId}", viewer, s.clipFile)
 	h("GET /api/clips/thumb/{clipId}", viewer, s.clipThumb)
+	h("GET /api/clips/rating/{clipId}", viewer, s.clipRating)
+	h("POST /api/clips/review/{clipId}", editor, s.clipReview)
+	h("GET /api/clips/jobs/{id}/delivery.zip", viewer, s.clipDelivery)
+	h("GET /api/shorts/methodology", viewer, s.shortsMethodology)
 	h("GET /api/clipengine", viewer, s.clipEngineStatus)
 	h("POST /api/clipengine/install", admin, s.installClipEngine)
 	h("POST /api/clipengine/start", admin, s.startClipEngine)
 	h("POST /api/clipengine/stop", admin, s.stopClipEngine)
 	h("POST /api/clipengine/remove", admin, s.removeClipEngine)
 	h("GET /api/clipengine/log", admin, s.clipEngineLog)
+	// Clip editor: pass-through to the built-in engine (clips/{id}/..., jobs/{id}).
+	h("GET /api/clipengine/x/{path...}", viewer, s.clipEngineProxy)
+	h("POST /api/clipengine/x/{path...}", editor, s.clipEngineProxy)
 	// Called by the built-in clip engine only (token of its run, this machine).
 	h("POST /api/internal/llm", public, s.internalLLM)
 

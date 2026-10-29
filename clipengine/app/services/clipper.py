@@ -13,79 +13,43 @@ there is no unrendered "draft" fallback.
 """
 from __future__ import annotations
 
-import os
-from datetime import datetime
 from pathlib import Path
 
-from ..config import CLIPS_DIR, settings
-from ..db import session_scope
-from ..models import Clip
-from . import ffmpeg
+from ..config import settings
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# re-render one clip (used when a cut is moved to the sentence edge)
+# re-render one clip (the editor, and the sentence-edge fix)
 # ══════════════════════════════════════════════════════════════════════════
-def render_clip(clip_id: int, *, emit=None) -> dict:
-    """Render this clip's [start, end] window again with the smart engine.
+def render_clip(clip_id: int, *, emit=None, cancelled=None) -> dict:
+    """Render this clip's current edit state again as a new version (both
+    variants); the previous versions stay on disk."""
+    from . import clipstore, editor, smartclip
+    clip = clipstore.get_clip(clip_id)
+    if not clip:
+        raise ValueError(f"clip {clip_id} not found")
+    state = (clip.get("meta") or {}).get("edit") or editor.default_state(
+        clip, preset=settings.get("clip_caption_preset", "pop"), title_card=bool(settings.get("clip_title_card", True)))
+    res = smartclip.render_version(clip_id, state, kind="edit", summary="re-render", emit=emit, cancelled=cancelled)
+    clip = clipstore.get_clip(clip_id)
+    return {"clip_id": clip_id, "out_path": clip.get("out_path"), "seconds": res.get("duration_sec"),
+            "version": res.get("version"), "engine": "smart"}
 
-    Renders next to the current file and swaps it in only on success, so a
-    failed render keeps the previous video intact."""
+
+def run_render_job(job_id: int, params: dict, emit, cancelled) -> dict:
+    """JobType.RENDER: render a validated edit state of one clip as a new version."""
     from . import smartclip
-    with session_scope() as s:
-        c = s.get(Clip, clip_id)
-        if not c:
-            raise ValueError(f"clip {clip_id} not found")
-        clip = c.model_dump()
-    src = clip["source_path"]
-    if not src or not Path(src).exists():
-        _set_clip(clip_id, meta_err="source missing")
-        raise ValueError("source video missing")
-    aspect = clip.get("aspect") or "9:16"
-    wd = CLIPS_DIR / f"clip_{clip_id}"
-    wd.mkdir(parents=True, exist_ok=True)
-    out = wd / f"clip_{clip_id}_{aspect.replace(':', 'x')}.mp4"
-    tmp = wd / f"clip_{clip_id}_{aspect.replace(':', 'x')}.render.mp4"
-    start = max(0.0, float(clip["start_sec"]))
-    dur = max(1.0, float(clip["end_sec"]) - start)
-    opts = clip.get("options") or {}
-    if emit:
-        emit(level="info", stage="clip", message=f"Smart render {dur:.1f}s @ {aspect}…")
-    res = smartclip.render_window(
-        src, start, start + dur, str(tmp),
-        title=(opts.get("heading") or clip.get("title") or ""),
-        aspect=aspect, layout=opts.get("layout"),
-        pacing=opts.get("pacing") or settings.get("clip_pacing", "tight"),
-        caption_preset=opts.get("caption_preset") or settings.get("clip_caption_preset", "pop"),
-        captions=bool(opts.get("captions", True)),
-        title_card=opts.get("title_card"), emit=emit)
-    rendered = Path(res.get("output_path") or tmp)
-    if not rendered.exists() or rendered.stat().st_size == 0:
-        raise RuntimeError("the engine returned no video")
-    os.replace(rendered, out)
-    out.with_suffix(".jpg").unlink(missing_ok=True)          # the cached thumbnail is stale now
-    secs = round(ffmpeg.media_duration(str(out)), 1)
-    _set_clip(clip_id, status="ready", out_path=str(out), seconds=secs)
-    if emit:
-        emit(level="success", stage="clip", message=f"Clip ready ({secs}s) → {out.name}")
-    return {"clip_id": clip_id, "out_path": str(out), "seconds": secs, "engine": "smart"}
-
-
-def _set_clip(clip_id: int, *, status=None, out_path=None, seconds=None, meta_err=None):
-    with session_scope() as s:
-        c = s.get(Clip, clip_id)
-        if not c:
-            return
-        if status:
-            c.status = status
-        if out_path:
-            c.out_path = out_path
-        if seconds is not None:
-            c.meta = {**(c.meta or {}), "seconds": seconds}
-        if meta_err:
-            c.meta = {**(c.meta or {}), "error": meta_err}
-        c.updated_at = datetime.utcnow()
-        s.add(c)
+    cid = int(params["clip_id"])
+    preview = bool(params.get("preview"))
+    emit(level="info", stage="clip", progress=0.05,
+         message=f"Clip #{cid}: {'preview' if preview else 'render'} — {params.get('summary') or 'edit'}")
+    res = smartclip.render_version(cid, params["edit"], kind="preview" if preview else "edit",
+                                   summary=params.get("summary") or "", preview=preview,
+                                   emit=emit, cancelled=cancelled)
+    if cancelled():
+        raise smartclip.Cancelled("stopped")
+    return {"clips": [cid], "count": 1, "clip_id": cid, "version": res["version"], "preview": preview,
+            "duration_sec": res["duration_sec"], "engine": "smart"}
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -150,6 +114,7 @@ def _fast_moments(params: dict, emit, cancelled) -> dict | None:
         raise smartclip.Cancelled("stopped")
     if not parts:
         return None
+    made = smartclip.dedupe_clips(made, emit)          # parts can overlap at their edges
     if not made:
         first = failed[0]["error"] if failed else "no clip came back"
         raise smartclip.EngineError(f"all {parts} part(s) of the most replayed moments failed — {first}")

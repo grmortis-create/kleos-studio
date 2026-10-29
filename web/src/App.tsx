@@ -15,6 +15,7 @@ const AIHub = lazy(() => import('@/pages/AIHub'))
 const Arena = lazy(() => import('@/pages/Arena'))
 const CreativeLab = lazy(() => import('@/pages/CreativeLab'))
 const Clips = lazy(() => import('@/pages/Clips'))
+const ClipEditor = lazy(() => import('@/pages/ClipEditor'))
 const Methodology = lazy(() => import('@/pages/Methodology'))
 const SettingsPage = lazy(() => import('@/pages/Settings'))
 const Login = lazy(() => import('@/pages/Login'))
@@ -67,6 +68,7 @@ export default function App() {
           <Route path="arena" element={page(<Arena />)} />
           <Route path="creative" element={page(<CreativeLab />)} />
           <Route path="clips" element={page(<Clips />)} />
+          <Route path="clips/:clipId/edit" element={page(<ClipEditor />)} />
           <Route path="methodology" element={page(<Methodology />)} />
           <Route path="settings" element={page(<SettingsPage />)} />
           <Route path="*" element={page(<NotFound />)} />

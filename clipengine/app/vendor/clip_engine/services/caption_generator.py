@@ -778,7 +778,10 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
         text = " ".join(word.split()).replace("{", "").replace("}", "").replace("\\", "")
         if len(text) > 1 and text[-1] in ",.;:":
             text = text.rstrip(",.;:")
-        return text.upper() if style.uppercase else text
+        if not style.uppercase:
+            return text
+        from clip_engine.services.font_fallback import greek_caps
+        return greek_caps(text.upper())
 
     def _split_segment_into_words(
         self, segment: TranscriptSegment,

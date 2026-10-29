@@ -375,6 +375,7 @@ const (
 	TaskOutreach        = "outreach"         // pitch email for a lead
 	TaskShortsMetadata  = "shorts_metadata"  // title/desc/tags for a generated short
 	TaskClips           = "clips"            // the built-in clip engine plans clips and checks cuts
+	TaskShortsReview    = "shorts_review"    // AI review of a Short's viral potential (vision)
 	TaskJudge           = "judge"            // pick the best among candidates
 )
 
@@ -763,6 +764,22 @@ type Clip struct {
 	File        string   `json:"file,omitempty"`
 	URL         string   `json:"url,omitempty"`
 	ThumbURL    string   `json:"thumbUrl,omitempty"`
+	// Rating is the Kleos viral-potential rating (internal/shorts).
+	Rating *ClipRating `json:"rating,omitempty"`
+}
+
+// ClipRating is the stored viral-potential rating of a clip version.
+type ClipRating struct {
+	Score     float64            `json:"score"` // YouTube Shorts, 1-10
+	Band      string             `json:"band"`
+	Platforms map[string]float64 `json:"platforms"` // youtube, reels, tiktok
+	Measured  float64            `json:"measured"`  // 0-1
+	AI        *float64           `json:"ai,omitempty"`
+	Disputed  bool               `json:"disputed,omitempty"`
+	Fixes     int                `json:"fixes"`
+	Version   int                `json:"version,omitempty"` // engine clip version that was rated
+	Review    json.RawMessage    `json:"review,omitempty"`  // shorts.AIReview
+	At        time.Time          `json:"at"`
 }
 
 // ---------------------------------------------------------------------------

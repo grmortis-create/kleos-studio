@@ -1,5 +1,6 @@
 // Clip jobs list with live progress, and the Shorts gallery of a job.
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -14,7 +15,10 @@ import {
   Hash,
   Link2,
   Loader2,
+  Package,
+  Pencil,
   Scissors,
+  Sparkles,
   XCircle,
 } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -22,7 +26,8 @@ import { ago, bandColor, cn, duration } from '@/lib/format'
 import { useJobs } from '@/lib/live'
 import { useCopy, useDebounced } from '@/lib/hooks'
 import type { Clip, ClipJob, JobStatus } from '@/lib/types'
-import { Badge, Button, Card, CardBody, CardHeader, CopyButton, EmptyState, ErrorState, Progress, Skeleton, Tooltip } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, CopyButton, EmptyState, ErrorState, IconButton, Menu, Progress, Skeleton, Tooltip } from '@/components/ui'
+import { PlatformRow, RatingBadge, RatingDialog, useClipReview } from './ClipRating'
 import { ScorePill } from '@/components/score'
 import { truncateUrl } from '@/components/domain'
 
@@ -170,7 +175,7 @@ function JobRow({ job, open, onToggle }: { job: ClipJob; open: boolean; onToggle
           >
             <div className="border-t border-line p-4">
               {clips.length > 0 ? (
-                <ClipsGallery clips={clips} creatorId={job.creatorId} />
+                <ClipsGallery clips={clips} creatorId={job.creatorId} job={job} />
               ) : isRunning ? (
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
                   {Array.from({ length: 5 }).map((_, i) => (
@@ -193,8 +198,21 @@ function JobRow({ job, open, onToggle }: { job: ClipJob; open: boolean; onToggle
   )
 }
 
-function ClipsGallery({ clips, creatorId }: { clips: Clip[]; creatorId: number }) {
-  const sorted = useMemo(() => [...clips].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)), [clips])
+const isBuiltin = (c: Clip) => (c.url ?? '').includes('engine=builtin')
+const viralOf = (c: Clip) => (c.rating ? c.rating.score * 10 : (c.score ?? 0))
+
+function download(url: string) {
+  const a = document.createElement('a')
+  a.href = url
+  a.download = ''
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+function ClipsGallery({ clips, creatorId, job }: { clips: Clip[]; creatorId: number; job: ClipJob }) {
+  const sorted = useMemo(() => [...clips].sort((a, b) => viralOf(b) - viralOf(a)), [clips])
+  const builtin = clips.some(isBuiltin)
   const [order, setOrder] = useState<'score' | 'time'>('score')
   const list = order === 'score' ? sorted : [...clips].sort((a, b) => a.startSec - b.startSec)
   return (
@@ -203,6 +221,21 @@ function ClipsGallery({ clips, creatorId }: { clips: Clip[]; creatorId: number }
         <span className="text-[12.5px] text-fg-3">
           {clips.length} Short{clips.length === 1 ? '' : 's'} · click play to preview
         </span>
+        {builtin && (
+          <Menu
+            align="start"
+            trigger={
+              <Button size="sm" variant="secondary" icon={<Package className="size-3.5" />} iconRight={<ChevronDown className="size-3.5" />}>
+                Send to the creator
+              </Button>
+            }
+            items={[
+              { label: 'Delivery package, Greek page (ZIP)', icon: <Package />, onSelect: () => download(api.clipDeliveryUrl(job.id, [], 'el')) },
+              { label: 'Delivery package, English page (ZIP)', icon: <Package />, onSelect: () => download(api.clipDeliveryUrl(job.id, [], 'en')) },
+            ]}
+          />
+        )}
+        <span className="flex-1" />
         <span className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5 text-[12px]">
           {(['score', 'time'] as const).map((o) => (
             <button
@@ -219,7 +252,7 @@ function ClipsGallery({ clips, creatorId }: { clips: Clip[]; creatorId: number }
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {list.map((c) => (
-          <ClipCard key={c.id} clip={c} creatorId={creatorId} />
+          <ClipCard key={c.id} clip={c} creatorId={creatorId} jobId={job.id} />
         ))}
       </div>
     </div>
@@ -230,7 +263,10 @@ function viralityColor(score: number) {
   return bandColor(Math.max(0.1, score / 10))
 }
 
-function ClipCard({ clip, creatorId }: { clip: Clip; creatorId: number }) {
+function ClipCard({ clip, creatorId, jobId }: { clip: Clip; creatorId: number; jobId: string }) {
+  const builtin = isBuiltin(clip)
+  const [ratingOpen, setRatingOpen] = useState(false)
+  const review = useClipReview(clip.id)
   const [title, setTitle] = useState(clip.title ?? '')
   useEffect(() => setTitle(clip.title ?? ''), [clip.title])
   const [descOpen, setDescOpen] = useState(false)
@@ -269,9 +305,15 @@ function ClipCard({ clip, creatorId }: { clip: Clip; creatorId: number }) {
         <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular backdrop-blur">
           {duration(len)}
         </span>
-        <span className="pointer-events-none absolute top-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular backdrop-blur">
-          {Math.round(score)}/100
-        </span>
+        {clip.rating ? (
+          <button type="button" onClick={() => setRatingOpen(true)} className="absolute top-2 right-2" aria-label="Why this viral score">
+            <RatingBadge rating={clip.rating} />
+          </button>
+        ) : (
+          <span className="pointer-events-none absolute top-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular backdrop-blur">
+            {Math.round(score)}/100
+          </span>
+        )}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-3">
         <div>
@@ -318,9 +360,10 @@ function ClipCard({ clip, creatorId }: { clip: Clip; creatorId: number }) {
           </div>
         </div>
 
+        {clip.rating && <PlatformRow rating={clip.rating} />}
         <div>
           <div className="mb-1 flex items-center justify-between text-[11.5px]">
-            <span className="text-fg-3">Virality</span>
+            <span className="text-fg-3">{clip.rating ? 'AI planner estimate' : 'Virality'}</span>
             <span className="font-semibold tabular text-fg">{Math.round(score)}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full" style={{ background: `color-mix(in oklab, ${viralityColor(score)}, transparent 82%)` }}>
@@ -375,16 +418,52 @@ function ClipCard({ clip, creatorId }: { clip: Clip; creatorId: number }) {
           <Button size="sm" variant="secondary" className="flex-1" icon={copied ? <CheckCircle2 className="size-3.5 text-good-text" /> : <ClipboardCopy className="size-3.5" />} onClick={() => copy(all)}>
             {copied ? 'Copied' : 'Copy all metadata'}
           </Button>
-          <a
-            href={(clip.url || api.clipFileUrl(clip.id))}
-            download={`${slug(title) || `short-${clip.id}`}.mp4`}
-            aria-label="Download the clip as MP4"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-fg-2 transition-colors hover:bg-surface-3 hover:text-fg"
-          >
-            <Download className="size-3.5" />
-            MP4
-          </a>
+          {builtin ? (
+            <Menu
+              trigger={
+                <IconButton label="Download" size="sm">
+                  <Download className="size-4" />
+                </IconButton>
+              }
+              items={[
+                { label: 'With captions (MP4)', icon: <Download />, onSelect: () => download(api.clipEngineUrl(`clips/${clip.id}/file?variant=captioned`)) },
+                { label: 'Clean, no text (MP4)', icon: <Download />, onSelect: () => download(api.clipEngineUrl(`clips/${clip.id}/file?variant=clean`)) },
+                { label: 'Captions (SRT)', icon: <Download />, onSelect: () => download(api.clipEngineUrl(`clips/${clip.id}/captions.srt`)) },
+                { label: 'Everything (ZIP)', icon: <Package />, onSelect: () => download(api.clipEngineUrl(`clips/${clip.id}/package.zip`)) },
+              ]}
+            />
+          ) : (
+            <a
+              href={(clip.url || api.clipFileUrl(clip.id))}
+              download={`${slug(title) || `short-${clip.id}`}.mp4`}
+              aria-label="Download the clip as MP4"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-fg-2 transition-colors hover:bg-surface-3 hover:text-fg"
+            >
+              <Download className="size-3.5" />
+              MP4
+            </a>
+          )}
         </div>
+        {builtin && (
+          <div className="flex items-center gap-2">
+            <Link to={`/clips/${clip.id}/edit?job=${encodeURIComponent(jobId)}${creatorId ? `&creator=${creatorId}` : ''}`} className="flex-1">
+              <Button size="sm" variant="brand" className="w-full" icon={<Pencil className="size-3.5" />}>
+                Edit
+              </Button>
+            </Link>
+            <Tooltip content={clip.rating?.ai !== undefined ? 'Run the AI review again' : 'AI review: hook, payoff, standalone, emotion, shareability (adds to the score)'}>
+              <span>
+                <Button size="sm" variant="secondary" icon={<Sparkles className="size-3.5" />} loading={review.isPending} onClick={() => review.mutate()}>
+                  AI review
+                </Button>
+              </span>
+            </Tooltip>
+            <Button size="sm" variant="ghost" onClick={() => setRatingOpen(true)}>
+              Why?
+            </Button>
+          </div>
+        )}
+        {builtin && <RatingDialog clipId={clip.id} open={ratingOpen} onOpenChange={setRatingOpen} />}
       </div>
     </div>
   )

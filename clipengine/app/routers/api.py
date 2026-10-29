@@ -13,11 +13,33 @@ from ..models import Job, JobEvent, dump
 
 router = APIRouter(prefix="/api")
 
+# Capability names Kleos can check before offering a feature (engine 1.1+).
+FEATURES = [
+    "variants",            # captioned + clean MP4 per render (?variant=clean)
+    "caption_files",       # captions.srt / .vtt / .json
+    "package_zip",         # /package.zip
+    "editor_project",      # /project (+ source.mp4 proxy, waveform.json, filmstrip.jpg)
+    "manual_render",       # POST /render: trim, cuts, crop keyframes, layouts, captions, title card
+    "versions",            # /versions, /versions/{vid}/file
+    "text_cuts",           # cuts / cut_words / remove_fillers / tighten_silences
+    "crop_keyframes",      # keyframes with zoom + ease (linear, ease_in_out, hold)
+    "layouts",             # auto | single | split | fit
+    "speed",               # 0.75-1.5x, pitch kept
+    "caption_styles",      # preset, position, scale, words per line, uppercase, highlight, emoji-free
+    "hook_text",           # hook overlay, captioned variant only
+    "preview_render",      # POST /render {"preview": true}: 540x960 quick check
+    "waveform",
+    "filmstrip",
+    "features",            # /features (virality inputs)
+    "exact_cuts",          # word/sentence-safe auto cuts, de-duplicated clips
+    "frames",              # /frame.jpg?t=&variant= (stills of the rendered clip)
+]
+
 
 @router.get("/health")
 def health():
     return {"ok": True, "app": settings.get("app_name"), "engine": "kleos-clip-engine",
-            "version": version(), "ts": datetime.utcnow().isoformat() + "Z"}
+            "version": version(), "features": FEATURES, "ts": datetime.utcnow().isoformat() + "Z"}
 
 
 @router.get("/jobs")

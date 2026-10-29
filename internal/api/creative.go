@@ -436,6 +436,8 @@ finished:
 			_ = s.Store.SaveClipJob(context.Background(), cj)
 		}
 	}
+	ctl.Progress(0.99, "Rating the Shorts")
+	s.rateNewClips(ctx, cj)
 	s.activityAs(user, "clips.done", fmt.Sprintf("%d Shorts ready from “%s”", len(cj.Clips), trimRunes(cj.SourceURL, 60)), cj.CreatorID, cj.VideoID)
 	return map[string]any{"clipJobId": cj.ID, "clips": len(cj.Clips)}, nil
 }

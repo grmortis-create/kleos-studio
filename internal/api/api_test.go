@@ -229,3 +229,19 @@ func TestTunnelVisitorsNeverGetLocalAdmin(t *testing.T) {
 		t.Fatalf("local request = %d, want 200", code)
 	}
 }
+
+func TestClipEngineProxyPaths(t *testing.T) {
+	ts, _ := newServer(t)
+	c := ts.Client()
+	// Paths outside clips/{id} and jobs/{id} are refused before any engine call.
+	for _, p := range []string{"health", "clips", "clips/abc/project", "../settings", "clips/1/../../x", "settings/keys"} {
+		code, _ := call(t, c, "GET", ts.URL+"/api/clipengine/x/"+p, nil)
+		if code != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404", p, code)
+		}
+	}
+	// A valid path without an engine in this build answers 503.
+	if code, _ := call(t, c, "GET", ts.URL+"/api/clipengine/x/clips/12/project", nil); code != http.StatusServiceUnavailable {
+		t.Errorf("valid path without engine = %d, want 503", code)
+	}
+}

@@ -121,6 +121,9 @@ class JobManager:
         if jtype == JobType.CLIP:
             from .services import clipper
             return await asyncio.to_thread(clipper.run_clip_job, job_id, params, emit, cancelled)
+        if jtype == JobType.RENDER:
+            from .services import clipper
+            return await asyncio.to_thread(clipper.run_render_job, job_id, params, emit, cancelled)
         raise ValueError(f"unknown job type: {jtype}")
 
 

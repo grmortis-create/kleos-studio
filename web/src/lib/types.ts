@@ -523,6 +523,8 @@ export interface Clip {
   file?: string
   url?: string
   thumbUrl?: string
+  /** Kleos viral-potential rating (built-in engine clips). */
+  rating?: ClipRating
 }
 
 export interface ClipJob {
@@ -1089,4 +1091,51 @@ export interface VideoPerformance {
   changes?: PerfChangeResult[]
   retention?: { at: number; watching: number; relative: number }[]
   retentionError?: string
+}
+
+// ---- Shorts viral-potential rating (internal/shorts) ---------------------
+
+export interface ClipRating {
+  score: number
+  band: ShortsBand
+  platforms: Record<'youtube' | 'reels' | 'tiktok', number>
+  measured: number
+  ai?: number
+  disputed?: boolean
+  fixes: number
+  version?: number
+  at: string
+}
+
+export type ShortsBand = 'viral' | 'strong' | 'average' | 'weak' | 'poor'
+
+export interface ShortsAIAnswer {
+  id: string
+  score: number
+  reason?: string
+  at?: number
+}
+
+export interface ShortsReport {
+  overall: number
+  band: ShortsBand
+  platforms: { platform: 'youtube' | 'reels' | 'tiktok'; score: number; band: ShortsBand; caps?: string[] }[]
+  measured: number
+  ai?: number
+  disputed: boolean
+  elements: { element: string; score: number; weight: number; checks: Check[] }[]
+  fixes: Check[]
+  review?: { answers: ShortsAIAnswer[]; frames: number; summary?: string; provider?: string; model?: string }
+  version: number
+}
+
+export interface ShortsRule {
+  id: string
+  element: string
+  label: string
+  impact: Impact
+  platforms?: string[]
+  pass: string
+  fix: string
+  sources: { title: string; url: string }[]
 }
