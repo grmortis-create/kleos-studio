@@ -11,7 +11,7 @@ import (
 )
 
 // Providers lists image / video generation providers with live status:
-// openai-image, gemini-image, comfyui, asset-studio. Local servers are probed
+// openai-image, gemini-image, comfyui, asset-studio, codex-image. Local servers are probed
 // in parallel with short timeouts, so the call stays fast when they are down.
 func (s *Service) Providers(ctx context.Context) []model.AIProvider {
 	cfg := s.conf()
@@ -31,6 +31,7 @@ func (s *Service) Providers(ctx context.Context) []model.AIProvider {
 		s.geminiProvider(cfg),
 		comfyProvider(cfg, comfy),
 		assetStudioProvider(cfg, assets, assetErr),
+		codexProvider(cfg),
 	}
 }
 

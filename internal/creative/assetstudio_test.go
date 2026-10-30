@@ -100,7 +100,7 @@ func TestProvidersStatus(t *testing.T) {
 		ProviderGemini: {ID: ProviderGemini, Enabled: false},
 	})
 	ps := svc.Providers(context.Background())
-	if len(ps) != 4 {
+	if len(ps) != 5 {
 		t.Fatalf("providers = %d", len(ps))
 	}
 	byID := map[string]model.AIProvider{}
@@ -123,7 +123,7 @@ func TestProvidersStatus(t *testing.T) {
 
 	noKeys, _ := newTestService(t, Config{AssetStudioURL: closed, ComfyURL: closed}, nil)
 	for _, p := range noKeys.Providers(context.Background()) {
-		want := map[string]string{ProviderOpenAI: "missing_key", ProviderGemini: "missing_key", ProviderComfy: "offline", ProviderAssetStudio: "offline"}[p.ID]
+		want := map[string]string{ProviderOpenAI: "missing_key", ProviderGemini: "missing_key", ProviderComfy: "offline", ProviderAssetStudio: "offline", ProviderCodex: "not_installed"}[p.ID]
 		if p.Status != want {
 			t.Errorf("%s status = %s, want %s", p.ID, p.Status, want)
 		}

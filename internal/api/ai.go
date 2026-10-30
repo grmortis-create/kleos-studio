@@ -19,7 +19,7 @@ import (
 )
 
 // imageProviders are handled by the creative service.
-var imageProviders = map[string]bool{"openai-image": true, "gemini-image": true, "comfyui": true, "asset-studio": true}
+var imageProviders = map[string]bool{"openai-image": true, "gemini-image": true, "comfyui": true, "asset-studio": true, "codex-image": true}
 
 // allProviders lists text and image providers. Probing local servers
 // (ComfyUI, Asset Studio, Ollama) takes a moment, so the list is cached for a

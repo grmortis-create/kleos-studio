@@ -74,7 +74,7 @@ export function ProviderCard({ provider: p, all }: { provider: AIProvider; all: 
 
   const showKey = p.needsKey || p.id === 'custom' || !!keySource
   const keyOptional = p.id === 'custom' || !!keySource
-  const showModel = p.id !== 'comfyui' && p.id !== 'asset-studio'
+  const showModel = p.id !== 'comfyui' && p.id !== 'asset-studio' && p.id !== 'codex-image'
   const baseVisible = BASE_VISIBLE.includes(p.id)
 
   const dirty =

@@ -38,6 +38,7 @@ const (
 	ProviderGemini      = "gemini-image"
 	ProviderComfy       = "comfyui"
 	ProviderAssetStudio = "asset-studio"
+	ProviderCodex       = "codex-image"
 )
 
 // Default service URLs.
@@ -74,6 +75,9 @@ type Config struct {
 	// such as "openai" or "gemini" (keys are shared with the text providers).
 	ProviderConfig func(id string) model.AIProviderConfig
 	RecordUsage    func(ev model.AIUsageEvent)
+	// CodexState / CodexImages connect the Codex CLI (internal/ai).
+	CodexState  func() CodexState
+	CodexImages func(ctx context.Context, prompt string, reference []byte, count int, progress func(done, total int)) ([][]byte, error)
 }
 
 // Service is safe for concurrent use.
@@ -154,7 +158,7 @@ func (c Config) record(ev model.AIUsageEvent) {
 
 // ImageRequest asks for thumbnail images.
 type ImageRequest struct {
-	Provider       string         `json:"provider"` // openai-image | gemini-image | comfyui | asset-studio
+	Provider       string         `json:"provider"` // openai-image | gemini-image | comfyui | asset-studio | codex-image
 	Model          string         `json:"model"`
 	Prompt         string         `json:"prompt"`
 	NegativePrompt string         `json:"negativePrompt"`
@@ -227,6 +231,8 @@ func (s *Service) GenerateImages(ctx context.Context, req ImageRequest, progress
 		imgs, err = s.generateComfy(ctx, cfg, req, progress)
 	case ProviderAssetStudio:
 		imgs, err = s.generateAssetStudio(ctx, cfg, req, progress)
+	case ProviderCodex:
+		imgs, err = s.generateCodex(ctx, cfg, req, progress)
 	default:
 		return nil, fmt.Errorf("creative: unknown image provider %q", req.Provider)
 	}

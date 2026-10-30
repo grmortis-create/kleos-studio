@@ -30,7 +30,7 @@ import { Badge, IconButton, Input, Select, Spinner, Tooltip } from '@/components
 /* Provider groups                                                     */
 /* ------------------------------------------------------------------ */
 
-export const IMAGE_IDS = ['openai-image', 'gemini-image', 'comfyui', 'asset-studio']
+export const IMAGE_IDS = ['openai-image', 'gemini-image', 'codex-image', 'comfyui', 'asset-studio']
 export const API_ORDER = ['anthropic', 'openai', 'deepseek', 'gemini', 'openrouter', 'groq', 'cloudflare', 'mistral', 'ollama', 'custom']
 export const CLI_ORDER = ['claude-cli', 'codex-cli', 'gemini-cli']
 
@@ -65,6 +65,7 @@ const KNOWN_NAMES: Record<string, string> = {
   'gemini-cli': 'Gemini CLI',
   'openai-image': 'OpenAI GPT Image',
   'gemini-image': 'Google Nano Banana',
+  'codex-image': 'Codex image (ChatGPT plan)',
   comfyui: 'ComfyUI',
   'asset-studio': 'Asset Studio',
 }

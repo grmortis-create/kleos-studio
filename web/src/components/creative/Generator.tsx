@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import {
   Banana,
   Boxes,
+  SquareTerminal,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -34,6 +35,7 @@ const PROVIDER_ICON: Record<string, ReactNode> = {
   'gemini-image': <Banana className="size-4" />,
   comfyui: <Workflow className="size-4" />,
   'asset-studio': <Boxes className="size-4" />,
+  'codex-image': <SquareTerminal className="size-4" />,
 }
 
 const PROMPT_BOOSTERS = [
@@ -242,7 +244,10 @@ export function GeneratorCard({
         {provider?.statusText && ready && <p className="-mt-2 text-[12px] text-fg-3">{provider.statusText}</p>}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={modelLabel(providerId)} hint={providerId === 'asset-studio' ? 'Image engine inside the Asset Studio' : undefined}>
+          <Field
+            label={modelLabel(providerId)}
+            hint={providerId === 'asset-studio' ? 'Image engine inside the Asset Studio' : providerId === 'codex-image' ? 'Codex picks the image model of your ChatGPT plan' : undefined}
+          >
             <Select
               ariaLabel={modelLabel(providerId)}
               value={model}

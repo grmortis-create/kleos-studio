@@ -15,7 +15,7 @@ import { Badge, Button, Dialog, Progress, Tooltip } from '@/components/ui'
 /* ------------------------------------------------------------------ */
 
 /** Image generator ids handled by internal/creative. */
-export const IMAGE_PROVIDER_IDS = ['openai-image', 'gemini-image', 'comfyui', 'asset-studio']
+export const IMAGE_PROVIDER_IDS = ['openai-image', 'gemini-image', 'codex-image', 'comfyui', 'asset-studio']
 
 export function isImageProvider(p: AIProvider): boolean {
   if (IMAGE_PROVIDER_IDS.includes(p.id)) return true

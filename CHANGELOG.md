@@ -4,6 +4,13 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.2 - 2026-10-30
+
+- **Codex image generator**: make thumbnails with the image tool of the Codex CLI and your ChatGPT plan. No API key and no cost per image.
+  - Install the Codex CLI (`npm i -g @openai/codex`) and run `codex login` one time on the PC. Then select **Codex image (ChatGPT plan)** in the Thumbnail lab.
+  - Codex makes one image at a time, about 1-2 minutes each. It can use the current thumbnail as a reference.
+  - AI Hub → Image & video shows its status. Kleos tells you when Codex is not installed or not signed in.
+
 ## 1.3.1 - 2026-10-30
 
 - **Fix a video before it goes public** (Creators → **Fix before publishing**, or Ctrl+K):

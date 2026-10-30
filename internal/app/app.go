@@ -163,7 +163,8 @@ func Open(dataDir string) (*Services, error) {
 	creativeCfg := func(s settings.Settings) creative.Config {
 		return creative.Config{MediaDir: mediaDir, WorkflowsDir: workflows, ComfyURL: s.ComfyURL, ClipsURL: s.ClipsURL,
 			ClipsMode: s.ClipsMode, Builtin: ce,
-			AssetStudioURL: s.AssetStudioURL, HTTP: httpClient, ProviderConfig: providerCfg, RecordUsage: recordUsage}
+			AssetStudioURL: s.AssetStudioURL, HTTP: httpClient, ProviderConfig: providerCfg, RecordUsage: recordUsage,
+			CodexState: func() creative.CodexState { return creative.CodexState(aim.CodexImageState()) }, CodexImages: aim.CodexImages}
 	}
 	// AI vision review of thumbnails during audits (opt-in in settings).
 	scoring.ReviewShare = set.Get().ThumbReviewShare

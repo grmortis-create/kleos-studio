@@ -249,7 +249,7 @@ export default function AIHub() {
             <div className="space-y-4">
               <HubSectionHeader
                 title="Image & video generation"
-                description="Thumbnail images and short video clips: GPT Image and Nano Banana in the cloud, ComfyUI and Asset Studio on this PC."
+                description="Thumbnail images and short video clips: GPT Image and Nano Banana in the cloud, Codex with your ChatGPT plan, ComfyUI and Asset Studio on this PC."
               />
               <Callout tone="info">
                 GPT Image and Nano Banana reuse the <b className="text-fg">OpenAI</b> and <b className="text-fg">Gemini</b> keys from the Text AI tab

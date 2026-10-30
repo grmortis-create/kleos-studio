@@ -171,7 +171,7 @@ function HowItWorks() {
   const steps: { icon: ReactNode; title: string; text: string }[] = [
     { icon: <MousePointerClick />, title: 'Pick a video', text: 'Choose a creator and a video above. Sort by “Weakest thumbnail” to find the biggest wins.' },
     { icon: <Lightbulb />, title: 'Let AI art-direct', text: 'A vision model critiques the live thumbnail and writes a concept, a short Greek overlay and the image prompt.' },
-    { icon: <WandSparkles />, title: 'Generate and score', text: 'GPT Image, Nano Banana, ComfyUI or the Asset Studio render candidates; each one is scored by the rubric.' },
+    { icon: <WandSparkles />, title: 'Generate and score', text: 'GPT Image, Nano Banana, Codex (your ChatGPT plan), ComfyUI or the Asset Studio render candidates; each one is scored by the rubric.' },
     { icon: <GitCompareArrows />, title: 'Compare and ship', text: 'See them in the phone feed side by side, build an A/B pack for Test & Compare, or publish the winner.' },
   ]
   return (
