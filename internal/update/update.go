@@ -245,18 +245,52 @@ func (u *Updater) Install(ctx context.Context, repo, token string) (string, erro
 		os.Remove(tmp)
 		return "", err
 	}
-	old := exe + ".old"
-	_ = os.Remove(old)
-	// Renaming a running program is allowed on Windows, macOS and Linux.
-	if err := os.Rename(exe, old); err != nil {
+	if err := swap(ctx, exe, tmp); err != nil {
 		os.Remove(tmp)
-		return "", fmt.Errorf("cannot replace the program (is the folder writable?): %w", err)
-	}
-	if err := os.Rename(tmp, exe); err != nil {
-		_ = os.Rename(old, exe)
 		return "", err
 	}
 	return info.Latest, nil
+}
+
+// swap moves the running program exe aside and puts tmp in its place.
+// Renaming a running program is allowed on Windows, macOS and Linux. An old
+// copy that still runs keeps its file locked on Windows, so a locked
+// exe.old gets a free name instead; an antivirus scan can hold a file for a
+// moment, so each rename is tried a few times.
+func swap(ctx context.Context, exe, tmp string) error {
+	old := exe + ".old"
+	if err := os.Remove(old); err != nil && !errors.Is(err, os.ErrNotExist) {
+		old = fmt.Sprintf("%s.old-%s", exe, time.Now().Format("20060102-150405"))
+	}
+	if err := retryRename(ctx, exe, old); err != nil {
+		return fmt.Errorf("cannot replace the program: %w. Close every other copy of Kleos Studio (Task Manager → %s) and try again", err, filepath.Base(exe))
+	}
+	if err := retryRename(ctx, tmp, exe); err != nil {
+		_ = os.Rename(old, exe)
+		return fmt.Errorf("cannot put the new program in place: %w", err)
+	}
+	return nil
+}
+
+// renameTries and renameWait bound the retries of one rename.
+var (
+	renameTries = 6
+	renameWait  = time.Second
+)
+
+func retryRename(ctx context.Context, from, to string) error {
+	var err error
+	for i := 0; i < renameTries; i++ {
+		if err = os.Rename(from, to); err == nil {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(renameWait):
+		}
+	}
+	return err
 }
 
 func (u *Updater) checksum(ctx context.Context, url, token, name string) (string, error) {
@@ -299,9 +333,26 @@ func (u *Updater) download(ctx context.Context, url, token, dst, wantSHA string)
 	return nil
 }
 
-// CleanupOld removes the previous program file left by an update.
+// CleanupOld removes the previous program files left by updates (exe.old
+// and exe.old-<time>). A file that an old copy still uses stays; the next
+// cleanup removes it.
 func CleanupOld() {
 	if exe, err := os.Executable(); err == nil {
-		_ = os.Remove(exe + ".old")
+		cleanupOld(exe)
+	}
+}
+
+func cleanupOld(exe string) {
+	_ = os.Remove(exe + ".old")
+	// No filepath.Glob: the folder name may hold pattern characters ("[").
+	dir, base := filepath.Split(exe)
+	entries, err := os.ReadDir(filepath.Clean(dir))
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasPrefix(e.Name(), base+".old-") {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
 	}
 }

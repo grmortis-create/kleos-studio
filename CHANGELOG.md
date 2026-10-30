@@ -4,6 +4,12 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.4 - 2026-10-30
+
+- **Update fix**: an update no longer fails with "cannot replace the program … Access is denied". When an old copy of Kleos still uses the old program file, the update moves the program to a free name, and Kleos deletes the old files later.
+- **One studio per data folder**: a second start (for example a second double-click) now opens the running studio in the browser. Before, it started a second copy that kept the old program file in use.
+- **Automatic updates no longer wait for hours**: when a job runs (for example a scheduled audit), Kleos tries again after 3 minutes, not after one hour. After a failed install, it tries again after 15 minutes.
+
 ## 1.3.3 - 2026-10-30
 
 - **Text in the image** (Thumbnail lab → Generate candidates):

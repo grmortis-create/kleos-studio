@@ -215,6 +215,16 @@ func Run(ctx context.Context, cfg Config) error {
 		return err
 	}
 	defer svc.Store.Close()
+	pidFile := filepath.Join(filepath.Dir(svc.Store.Path()), "kleos.pid")
+	if os.Getenv("KLEOS_RESTART") != "1" {
+		if url := runningInstance(pidFile); url != "" {
+			log.Printf("Kleos Studio already runs with this data folder: %s - opening it", url)
+			if cfg.OpenBrowser {
+				openBrowser(url)
+			}
+			return nil
+		}
+	}
 	update.CleanupOld()
 	previous := noteVersion(filepath.Dir(svc.Store.Path()), cfg.Version)
 	if previous != "" {
@@ -274,6 +284,17 @@ func Run(ctx context.Context, cfg Config) error {
 		displayHost = "127.0.0.1"
 	}
 	base := fmt.Sprintf("http://%s:%d", displayHost, port)
+	writeInstance(pidFile, base)
+	defer removeInstance(pidFile)
+	// After an update the previous process can still run for some seconds and
+	// keep the old program file: clean up again when it is surely gone.
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-time.After(2 * time.Minute):
+			update.CleanupOld()
+		}
+	}()
 	exe, _ := os.Executable()
 	exposed := !isLoopbackHost(cfg.Host)
 
@@ -407,18 +428,23 @@ func scheduler(ctx context.Context, svc *Services) {
 }
 
 // updateLoop checks GitHub for a new release 1 minute after start and every
-// hour. With auto-update on, it installs the release when no job runs.
+// hour. With auto-update on, it installs the release when no job runs. A
+// running job delays the install by a few minutes, not by an hour: the
+// hourly scheduled audits start at the same minute as this check.
 func updateLoop(ctx context.Context, svc *Services, upd *update.Updater, repoOf func() string, restart func()) {
 	first := time.After(time.Minute)
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
+	var retry <-chan time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-first:
 		case <-t.C:
+		case <-retry:
 		}
+		retry = nil
 		repo := repoOf()
 		if repo == "" {
 			continue
@@ -429,7 +455,11 @@ func updateLoop(ctx context.Context, svc *Services, upd *update.Updater, repoOf 
 			continue
 		}
 		svc.Hub.Publish(jobs.Event{Type: "update", Data: info})
-		if !set.AutoUpdate || info.DevBuild || len(svc.Jobs.Active()) > 0 {
+		if !set.AutoUpdate || info.DevBuild {
+			continue
+		}
+		if len(svc.Jobs.Active()) > 0 {
+			retry = time.After(updateRetryBusy)
 			continue
 		}
 		backup := filepath.Join(filepath.Dir(svc.Store.Path()), "backups", "before-"+info.Latest+".db")
@@ -441,6 +471,7 @@ func updateLoop(ctx context.Context, svc *Services, upd *update.Updater, repoOf 
 		v, err := upd.Install(ctx, repo, set.GitHubToken)
 		if err != nil {
 			log.Printf("update: %v", err)
+			retry = time.After(updateRetryFailed)
 			continue
 		}
 		log.Printf("updated to %s", v)
