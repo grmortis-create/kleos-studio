@@ -475,6 +475,19 @@ export interface Niche {
   keywords: string[]
 }
 
+export interface YouTubeInvite {
+  id: string
+  creatorId?: number
+  creatorName?: string
+  lang: 'el' | 'en'
+  createdBy?: string
+  createdAt: string
+  expiresAt: string
+  usedAt?: string
+  channelId?: string
+  channelName?: string
+}
+
 export interface YouTubeAccount {
   id: number
   channelId: string
@@ -749,6 +762,8 @@ export interface Settings {
   googleClientId: string
   googleClientSecret: string
   hasGoogleOAuth: boolean
+  /** Public page that shows the code of a creator invite. */
+  youtubeInviteUrl?: string
   comfyUrl: string
   clipsUrl: string
   clipsMode: 'auto' | 'builtin' | 'external'

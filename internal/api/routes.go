@@ -153,6 +153,10 @@ func (s *Server) routes() {
 	h("DELETE /api/youtube/accounts/{id}", admin, s.ytDisconnect)
 	h("GET /api/youtube/oauth/start", editor, s.ytOAuthStart)
 	h("GET /api/youtube/oauth/callback", public, s.ytOAuthCallback)
+	h("GET /api/youtube/invites", viewer, s.ytInvites)
+	h("POST /api/youtube/invites", editor, s.createInvite)
+	h("POST /api/youtube/invites/complete", editor, s.completeInvite)
+	h("DELETE /api/youtube/invites/{id}", editor, s.deleteInvite)
 
 	// Instagram + TikTok: connect, look up, import, edit, score, rewrite (social.go)
 	h("GET /api/social/status", viewer, s.socialStatus)

@@ -700,6 +700,22 @@ type YouTubeAccount struct {
 	SyncError       string     `json:"syncError,omitempty"`
 }
 
+// YouTubeInvite is a link that lets a channel owner connect their channel
+// from their own phone or PC; the owner sends the code back to the agency.
+type YouTubeInvite struct {
+	ID          string     `json:"id"` // the OAuth state
+	CreatorID   int64      `json:"creatorId,omitempty"`
+	CreatorName string     `json:"creatorName,omitempty"`
+	Lang        string     `json:"lang"` // el | en
+	CreatedBy   string     `json:"createdBy,omitempty"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	ExpiresAt   time.Time  `json:"expiresAt"`
+	UsedAt      *time.Time `json:"usedAt,omitempty"`
+	ChannelID   string     `json:"channelId,omitempty"`   // connected channel
+	ChannelName string     `json:"channelName,omitempty"` // its name
+	RedirectURL string     `json:"redirectUrl,omitempty"` // the public page used as OAuth redirect
+}
+
 // VideoDay is the real performance of one video on one day, read from the
 // owner's YouTube Analytics (nil = not reported). Kleos never mixes the data
 // of different channels.

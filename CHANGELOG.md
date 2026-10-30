@@ -4,6 +4,15 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.5 - 2026-10-30
+
+- **Invite a creator** (Settings → Publishing): creators connect their channel from their own phone or PC.
+  - Kleos writes a short message with a link, in Greek or English. Send it with Viber, WhatsApp or e-mail.
+  - The creator opens the link, signs in with Google, selects the channel and allows access. The page shows a code, and the creator sends it back. Paste it with **Paste a code**.
+  - The code is safe to send by chat: it works only together with a secret that stays in your Kleos.
+  - Open invites show under the connected channels. You can cancel them there.
+- New public pages for the Google app: a home page and a privacy policy (grmortis-create.github.io/kleos-studio-site). Settings → Publishing shows what to fill in on the Google Branding page so that you can publish the app.
+
 ## 1.3.4 - 2026-10-30
 
 - **Update fix**: an update no longer fails with "cannot replace the program … Access is denied". When an old copy of Kleos still uses the old program file, the update moves the program to a free name, and Kleos deletes the old files later.

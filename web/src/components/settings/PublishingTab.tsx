@@ -4,14 +4,18 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { EyeOff, Link2, MonitorPlay, Plus, Unplug, X } from 'lucide-react'
+import { ClipboardPaste, EyeOff, Link2, MonitorPlay, Plus, Send, Trash2, Unplug, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ago } from '@/lib/format'
 import type { Settings, YouTubeAccount } from '@/lib/types'
 import { Avatar, Badge, Button, Card, CopyButton, Dialog, EmptyState, ErrorState, Field, IconButton, Input, Skeleton, Tooltip } from '@/components/ui'
 import { SecretInput } from '@/components/aihub/shared'
 import { PrepublishDialog } from '@/components/PrepublishDialog'
+import { InviteDialog } from './InviteDialog'
 import { Callout, Code, ExtLink, FormCard, SaveBar, SettingsSection, Steps, useIsAdmin, useSettingsForm } from './shared'
+
+/** Public pages of Kleos Studio (GitHub Pages, site/ in the repository). */
+const SITE = 'https://grmortis-create.github.io/kleos-studio-site'
 
 function Banner() {
   const [params, setParams] = useSearchParams()
@@ -45,6 +49,13 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
   const q = useQuery({ queryKey: ['yt-accounts'], queryFn: api.ytAccounts })
   const [confirm, setConfirm] = useState<YouTubeAccount | null>(null)
   const [prepublish, setPrepublish] = useState(false)
+  const [invite, setInvite] = useState<null | 'create' | 'paste'>(null)
+  const invites = useQuery({ queryKey: ['yt-invites'], queryFn: api.ytInvites })
+  const delInvite = useMutation({
+    mutationFn: (id: string) => api.deleteInvite(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['yt-invites'] }),
+  })
+  const openInvites = (invites.data ?? []).filter((i) => !i.usedAt && new Date(i.expiresAt).getTime() > Date.now())
   const del = useMutation({
     mutationFn: (id: number) => api.ytDisconnect(id),
     onSuccess: () => {
@@ -76,6 +87,13 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
               Unlisted and scheduled videos
             </Button>
           )}
+          <Tooltip content={canConnect ? 'The creator connects from their own phone or PC' : 'Save the OAuth client id and secret first.'}>
+            <span>
+              <Button variant="secondary" icon={<Send className="size-4" />} disabled={!canConnect} onClick={() => setInvite('create')}>
+                Invite a creator
+              </Button>
+            </span>
+          </Tooltip>
           {canConnect ? connectBtn : <Tooltip content="Save the OAuth client id and secret first.">{<span>{connectBtn}</span>}</Tooltip>}
         </div>
       </div>
@@ -150,7 +168,31 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
       >
         <p className="text-[13px] text-fg-2">Stored Google tokens for this channel are deleted from the studio.</p>
       </Dialog>
+      {openInvites.length > 0 && (
+        <div className="border-t border-line px-5 py-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold tracking-[0.06em] text-fg-3 uppercase">Waiting for a code</span>
+            <Button size="xs" variant="secondary" icon={<ClipboardPaste className="size-3.5" />} onClick={() => setInvite('paste')}>
+              Paste a code
+            </Button>
+          </div>
+          <ul className="space-y-1">
+            {openInvites.map((i) => (
+              <li key={i.id} className="flex items-center gap-2 text-[12.5px] text-fg-2">
+                <Send className="size-3.5 shrink-0 text-fg-3" />
+                <span className="min-w-0 flex-1 truncate">
+                  {i.creatorName || 'Invite'} · sent {ago(i.createdAt)} · {i.lang === 'en' ? 'English' : 'Ελληνικά'}
+                </span>
+                <IconButton label="Cancel this invite" size="sm" onClick={() => delInvite.mutate(i.id)}>
+                  <Trash2 className="size-3.5" />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <PrepublishDialog open={prepublish} onOpenChange={setPrepublish} />
+      <InviteDialog open={invite !== null} onOpenChange={(v) => !v && setInvite(null)} start={invite ?? 'create'} />
     </Card>
   )
 }
@@ -167,6 +209,7 @@ export function PublishingTab() {
   const base = (sys.data?.baseUrl || window.location.origin).replace(/\/$/, '')
   const redirect = `${base}/api/youtube/oauth/callback`
   const here = `${window.location.origin}/api/youtube/oauth/callback`
+  const inviteUri = s.youtubeInviteUrl || SITE + '/connect.html'
   const dirty = f.dirty || secret.trim() !== '' || removeSecret
 
   const save = async () => {
@@ -256,9 +299,26 @@ export function PublishingTab() {
                   support e-mail, audience <b className="text-fg">External</b>.
                 </>,
                 <>
+                  On the <ExtLink href="https://console.cloud.google.com/auth/branding">Branding</ExtLink> page fill in the two public pages of
+                  Kleos Studio, add the authorized domain and save (do not upload a logo: a logo needs a full Google review):
+                  <div className="mt-2 space-y-1.5">
+                    {[
+                      ['Application home page', SITE + '/'],
+                      ['Application privacy policy link', SITE + '/privacy.html'],
+                      ['Authorized domain', 'grmortis-create.github.io'],
+                    ].map(([label, value]) => (
+                      <div key={label} className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5">
+                        <span className="w-48 shrink-0 text-[12px] text-fg-3">{label}</span>
+                        <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-fg">{value}</code>
+                        <CopyButton text={value} size="xs" variant="ghost" />
+                      </div>
+                    ))}
+                  </div>
+                </>,
+                <>
                   Under <b className="text-fg">Audience</b> click <b className="text-fg">Publish app</b> (“In production”). In “Testing” Google ends
-                  every sign-in after 7 days. An unverified app shows a warning screen and allows up to 100 users - enough for an agency; Google
-                  verification removes both.
+                  every sign-in after 7 days and only test users can sign in. An unverified app shows a warning screen and allows up to 100 users -
+                  enough for an agency; Google verification removes both.
                 </>,
                 <>
                   Go to <ExtLink href="https://console.cloud.google.com/auth/clients">Clients</ExtLink> → Create client → type{' '}
@@ -267,6 +327,14 @@ export function PublishingTab() {
                     <Link2 className="size-3.5 shrink-0 text-fg-3" />
                     <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-fg">{redirect}</code>
                     <CopyButton text={redirect} size="xs" />
+                  </div>
+                  <div className="mt-2 text-[12px] text-fg-3">
+                    For <b className="text-fg-2">creator invites</b> (the creator connects from their own phone or PC), add this second URI too:
+                    <div className="mt-1 flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+                      <Send className="size-3.5 shrink-0 text-fg-3" />
+                      <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-fg">{inviteUri}</code>
+                      <CopyButton text={inviteUri} size="xs" />
+                    </div>
                   </div>
                   {here !== redirect && (
                     <div className="mt-2 text-[12px] text-fg-3">

@@ -323,6 +323,12 @@ export const api = {
     post<T.Video>(`/api/videos/${encodeURIComponent(id)}/visibility`, { privacy, publishAt }),
   ytDisconnect: (id: number) => del<{ ok: boolean }>(`/api/youtube/accounts/${id}`),
   ytConnectUrl: () => '/api/youtube/oauth/start',
+  ytInvites: () => get<T.YouTubeInvite[]>('/api/youtube/invites'),
+  createInvite: (i: { creatorId?: number; lang: 'el' | 'en' }) =>
+    post<{ invite: T.YouTubeInvite; link: string; message: string }>('/api/youtube/invites', i),
+  completeInvite: (code: string) =>
+    post<{ account: T.YouTubeAccount; invite: T.YouTubeInvite; allScopes: boolean }>('/api/youtube/invites/complete', { code }),
+  deleteInvite: (id: string) => del<{ ok: boolean }>(`/api/youtube/invites/${encodeURIComponent(id)}`),
 
   // thumbnail benchmark vs top creators
   videoBenchmark: (id: string) => get<T.BenchmarkReport>(`/api/videos/${id}/benchmark`),

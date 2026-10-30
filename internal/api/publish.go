@@ -99,27 +99,13 @@ func (s *Server) ytOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, back+"&error="+urlEscape(err.Error()), http.StatusFound)
 		return
 	}
-	chID, title, err := youtube.MyChannel(ctx, tok)
+	acc, err := s.saveChannel(ctx, tok, "You")
 	if err != nil {
 		http.Redirect(w, r, back+"&error="+urlEscape(err.Error()), http.StatusFound)
 		return
 	}
-	tj, _ := json.Marshal(tok)
-	acc := &model.YouTubeAccount{ChannelID: chID, ChannelName: title, Scopes: tok.Scope, Analytics: youtube.HasAnalyticsScope(tok.Scope)}
-	if old, err := s.Store.GetYouTubeAccount(ctx, chID); err == nil {
-		// Keep the sync state of a reconnected channel.
-		acc.ReachJobID, acc.ReachReportedAt, acc.SyncedAt, acc.SyncedThrough = old.ReachJobID, old.ReachReportedAt, old.SyncedAt, old.SyncedThrough
-	}
-	if err := s.Store.SaveYouTubeAccount(ctx, acc, string(tj)); err != nil {
-		http.Redirect(w, r, back+"&error="+urlEscape(err.Error()), http.StatusFound)
-		return
-	}
 	http.SetCookie(w, &http.Cookie{Name: oauthStateCookie, Value: "", Path: "/", MaxAge: -1})
-	s.activityAs("You", "publish.connected", "Connected YouTube channel "+title+" for publishing and analytics", 0, "")
-	if acc.Analytics {
-		s.StartAnalyticsSync(chID, title, "You")
-	}
-	http.Redirect(w, r, back+"&connected="+urlEscape(title), http.StatusFound)
+	http.Redirect(w, r, back+"&connected="+urlEscape(acc.ChannelName), http.StatusFound)
 }
 
 // token returns a fresh token for a channel.

@@ -56,6 +56,7 @@ type Settings struct {
 	TikTokClientKey    string `json:"tiktokClientKey"` // TikTok Login Kit (desktop)
 	TikTokClientSecret string `json:"tiktokClientSecret"`
 	SocialRedirectURL  string `json:"socialRedirectUrl"` // HTTPS OAuth relay page ("" = the studio's own callback)
+	YouTubeInviteURL   string `json:"youtubeInviteUrl"`  // public page that shows the code of a creator invite
 
 	// Local services
 	ComfyURL       string `json:"comfyUrl"`
@@ -74,6 +75,10 @@ type Settings struct {
 	GitHubToken string `json:"githubToken"` // read-only token for a private repository
 	AutoUpdate  bool   `json:"autoUpdate"`  // install new releases automatically when the studio is idle
 }
+
+// DefaultYouTubeInviteURL is the public page (GitHub Pages) that shows the
+// code of a creator invite (site/connect.html of this repository).
+const DefaultYouTubeInviteURL = "https://grmortis-create.github.io/kleos-studio-site/connect.html"
 
 // Defaults returns the default settings.
 func Defaults() Settings {
@@ -95,6 +100,7 @@ func Defaults() Settings {
 		ComfyURL:         "http://127.0.0.1:8188",
 		ClipsURL:         "http://127.0.0.1:8099",
 		AssetStudioURL:   "http://127.0.0.1:8777",
+		YouTubeInviteURL: DefaultYouTubeInviteURL,
 		AgencyName:       "Kleos Studio",
 	}
 }
@@ -177,6 +183,9 @@ func fill(s *Settings) {
 	}
 	if s.AssetStudioURL == "" {
 		s.AssetStudioURL = d.AssetStudioURL
+	}
+	if s.YouTubeInviteURL = strings.TrimSpace(s.YouTubeInviteURL); !strings.HasPrefix(s.YouTubeInviteURL, "https://") {
+		s.YouTubeInviteURL = d.YouTubeInviteURL // Google accepts only HTTPS pages here
 	}
 	if s.ThumbReviewShare < 0 || s.ThumbReviewShare > 1 {
 		s.ThumbReviewShare = 0.5
