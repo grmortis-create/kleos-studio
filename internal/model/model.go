@@ -393,16 +393,25 @@ type TitleIdea struct {
 
 // ThumbnailIdea is a thumbnail critique or concept.
 type ThumbnailIdea struct {
-	Critique    string   `json:"critique,omitempty"`
-	Strengths   []string `json:"strengths,omitempty"`
-	Problems    []string `json:"problems,omitempty"`
-	Concept     string   `json:"concept,omitempty"`
-	TextOverlay string   `json:"textOverlay,omitempty"` // <= 4 words
-	Composition string   `json:"composition,omitempty"`
-	Colors      string   `json:"colors,omitempty"`
-	Emotion     string   `json:"emotion,omitempty"`
-	Prompt      string   `json:"prompt,omitempty"` // image-generation prompt
-	AIScore     float64  `json:"aiScore,omitempty"`
+	Critique    string      `json:"critique,omitempty"`
+	Strengths   []string    `json:"strengths,omitempty"`
+	Problems    []string    `json:"problems,omitempty"`
+	Concept     string      `json:"concept,omitempty"`
+	VideoType   string      `json:"videoType,omitempty"`   // highlights | tutorial | review | ...
+	TextOverlay string      `json:"textOverlay,omitempty"` // <= 4 words, the best text
+	TextOptions []ThumbText `json:"textOptions,omitempty"` // text alternatives, best first
+	TextStyle   string      `json:"textStyle,omitempty"`   // how the text looks in the image
+	Composition string      `json:"composition,omitempty"`
+	Colors      string      `json:"colors,omitempty"`
+	Emotion     string      `json:"emotion,omitempty"`
+	Prompt      string      `json:"prompt,omitempty"` // image-generation prompt
+	AIScore     float64     `json:"aiScore,omitempty"`
+}
+
+// ThumbText is one text option for the thumbnail image.
+type ThumbText struct {
+	Text string `json:"text"`
+	Why  string `json:"why,omitempty"`
 }
 
 // GeneratedImage is an image produced by an image model or ComfyUI.
@@ -413,7 +422,9 @@ type GeneratedImage struct {
 	Height   int           `json:"height"`
 	Provider string        `json:"provider"`
 	Model    string        `json:"model"`
-	Prompt   string        `json:"prompt"`
+	Prompt   string        `json:"prompt"`              // the prompt as written (without the studio's additions)
+	Text     string        `json:"text,omitempty"`      // the text the image was asked to show
+	Style    string        `json:"textStyle,omitempty"` // its style
 	Metrics  *ThumbMetrics `json:"metrics,omitempty"`
 	Score    float64       `json:"score"` // thumbnail element score of the image
 }

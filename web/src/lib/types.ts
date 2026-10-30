@@ -267,7 +267,13 @@ export interface ThumbnailIdea {
   strengths?: string[]
   problems?: string[]
   concept?: string
+  /** highlights | tutorial | review | reaction | vlog | challenge | gaming | ... */
+  videoType?: string
   textOverlay?: string
+  /** Text options for the image, best first. */
+  textOptions?: { text: string; why?: string }[]
+  /** How the text looks in the image. */
+  textStyle?: string
   composition?: string
   colors?: string
   emotion?: string
@@ -283,6 +289,9 @@ export interface GeneratedImage {
   provider: string
   model: string
   prompt: string
+  /** The text the image was asked to show, and its style. */
+  text?: string
+  textStyle?: string
   metrics?: ThumbMetrics
   score: number
 }

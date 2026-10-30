@@ -1,5 +1,6 @@
-// Thumbnail generator (GPT Image / Nano Banana / ComfyUI / Asset Studio) and
-// the AI art-direction card that drafts the prompt from a thumbnail review.
+// Thumbnail generator (GPT Image / Nano Banana / Codex / ComfyUI / Asset
+// Studio) with the text the image must show, and the AI art-direction card
+// that drafts the prompt and the text options from a thumbnail review.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,6 +17,7 @@ import {
   Lightbulb,
   Palette,
   Sparkles,
+  Type,
   WandSparkles,
   Workflow,
   X,
@@ -76,14 +78,49 @@ const modelLabel = (id?: string) => (id === 'comfyui' ? 'Checkpoint' : id === 'a
 /* Generator                                                           */
 /* ------------------------------------------------------------------ */
 
+/** Same default as internal/creative (DefaultTextStyle). */
+const DEFAULT_TEXT_STYLE =
+  'heavy bold sans-serif capitals, white fill with a thick black outline and a soft shadow, about 20% of the image height, in the top-left or left third'
+
+/** Generators that write short text well. */
+const TEXT_GOOD = ['openai-image', 'gemini-image', 'codex-image']
+
+const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
+
+/** The newest art direction of the video (text options, style, video type). */
+function useLatestIdea(videoId?: string) {
+  const q = useQuery({
+    queryKey: ['suggestions', { videoId, task: 'thumbnail' }],
+    queryFn: () => api.suggestions({ videoId, task: 'thumbnail', limit: 20 }),
+    enabled: !!videoId,
+  })
+  return useMemo(() => newestFirst(q.data).find((s) => s.content.thumbnail?.textOverlay || (s.content.thumbnail?.textOptions ?? []).length)?.content.thumbnail, [q.data])
+}
+
+function ideaTexts(t?: { textOverlay?: string; textOptions?: { text: string; why?: string }[] }) {
+  const out: { text: string; why?: string }[] = []
+  for (const o of [...(t?.textOptions ?? []), ...(t?.textOverlay ? [{ text: t.textOverlay }] : [])]) {
+    if (o.text.trim() && !out.some((x) => x.text.toLowerCase() === o.text.toLowerCase())) out.push(o)
+  }
+  return out
+}
+
 export function GeneratorCard({
   detail,
   prompt,
   setPrompt,
+  text,
+  setText,
+  textStyle,
+  setTextStyle,
 }: {
   detail?: VideoDetail
   prompt: string
   setPrompt: (v: string) => void
+  text: string
+  setText: (v: string) => void
+  textStyle: string
+  setTextStyle: (v: string) => void
 }) {
   const qc = useQueryClient()
   const providers = useImageProviders()
@@ -95,7 +132,11 @@ export function GeneratorCard({
   const [workflowId, setWorkflowId] = useLocalState<string>('lab:workflow', 'auto')
   const [seed, setSeed] = useState('')
   const [jobId, setJobId] = useState<string | null>(null)
+  const [textOn, setTextOn] = useLocalState<boolean>('lab:text-on', true)
   const video = detail?.video
+  const idea = useLatestIdea(video?.id)
+  const textIdeas = ideaTexts(idea)
+  const sendText = textOn && text.trim() ? text.trim() : ''
 
   const provider = providers.list.find((p) => p.id === providerId)
   // Fall back to a ready provider when the stored one is unknown or not ready.
@@ -140,6 +181,8 @@ export function GeneratorCard({
         model: model || undefined,
         prompt: prompt.trim(),
         negativePrompt: negative.trim() || undefined,
+        text: sendText || undefined,
+        textStyle: sendText ? textStyle.trim() || undefined : undefined,
         count,
         workflowId: providerId === 'comfyui' && workflowId !== 'auto' ? workflowId : undefined,
         seed: seed.trim() ? Number(seed) : undefined,
@@ -301,13 +344,13 @@ export function GeneratorCard({
               )}
             </span>
           }
-          hint="Image models often misspell Greek. Keep overlay text to 1-3 words, or add it later in your editor."
+          hint="Describe the picture only. Put the words in “Text in the image” below: Kleos adds them with an exact instruction."
         >
           <Textarea
             rows={6}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe the thumbnail: subject, emotion, setting, colors, composition, overlay text… or draft it with AI on the right."
+            placeholder="Describe the thumbnail: subject, emotion, the key moment, setting, colors, composition… or draft it with AI on the right."
             className="min-h-32"
             aria-label="Image prompt"
           />
@@ -323,6 +366,91 @@ export function GeneratorCard({
               + {b}
             </button>
           ))}
+        </div>
+
+        <div className="space-y-3 rounded-xl border border-line bg-surface-2 p-3.5">
+          <Switch
+            checked={textOn}
+            onChange={setTextOn}
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                <Type className="size-3.5" />
+                Text in the image
+              </span>
+            }
+            hint="The generator writes the text into the thumbnail: big, bold and in the style below. GPT Image, Codex and Nano Banana write short text well."
+          />
+          {textOn && (
+            <>
+              <Field
+                label="Text"
+                right={
+                  text.trim() ? (
+                    <Badge tone={wordCount(text) <= 4 ? 'good' : 'warning'}>
+                      {wordCount(text)} word{wordCount(text) === 1 ? '' : 's'}
+                      {wordCount(text) > 4 ? ' · use 4 or fewer' : ''}
+                    </Badge>
+                  ) : undefined
+                }
+              >
+                <Input
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder="1-4 words that make people click, e.g. ΤΟ ΤΕΛΙΚΟ ΓΚΟΛ"
+                  maxLength={60}
+                  className="font-semibold"
+                  aria-label="Text in the image"
+                />
+              </Field>
+              {textIdeas.length > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11.5px] text-fg-3">AI suggestions{idea?.videoType && idea.videoType !== 'other' ? ` · ${idea.videoType}` : ''}:</span>
+                    {textIdeas.map((o) => (
+                      <Tooltip key={o.text} content={o.why || undefined}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setText(o.text)
+                            if (!textStyle.trim() && idea?.textStyle) setTextStyle(idea.textStyle)
+                          }}
+                          className={cn(
+                            'rounded-full border px-2.5 py-1 text-[12px] font-semibold uppercase transition-colors',
+                            o.text === text.trim() ? 'border-accent bg-accent-soft text-fg' : 'border-line bg-surface text-fg-2 hover:border-line-strong hover:text-fg',
+                          )}
+                        >
+                          {o.text}
+                        </button>
+                      </Tooltip>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11.5px] text-fg-3">
+                  No suggestions yet. Click “Draft the prompt with AI” in AI art direction: it suggests 4 texts from the title, the description and the
+                  current thumbnail, and a style for this type of video.
+                </p>
+              )}
+              <Field
+                label="Text style"
+                hint={idea?.textStyle && idea.textStyle !== textStyle ? undefined : 'Empty = big white capitals with a thick black outline'}
+                right={
+                  idea?.textStyle && idea.textStyle !== textStyle ? (
+                    <button type="button" className="text-[11.5px] font-medium text-accent hover:underline" onClick={() => setTextStyle(idea.textStyle ?? '')}>
+                      Use the AI style
+                    </button>
+                  ) : undefined
+                }
+              >
+                <Input value={textStyle} onChange={(e) => setTextStyle(e.target.value)} placeholder={DEFAULT_TEXT_STYLE} aria-label="Text style" />
+              </Field>
+              {provider && !TEXT_GOOD.includes(provider.id) && sendText && (
+                <p className="rounded-lg border border-line bg-surface px-3 py-2 text-[12px] text-fg-2">
+                  Local diffusion models often misspell text, mostly Greek. For text in the image, select GPT Image, Codex or Nano Banana.
+                </p>
+              )}
+            </>
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
@@ -372,6 +500,7 @@ export function GeneratorCard({
                   {provider.name}
                   {model ? ` · ${model}` : ''} · {count} candidate{count === 1 ? '' : 's'}
                   {withRef && video ? ' · with reference' : ''}
+                  {sendText ? ` · text “${sendText}”` : ''}
                 </>
               ) : (
                 'No generator selected'
@@ -413,7 +542,15 @@ function useTextTargetDefault(): AITarget[] {
   }, [data])
 }
 
-export function ArtDirectionCard({ detail, onUsePrompt }: { detail?: VideoDetail; onUsePrompt: (prompt: string) => void }) {
+export function ArtDirectionCard({
+  detail,
+  onUsePrompt,
+  onUseText,
+}: {
+  detail?: VideoDetail
+  onUsePrompt: (prompt: string, text?: string, style?: string) => void
+  onUseText: (text: string, style?: string) => void
+}) {
   const qc = useQueryClient()
   const video = detail?.video
   const defaults = useTextTargetDefault()
@@ -451,9 +588,10 @@ export function ArtDirectionCard({ detail, onUsePrompt }: { detail?: VideoDetail
             })
             const newest = newestFirst(fresh).find((s) => s.content.thumbnail?.prompt)
             setIdx(0)
-            if (newest?.content.thumbnail?.prompt) {
-              onUsePrompt(newest.content.thumbnail.prompt)
-              toast.success('Prompt filled in', { description: 'Review it, then generate.' })
+            const t = newest?.content.thumbnail
+            if (t?.prompt) {
+              onUsePrompt(t.prompt, t.textOverlay ?? '', t.textStyle ?? '')
+              toast.success(t.textOverlay ? 'Prompt and text filled in' : 'Prompt filled in', { description: 'Review them, then generate.' })
             }
           } catch {
             /* the list refreshes by itself */
@@ -497,6 +635,7 @@ export function ArtDirectionCard({ detail, onUsePrompt }: { detail?: VideoDetail
             sg={cur}
             currentScore={currentScore}
             onUsePrompt={onUsePrompt}
+            onUseText={onUseText}
             pager={
               list.length > 1 && (
                 <span className="flex items-center gap-0.5">
@@ -516,8 +655,8 @@ export function ArtDirectionCard({ detail, onUsePrompt }: { detail?: VideoDetail
         )}
         {!reviews.isLoading && video && !list.length && !jobId && (
           <p className="rounded-xl border border-dashed border-line-strong p-3 text-[12.5px] text-fg-3">
-            No review yet. The AI looks at the current thumbnail, lists what works and what does not, proposes a concept with a short Greek overlay
-            text and writes an image prompt for you.
+            No review yet. The AI looks at the current thumbnail, finds the type of video, lists what works and what does not, proposes a concept,
+            4 short texts for the image with a style, and writes an image prompt for you.
           </p>
         )}
       </CardBody>
@@ -525,9 +664,22 @@ export function ArtDirectionCard({ detail, onUsePrompt }: { detail?: VideoDetail
   )
 }
 
-function ReviewView({ sg, currentScore, onUsePrompt, pager }: { sg: Suggestion; currentScore: number; onUsePrompt: (p: string) => void; pager?: ReactNode }) {
+function ReviewView({
+  sg,
+  currentScore,
+  onUsePrompt,
+  onUseText,
+  pager,
+}: {
+  sg: Suggestion
+  currentScore: number
+  onUsePrompt: (p: string, text?: string, style?: string) => void
+  onUseText: (text: string, style?: string) => void
+  pager?: ReactNode
+}) {
   const t = sg.content.thumbnail!
   const words = (t.textOverlay ?? '').trim().split(/\s+/).filter(Boolean)
+  const more = ideaTexts(t).filter((o) => o.text !== t.textOverlay)
   return (
     <div className="space-y-4 rounded-xl border border-line bg-surface-2 p-3.5 animate-fade-in">
       <div className="flex items-center justify-between gap-2">
@@ -602,8 +754,29 @@ function ReviewView({ sg, currentScore, onUsePrompt, pager }: { sg: Suggestion; 
           </SectionLabel>
           <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-3 px-3 py-2.5">
             <span className="text-[19px] leading-tight font-extrabold tracking-tight text-fg uppercase">{t.textOverlay}</span>
-            <CopyButton text={t.textOverlay ?? ''} size="xs" variant="ghost" label="Copy" />
+            <span className="flex shrink-0 items-center gap-1">
+              <Button size="xs" variant="secondary" onClick={() => onUseText(t.textOverlay ?? '', t.textStyle)}>
+                Use
+              </Button>
+              <CopyButton text={t.textOverlay ?? ''} size="xs" variant="ghost" label="Copy" />
+            </span>
           </div>
+          {more.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {more.map((o) => (
+                <li key={o.text} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block text-[13.5px] font-bold text-fg uppercase">{o.text}</span>
+                    {o.why && <span className="block text-[11.5px] text-fg-3">{o.why}</span>}
+                  </span>
+                  <Button size="xs" variant="ghost" onClick={() => onUseText(o.text, t.textStyle)}>
+                    Use
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {t.textStyle && <p className="mt-2 text-[12px] text-fg-3">Style: {t.textStyle}</p>}
         </div>
       )}
 
@@ -620,8 +793,8 @@ function ReviewView({ sg, currentScore, onUsePrompt, pager }: { sg: Suggestion; 
           <SectionLabel>Image prompt</SectionLabel>
           <p className="max-h-40 overflow-y-auto rounded-lg border border-line bg-surface p-2.5 font-mono text-[11.5px] leading-relaxed text-fg-2">{t.prompt}</p>
           <div className="mt-2 flex gap-2">
-            <Button size="sm" variant="primary" icon={<WandSparkles className="size-3.5" />} onClick={() => onUsePrompt(t.prompt ?? '')}>
-              Use this prompt
+            <Button size="sm" variant="primary" icon={<WandSparkles className="size-3.5" />} onClick={() => onUsePrompt(t.prompt ?? '', t.textOverlay ?? '', t.textStyle ?? '')}>
+              {t.textOverlay ? 'Use this prompt and text' : 'Use this prompt'}
             </Button>
             <CopyButton text={t.prompt} size="sm" />
           </div>

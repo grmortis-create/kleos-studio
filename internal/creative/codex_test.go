@@ -57,7 +57,7 @@ func TestGenerateCodex(t *testing.T) {
 			t.Errorf("image %+v", g)
 		}
 	}
-	if gotPrompt != "a face\n\nAvoid: text" || string(gotRef) != "ref" {
+	if gotPrompt != clickBrief+"a face\n\nAvoid: text" || string(gotRef) != "ref" {
 		t.Errorf("prompt %q ref %q", gotPrompt, gotRef)
 	}
 	if evs := log.all(); len(evs) != 1 || !evs[0].OK || evs[0].Provider != ProviderCodex || evs[0].CostUSD != 0 {

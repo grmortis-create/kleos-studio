@@ -21,6 +21,8 @@ export default function CreativeLab() {
   const videoId = params.get('videoId') || undefined
   const [creatorId, setCreatorId] = useLocalState<number>('lab:creator', 0)
   const [prompt, setPrompt] = useLocalState<string>('lab:prompt', '')
+  const [imgText, setImgText] = useLocalState<string>('lab:text', '')
+  const [imgStyle, setImgStyle] = useLocalState<string>('lab:text-style', '')
   // Uploaded designs, per video, kept for the whole session on this page.
   const [uploadsBy, setUploadsBy] = useState<Record<string, Candidate[]>>({})
   const uploads = useMemo(() => (videoId ? (uploadsBy[videoId] ?? []) : []), [uploadsBy, videoId])
@@ -57,11 +59,20 @@ export default function CreativeLab() {
   const selectVideo = useCallback((id: string) => setParams({ videoId: id }), [setParams])
   const selectCreator = useCallback((id: number) => setCreatorId(id), [setCreatorId])
   const applyPrompt = useCallback(
-    (p: string) => {
+    (p: string, text?: string, style?: string) => {
       setPrompt(p)
+      if (text !== undefined) setImgText(text)
+      if (style !== undefined) setImgStyle(style)
       requestAnimationFrame(() => generatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
     },
-    [setPrompt],
+    [setPrompt, setImgText, setImgStyle],
+  )
+  const applyText = useCallback(
+    (text: string, style?: string) => {
+      setImgText(text)
+      if (style) setImgStyle(style)
+    },
+    [setImgText, setImgStyle],
   )
   const baseline = d?.video.scores?.thumbnail.available ? d.video.scores.thumbnail.score : 0
 
@@ -109,11 +120,19 @@ export default function CreativeLab() {
             <div className="col-span-12 space-y-5 xl:col-span-8">
               <CurrentThumbnailCard detail={d} />
               <div ref={generatorRef} className="scroll-mt-6">
-                <GeneratorCard detail={d} prompt={prompt} setPrompt={setPrompt} />
+                <GeneratorCard
+                  detail={d}
+                  prompt={prompt}
+                  setPrompt={setPrompt}
+                  text={imgText}
+                  setText={setImgText}
+                  textStyle={imgStyle}
+                  setTextStyle={setImgStyle}
+                />
               </div>
             </div>
             <div className="col-span-12 space-y-5 xl:col-span-4">
-              <ArtDirectionCard detail={d} onUsePrompt={applyPrompt} />
+              <ArtDirectionCard detail={d} onUsePrompt={applyPrompt} onUseText={applyText} />
               <UploadCandidateCard baseline={baseline} recent={uploads} onAdd={(c) => setUploads((u) => [c, ...u.filter((x) => x.key !== c.key)])} />
             </div>
           </div>

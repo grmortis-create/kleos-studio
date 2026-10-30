@@ -128,7 +128,7 @@ func TestBuildThumbnailPrompt(t *testing.T) {
 	_, p := mustBuild(t, in, false)
 	assertContains(t, p, "## Current thumbnail", "The image exists but this model cannot see it",
 		"contrast at phone size 0.12", "clutter 0.71", "text coverage 22%", "dominant colors #7a5c3e #d9c9a8",
-		"You cannot see the current image", `set "aiScore" to null`, "THUMBNAIL CONCEPT RULES", "16:9", "NO text")
+		"You cannot see the current image", `set "aiScore" to null`, "THUMBNAIL CONCEPT RULES", "16:9", "Do NOT write the words of the text in the prompt", `"textOptions"`, `"textStyle"`)
 
 	_, p = mustBuild(t, in, true)
 	assertContains(t, p, "The image is attached to this message", "The current thumbnail image is attached: critique what you actually see")

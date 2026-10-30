@@ -27,8 +27,8 @@ const CodexModel = "codex"
 func codexProvider(cfg Config) model.AIProvider {
 	p := model.AIProvider{
 		ID:           ProviderCodex,
-		Name:         "Codex image (ChatGPT plan)",
-		Vendor:       "OpenAI",
+		Name:         "Codex image",
+		Vendor:       "OpenAI · ChatGPT plan",
 		Kind:         model.KindImage,
 		Description:  "Makes thumbnails with the image tool of the installed Codex CLI and your ChatGPT plan - no API key, no cost per image. About 1-2 minutes per image, one image at a time. Sign in once with `codex login`.",
 		Enabled:      !cfg.disabled(ProviderCodex),

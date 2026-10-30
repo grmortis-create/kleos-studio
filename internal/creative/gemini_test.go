@@ -47,7 +47,7 @@ func TestGeminiGenerate(t *testing.T) {
 			t.Fatal(err)
 		}
 		parts := body.Contents[0].Parts
-		if len(parts) != 2 || parts[0].Text != "Greek salad, bold colors" || parts[1].InlineData == nil || parts[1].InlineData.MimeType != "image/png" {
+		if len(parts) != 2 || !strings.HasSuffix(parts[0].Text, "Greek salad, bold colors") || !strings.HasPrefix(parts[0].Text, clickBrief) || parts[1].InlineData == nil || parts[1].InlineData.MimeType != "image/png" {
 			t.Errorf("parts = %+v", parts)
 		}
 		gc := body.GenerationConfig

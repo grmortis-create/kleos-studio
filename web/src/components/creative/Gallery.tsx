@@ -59,6 +59,8 @@ interface Group {
   provider: string
   model: string
   prompt: string
+  text?: string
+  textStyle?: string
   ids: number[]
   items: Candidate[]
 }
@@ -72,7 +74,7 @@ export function ResultsGallery({
   detail: VideoDetail
   uploads: Candidate[]
   onRemoveUpload: (key: string) => void
-  onReusePrompt: (prompt: string) => void
+  onReusePrompt: (prompt: string, text?: string, style?: string) => void
 }) {
   const v = detail.video
   const qc = useQueryClient()
@@ -118,6 +120,8 @@ export function ResultsGallery({
           provider: sg.provider,
           model: sg.model,
           prompt: sg.content.thumbnail?.prompt || items[0]?.prompt || '',
+          text: sg.content.thumbnail?.textOverlay ?? sg.content.images?.[0]?.text ?? '',
+          textStyle: sg.content.thumbnail?.textStyle ?? sg.content.images?.[0]?.textStyle ?? '',
           ids: [sg.id],
           items,
         })
@@ -355,7 +359,7 @@ export function ResultsGallery({
                         </IconButton>
                       }
                       items={[
-                        { label: 'Reuse this prompt', icon: <RotateCcw />, onSelect: () => onReusePrompt(g.prompt), disabled: !g.prompt },
+                        { label: g.text ? 'Reuse this prompt and text' : 'Reuse this prompt', icon: <RotateCcw />, onSelect: () => onReusePrompt(g.prompt, g.text ?? '', g.textStyle ?? ''), disabled: !g.prompt },
                         {
                           label: 'Copy prompt',
                           icon: <Copy />,

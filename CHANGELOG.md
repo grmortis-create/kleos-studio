@@ -4,6 +4,15 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.3 - 2026-10-30
+
+- **Text in the image** (Thumbnail lab → Generate candidates):
+  - Type 1-4 words. The generator writes them into the thumbnail, big and bold, in the style that you select. Kleos gives the exact text and style to GPT Image, Codex or Nano Banana.
+  - **AI art direction** now finds the type of video (highlights, tutorial, review, reaction ...) and designs for it. It suggests 4 texts from the title, the description and the current thumbnail, with a reason for each, and a text style. For example, highlights get heavy bold italic text with a thick outline and a glow.
+  - One click puts a suggested text into the generator. "Use this prompt and text" fills in both.
+- Every image request now asks for a thumbnail that viewers want to click: one clear subject, strong emotion or result, bold contrast, true to the video.
+- "Reuse this prompt" in the results also restores the text and its style.
+
 ## 1.3.2 - 2026-10-30
 
 - **Codex image generator**: make thumbnails with the image tool of the Codex CLI and your ChatGPT plan. No API key and no cost per image.

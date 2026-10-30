@@ -343,6 +343,12 @@ func parseThumb(o map[string]any) *model.ThumbnailIdea {
 		Colors:      getString(o, "colors", "colours", "palette"),
 		Emotion:     getString(o, "emotion", "expression"),
 		Prompt:      getString(o, "prompt", "imagePrompt", "image_prompt"),
+		TextStyle:   getString(o, "textStyle", "text_style", "typography", "fontStyle"),
+		VideoType:   strings.ToLower(getString(o, "videoType", "video_type", "type", "genre")),
+	}
+	t.TextOptions = parseThumbTexts(o, t.TextOverlay)
+	if t.TextOverlay == "" && len(t.TextOptions) > 0 {
+		t.TextOverlay = t.TextOptions[0].Text
 	}
 	if s, ok := getFloat(o, "aiScore", "score", "rating"); ok && s > 0 {
 		if s > 10 && s <= 100 {
@@ -356,6 +362,41 @@ func parseThumb(o map[string]any) *model.ThumbnailIdea {
 		return nil
 	}
 	return t
+}
+
+// parseThumbTexts reads the text options (objects or plain strings), keeps
+// the best text first and drops duplicates.
+func parseThumbTexts(o map[string]any, best string) []model.ThumbText {
+	var out []model.ThumbText
+	seen := map[string]bool{}
+	add := func(text, why string) {
+		text = strings.Trim(strings.TrimSpace(text), `"“”«»`)
+		k := strings.ToLower(text)
+		if text == "" || seen[k] || len(out) >= 6 {
+			return
+		}
+		seen[k] = true
+		out = append(out, model.ThumbText{Text: text, Why: strings.TrimSpace(why)})
+	}
+	add(best, "")
+	v, _ := field(o, "textOptions", "text_options", "texts", "overlayOptions")
+	if list, ok := v.([]any); ok {
+		for _, x := range list {
+			if m, ok := x.(map[string]any); ok {
+				text, why := getString(m, "text", "overlay", "value"), getString(m, "why", "reason", "angle")
+				if text == strings.Trim(strings.TrimSpace(best), `"“”«»`) && len(out) > 0 && out[0].Why == "" {
+					out[0].Why = why
+				}
+				add(text, why)
+			} else {
+				add(asString(x), "")
+			}
+		}
+	}
+	if len(out) == 1 && out[0].Why == "" && best != "" {
+		return nil // only the best text: textOverlay already carries it
+	}
+	return out
 }
 
 // platformAliases maps loose platform names to model.Plat* ids.

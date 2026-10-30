@@ -54,12 +54,16 @@ const tagRules = `TAG RULES
 - No '#', no commas inside a tag, no duplicates, no unrelated trending terms, no other channels' names.`
 
 const thumbConceptRules = `THUMBNAIL CONCEPT RULES
-- "textOverlay": at most 4 words in the output language (or "" when the image should carry no text); it must complement, not repeat, the title. Greek text in capitals takes no accents.
+Goal: the thumbnail these viewers would actually click, true to what the video contains.
+- "videoType": highlights | tutorial | review | reaction | vlog | challenge | gaming | news | podcast | comedy | other. Design for it: highlights - the peak moment and energy, heavy bold italic text, bright fill, thick dark stroke, glow; tutorial - the finished result, clean bold text; review - the product big, a verdict word; reaction/comedy - a big expressive face, one punchy word; challenge - the stakes or the number.
+- "textOverlay": the best text, at most 4 words in the output language ("" for no text), from the content (title, description, chapters, tags) and the current image; it complements, not repeats, the title. Greek capitals take no accents.
+- "textOptions": 4 options, best first (= textOverlay), at most 4 words each, different angles (curiosity, result or number, emotion, question), each with a short "why".
+- "textStyle": the look of the text for this video type, bold and nice-looking like top creators: weight and case, fill hex, thick outline / glow / colored box, size (share of the height), position (not bottom-right).
 - "composition": subject placement and scale, background, where the text sits; keep the bottom-right corner clear (duration badge); readable at 168x94 px.
 - "colors": 2-3 dominant colors with hex codes that contrast with YouTube's white and dark themes.
 - "emotion": the expression/feeling to show (only if a person fits the video).
 - "concept": one short paragraph describing the idea.
-- "prompt": an image-generation prompt in ENGLISH - subject, expression, pose, lighting, background, palette, lens/depth of field, style; 16:9, 1280x720; NO text, letters, logos or watermarks in the image (the overlay is added later).`
+- "prompt": an image-generation prompt in ENGLISH for a click-worthy thumbnail of this video - subject, expression, the key moment, lighting, background, palette, lens, style; one focal point, strong contrast; 16:9, 1280x720; clear space for the text. Do NOT write the words of the text in the prompt and add no other letters, logos or watermarks (the studio adds the chosen text itself).`
 
 // ---------------------------------------------------------------------------
 // Task definitions
@@ -101,7 +105,7 @@ var taskDefs = map[string]taskDef{
 - "aiScore": 1-10 (10 = top 1% thumbnail in this niche; 5 = average).
 
 ` + thumbConceptRules,
-		Schema: `{"critique":"...","strengths":["..."],"problems":["..."],"aiScore":6.5,"concept":"...","textOverlay":"...","composition":"...","colors":"...","emotion":"...","prompt":"..."}`,
+		Schema: `{"critique":"...","strengths":["..."],"problems":["..."],"aiScore":6.5,"concept":"...","videoType":"highlights","textOverlay":"...","textOptions":[{"text":"...","why":"..."}],"textStyle":"...","composition":"...","colors":"...","emotion":"...","prompt":"..."}`,
 	},
 	model.TaskLinks: {
 		Elements: []string{model.ElLinks, model.ElDescription},
@@ -118,7 +122,7 @@ var taskDefs = map[string]taskDef{
 		Elements: []string{model.ElTitle, model.ElThumbnail, model.ElDescription, model.ElTags, model.ElLinks},
 		Intro:    "TASK: Optimize this video's full packaging and metadata in one pass: 5 titles (strongest first), the complete description, the tag set and a thumbnail concept. Keep them consistent: the same primary keyword, and a thumbnail that complements title 1.",
 		Rules:    titleRules + "\n\n" + descriptionRules + "\n\n" + tagRules + "\n\n" + thumbConceptRules,
-		Schema:   `{"titles":[{"text":"...","angle":"...","why":"..."}],"description":"...","hashtags":["#...","#...","#..."],"tags":["..."],"thumbnail":{"critique":"...","strengths":["..."],"problems":["..."],"aiScore":null,"concept":"...","textOverlay":"...","composition":"...","colors":"...","emotion":"...","prompt":"..."},"rationale":"the main fixes vs the audit, 2-3 sentences"}`,
+		Schema:   `{"titles":[{"text":"...","angle":"...","why":"..."}],"description":"...","hashtags":["#...","#...","#..."],"tags":["..."],"thumbnail":{"critique":"...","strengths":["..."],"problems":["..."],"aiScore":null,"concept":"...","videoType":"highlights","textOverlay":"...","textOptions":[{"text":"...","why":"..."}],"textStyle":"...","composition":"...","colors":"...","emotion":"...","prompt":"..."},"rationale":"the main fixes vs the audit, 2-3 sentences"}`,
 	},
 	model.TaskChannelStrategy: {
 		Elements: nil,

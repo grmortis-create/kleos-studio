@@ -65,7 +65,7 @@ const KNOWN_NAMES: Record<string, string> = {
   'gemini-cli': 'Gemini CLI',
   'openai-image': 'OpenAI GPT Image',
   'gemini-image': 'Google Nano Banana',
-  'codex-image': 'Codex image (ChatGPT plan)',
+  'codex-image': 'Codex image',
   comfyui: 'ComfyUI',
   'asset-studio': 'Asset Studio',
 }

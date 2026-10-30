@@ -29,6 +29,8 @@ type imagesReq struct {
 	Model          string         `json:"model"`
 	Prompt         string         `json:"prompt"`
 	NegativePrompt string         `json:"negativePrompt"`
+	Text           string         `json:"text"`      // exact text the image must show
+	TextStyle      string         `json:"textStyle"` // how the text looks
 	Count          int            `json:"count"`
 	WorkflowID     string         `json:"workflowId"`
 	Seed           int64          `json:"seed"`
@@ -98,7 +100,7 @@ func (s *Server) generateImages(w http.ResponseWriter, r *http.Request) {
 	title := fmt.Sprintf("Thumbnails · %s · %d image(s)", in.Provider, in.Count)
 	job := s.Jobs.Start("thumbgen", title, model.Job{CreatorID: in.CreatorID, VideoID: in.VideoID, CreatedBy: user},
 		func(ctx context.Context, ctl *jobs.Ctl) (any, error) {
-			req := creative.ImageRequest{Provider: in.Provider, Model: in.Model, Prompt: in.Prompt, NegativePrompt: in.NegativePrompt,
+			req := creative.ImageRequest{Provider: in.Provider, Model: in.Model, Prompt: in.Prompt, NegativePrompt: in.NegativePrompt, Text: in.Text, TextStyle: in.TextStyle,
 				Count: in.Count, Width: 1280, Height: 720, Reference: ref, WorkflowID: in.WorkflowID, Seed: in.Seed, Params: in.Params, User: user}
 			imgs, err := s.Creative.GenerateImages(ctx, req, ctl.Progress)
 			if err != nil {
@@ -124,7 +126,7 @@ func (s *Server) generateImages(w http.ResponseWriter, r *http.Request) {
 			}
 			sg := model.Suggestion{Task: model.TaskThumbnailImage, VideoID: in.VideoID, CreatorID: in.CreatorID, Provider: in.Provider,
 				Model: firstNonEmpty(in.Model, imgsModel(imgs)), Mode: "image", Status: model.SugDraft, BatchID: ctl.Job().ID, CreatedBy: user,
-				Content: model.SuggestionContent{Images: imgs, Thumbnail: &model.ThumbnailIdea{Prompt: in.Prompt}}, ScoreAfter: best}
+				Content: model.SuggestionContent{Images: imgs, Thumbnail: &model.ThumbnailIdea{Prompt: in.Prompt, TextOverlay: imgsText(imgs), TextStyle: imgsStyle(imgs)}}, ScoreAfter: best}
 			if video != nil && video.Scores != nil {
 				sg.ScoreBefore = video.Scores.Thumbnail.Score
 			}
@@ -141,6 +143,21 @@ func (s *Server) generateImages(w http.ResponseWriter, r *http.Request) {
 func imgsModel(imgs []model.GeneratedImage) string {
 	if len(imgs) > 0 {
 		return imgs[0].Model
+	}
+	return ""
+}
+
+// imgsText and imgsStyle return the text the images were asked to show.
+func imgsText(imgs []model.GeneratedImage) string {
+	if len(imgs) > 0 {
+		return imgs[0].Text
+	}
+	return ""
+}
+
+func imgsStyle(imgs []model.GeneratedImage) string {
+	if len(imgs) > 0 {
+		return imgs[0].Style
 	}
 	return ""
 }

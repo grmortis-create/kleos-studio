@@ -162,6 +162,8 @@ type ImageRequest struct {
 	Model          string         `json:"model"`
 	Prompt         string         `json:"prompt"`
 	NegativePrompt string         `json:"negativePrompt"`
+	Text           string         `json:"text"`      // exact text the image must show (optional)
+	TextStyle      string         `json:"textStyle"` // how the text looks (optional)
 	Count          int            `json:"count"`
 	Width          int            `json:"width"`      // default 1280
 	Height         int            `json:"height"`     // default 720
@@ -199,6 +201,9 @@ func (s *Service) GenerateImages(ctx context.Context, req ImageRequest, progress
 	if req.Prompt == "" {
 		return nil, errors.New("creative: prompt is required")
 	}
+	written := req.Prompt
+	req.Text = cleanImageText(req.Text)
+	req.Prompt = withImageText(req.Prompt, req.Text, req.TextStyle)
 	if cfg.MediaDir == "" {
 		return nil, errors.New("creative: media dir not configured")
 	}
@@ -214,6 +219,7 @@ func (s *Service) GenerateImages(ctx context.Context, req ImageRequest, progress
 	if req.Provider == "" {
 		req.Provider = ProviderOpenAI
 	}
+	req.Prompt = withClickBrief(req.Provider, req.Prompt)
 	if cfg.disabled(req.Provider) {
 		return nil, fmt.Errorf("creative: provider %s is disabled", req.Provider)
 	}
@@ -237,6 +243,12 @@ func (s *Service) GenerateImages(ctx context.Context, req ImageRequest, progress
 		return nil, fmt.Errorf("creative: unknown image provider %q", req.Provider)
 	}
 	if len(imgs) > 0 {
+		for i := range imgs {
+			imgs[i].Prompt, imgs[i].Text = written, req.Text
+			if req.Text != "" {
+				imgs[i].Style = strings.TrimSpace(req.TextStyle)
+			}
+		}
 		progress.report(1, fmt.Sprintf("%d image(s) ready", len(imgs)))
 		return imgs, nil
 	}
@@ -244,6 +256,66 @@ func (s *Service) GenerateImages(ctx context.Context, req ImageRequest, progress
 		err = errors.New("creative: provider returned no image")
 	}
 	return nil, err
+}
+
+// DefaultTextStyle is used when the text has no style of its own.
+const DefaultTextStyle = "heavy bold sans-serif capitals, white fill with a thick black outline and a soft shadow, about 20% of the image height, in the top-left or left third"
+
+const maxImageText = 60
+
+// withImageText adds the exact text that the image must show, and its style,
+// to the prompt. Image models write short text well when it is quoted and
+// spelled out; Greek text gets an extra line about the alphabet.
+func withImageText(prompt, text, style string) string {
+	text = cleanImageText(text)
+	if text == "" {
+		return prompt
+	}
+	style = strings.Join(strings.Fields(style), " ")
+	if style == "" {
+		style = DefaultTextStyle
+	}
+	var b strings.Builder
+	b.WriteString(strings.TrimRight(prompt, " \n"))
+	b.WriteString("\n\nTEXT IN THE IMAGE: write exactly this text, letter for letter, one time: \"" + text + "\"\n")
+	if hasGreek(text) {
+		b.WriteString("- The text is Greek: use exactly these Greek letters (no Latin look-alike letters, no added accents).\n")
+	}
+	b.WriteString("- Style: " + style + "\n")
+	b.WriteString("- Make the text a main part of the design, bold and nice-looking like the thumbnails of top YouTube creators: huge, at most 2 lines, thick letters, strong contrast with a thick outline, a glow or a colored box.\n")
+	b.WriteString("- Keep the bottom-right corner free (the video length badge covers it).\n")
+	b.WriteString("- No other words, letters, numbers, logos or watermarks.")
+	return b.String()
+}
+
+// clickBrief opens the prompt of the image models that follow long
+// instructions (not ComfyUI or the Asset Studio: their diffusion models read
+// only the first 77 CLIP tokens).
+const clickBrief = "Design a YouTube thumbnail that viewers want to click (16:9, readable at phone size): one clear focal subject, a strong emotion or a clear result, bold contrast and rich colors, a clean background, a professional look like the thumbnails of top YouTube creators. It must show what the video really contains.\n\n"
+
+func withClickBrief(provider, prompt string) string {
+	if provider == ProviderComfy || provider == ProviderAssetStudio || strings.HasPrefix(prompt, clickBrief) {
+		return prompt
+	}
+	return clickBrief + prompt
+}
+
+// cleanImageText trims quotes and spaces and cuts the text to maxImageText.
+func cleanImageText(text string) string {
+	text = strings.Join(strings.Fields(strings.Trim(strings.TrimSpace(text), `"“”«»`)), " ")
+	if r := []rune(text); len(r) > maxImageText {
+		text = string(r[:maxImageText])
+	}
+	return text
+}
+
+func hasGreek(s string) bool {
+	for _, r := range s {
+		if (r >= 0x0370 && r <= 0x03FF) || (r >= 0x1F00 && r <= 0x1FFF) {
+			return true
+		}
+	}
+	return false
 }
 
 // promptWithNegative turns a negative prompt into an instruction for models that

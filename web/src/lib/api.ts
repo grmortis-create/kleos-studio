@@ -126,6 +126,9 @@ export interface ImagesInput {
   model?: string
   prompt: string
   negativePrompt?: string
+  /** Exact text the image must show (Kleos adds the instruction). */
+  text?: string
+  textStyle?: string
   count?: number
   workflowId?: string
   seed?: number

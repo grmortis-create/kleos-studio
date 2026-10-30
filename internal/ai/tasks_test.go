@@ -132,6 +132,27 @@ func TestParseThumbnail(t *testing.T) {
 	if c.Thumbnail.AIScore != 0 {
 		t.Fatalf("null score = %v", c.Thumbnail.AIScore)
 	}
+
+	// Text options: best first, the "why" of the best one kept, no duplicates.
+	c, _ = ParseTaskOutput(in, `{"concept":"x","textOverlay":"ΤΡΑΓΑΝΟ","textStyle":"white caps, black outline",
+		"textOptions":[{"text":"ΤΡΑΓΑΝΟ","why":"the result"},{"text":"«ΣΕ 10 ΛΕΠΤΑ»","why":"a number"},"ΜΥΣΤΙΚΟ;","τραγανο"]}`)
+	th = c.Thumbnail
+	if th.TextStyle != "white caps, black outline" || len(th.TextOptions) != 3 {
+		t.Fatalf("text options = %+v style %q", th.TextOptions, th.TextStyle)
+	}
+	if th.TextOptions[0].Text != "ΤΡΑΓΑΝΟ" || th.TextOptions[0].Why != "the result" || th.TextOptions[1].Text != "ΣΕ 10 ΛΕΠΤΑ" {
+		t.Fatalf("order or quotes: %+v", th.TextOptions)
+	}
+	// Options without textOverlay: the first option becomes the best text.
+	c, _ = ParseTaskOutput(in, `{"concept":"x","textOptions":["ΠΡΩΤΟ","ΔΕΥΤΕΡΟ"]}`)
+	if c.Thumbnail.TextOverlay != "ΠΡΩΤΟ" || len(c.Thumbnail.TextOptions) != 2 {
+		t.Fatalf("fallback best text: %+v", c.Thumbnail)
+	}
+	// Only the best text: no list.
+	c, _ = ParseTaskOutput(in, `{"concept":"x","textOverlay":"ΜΟΝΟ"}`)
+	if c.Thumbnail.TextOptions != nil {
+		t.Fatalf("single text must not make a list: %+v", c.Thumbnail.TextOptions)
+	}
 }
 
 func TestParseLinks(t *testing.T) {
