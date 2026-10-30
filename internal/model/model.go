@@ -329,6 +329,10 @@ type Video struct {
 	EngagementRate  float64       `json:"engagementRate"`        // (likes+comments) / views
 	FetchedAt       time.Time     `json:"fetchedAt"`
 	AnalyzedAt      *time.Time    `json:"analyzedAt,omitempty"`
+	// Visibility on YouTube (public | unlisted | private; "" = unknown, public
+	// for audited uploads) and the scheduled publish time of a private video.
+	Privacy   string     `json:"privacy,omitempty"`
+	PublishAt *time.Time `json:"publishAt,omitempty"`
 }
 
 // Snapshot is a point in a creator's history (for trend charts).

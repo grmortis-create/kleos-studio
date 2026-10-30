@@ -146,6 +146,7 @@ type apiVideo struct {
 	Status struct {
 		UploadStatus  string `json:"uploadStatus"`
 		PrivacyStatus string `json:"privacyStatus"`
+		PublishAt     string `json:"publishAt"`
 		MadeForKids   bool   `json:"madeForKids"`
 	} `json:"status"`
 	Statistics struct {
@@ -335,7 +336,11 @@ func videoFromAPI(av apiVideo) model.Video {
 		AudioLanguage:   av.Snippet.DefaultAudioLanguage,
 		HasCaptions:     av.ContentDetails.Caption == "true",
 		MadeForKids:     av.Status.MadeForKids,
+		Privacy:         av.Status.PrivacyStatus,
 		FetchedAt:       time.Now().UTC(),
+	}
+	if t, ok := parseYTTime(av.Status.PublishAt); ok {
+		v.PublishAt = &t
 	}
 	if t, ok := parseYTTime(av.Snippet.PublishedAt); ok {
 		v.PublishedAt = t

@@ -4,12 +4,13 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Link2, MonitorPlay, Plus, Unplug, X } from 'lucide-react'
+import { EyeOff, Link2, MonitorPlay, Plus, Unplug, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ago } from '@/lib/format'
 import type { Settings, YouTubeAccount } from '@/lib/types'
 import { Avatar, Badge, Button, Card, CopyButton, Dialog, EmptyState, ErrorState, Field, IconButton, Input, Skeleton, Tooltip } from '@/components/ui'
 import { SecretInput } from '@/components/aihub/shared'
+import { PrepublishDialog } from '@/components/PrepublishDialog'
 import { Callout, Code, ExtLink, FormCard, SaveBar, SettingsSection, Steps, useIsAdmin, useSettingsForm } from './shared'
 
 function Banner() {
@@ -43,6 +44,7 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['yt-accounts'], queryFn: api.ytAccounts })
   const [confirm, setConfirm] = useState<YouTubeAccount | null>(null)
+  const [prepublish, setPrepublish] = useState(false)
   const del = useMutation({
     mutationFn: (id: number) => api.ytDisconnect(id),
     onSuccess: () => {
@@ -64,11 +66,18 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
         <div>
           <div className="text-[14px] font-semibold text-fg">Connected channels</div>
           <div className="text-[12.5px] text-fg-3">
-            The channel owner signs in with Google once. Kleos can then publish, and it reads the channel's real data (impressions, click-through rate,
-            views, watch time) every day.
+            The channel owner signs in with Google once. Kleos can then publish fixes, change the visibility (unlisted → public, schedule), and it reads
+            the channel's real data (impressions, click-through rate, views, watch time) every day.
           </div>
         </div>
-        {canConnect ? connectBtn : <Tooltip content="Save the OAuth client id and secret first.">{<span>{connectBtn}</span>}</Tooltip>}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {list.length > 0 && (
+            <Button variant="secondary" icon={<EyeOff className="size-4" />} onClick={() => setPrepublish(true)}>
+              Unlisted and scheduled videos
+            </Button>
+          )}
+          {canConnect ? connectBtn : <Tooltip content="Save the OAuth client id and secret first.">{<span>{connectBtn}</span>}</Tooltip>}
+        </div>
       </div>
       {q.isLoading ? (
         <div className="space-y-2 p-5">
@@ -141,6 +150,7 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
       >
         <p className="text-[13px] text-fg-2">Stored Google tokens for this channel are deleted from the studio.</p>
       </Dialog>
+      <PrepublishDialog open={prepublish} onOpenChange={setPrepublish} />
     </Card>
   )
 }
@@ -275,7 +285,7 @@ export function PublishingTab() {
               ]}
             />
             <p className="mt-3 text-[12px] text-fg-3">
-              Scopes requested: <Code>youtube.force-ssl</Code> (edit metadata and thumbnails), <Code>yt-analytics.readonly</Code> and{' '}
+              Scopes requested: <Code>youtube.force-ssl</Code> (full management: metadata, thumbnails, visibility), <Code>yt-analytics.readonly</Code> and{' '}
               <Code>youtube.readonly</Code> (read the channel's real performance). Google shows an “unverified app” warning until the app is verified -
               the channel owner clicks Advanced → Continue.
             </p>

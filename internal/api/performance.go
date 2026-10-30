@@ -158,8 +158,10 @@ func (s *Server) creatorPerformance(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		pv := perfVideo{VideoID: v.ID, Title: v.Title, Thumbnail: v.ThumbnailURL, IsShort: v.IsShort, PublishedAt: v.PublishedAt,
-			Overall: v.Scores.Overall, TitleScore: v.Scores.Title.Score, ThumbScore: v.Scores.Thumbnail.Score,
 			Period: insights.Summarize(vr, from, last, window)}
+		if v.Scores != nil {
+			pv.Overall, pv.TitleScore, pv.ThumbScore = v.Scores.Overall, v.Scores.Title.Score, v.Scores.Thumbnail.Score
+		}
 		out = append(out, pv)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Period.Views > out[j].Period.Views })

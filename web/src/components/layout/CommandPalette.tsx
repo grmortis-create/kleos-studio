@@ -7,6 +7,7 @@ import {
   BookOpenText,
   Bot,
   Clapperboard,
+  EyeOff,
   Kanban,
   LayoutDashboard,
   Palette,
@@ -102,6 +103,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 </Command.Group>
               )}
               <Command.Group heading="Go to" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3 [&_[cmdk-group-heading]]:uppercase">
+                <Command.Item value="check-video-before-publishing unlisted" onSelect={() => go('/creators?prepublish=1')} className={itemCls}>
+                  <EyeOff className="size-4 text-fg-3" />
+                  Fix a video before it goes public (unlisted link)
+                </Command.Item>
                 <Command.Item value="add-creator" onSelect={() => go('/creators?add=1')} className={itemCls}>
                   <Plus className="size-4" />
                   Add a creator

@@ -225,6 +225,10 @@ export interface Video {
   engagementRate: number
   fetchedAt: string
   analyzedAt?: string
+  /** public | unlisted | private (empty = unknown, public for audited uploads). */
+  privacy?: 'public' | 'unlisted' | 'private' | ''
+  /** Scheduled publish time of a private video. */
+  publishAt?: string
 }
 
 export interface Snapshot {

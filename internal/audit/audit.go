@@ -650,6 +650,63 @@ func (s *Service) RefreshVideo(ctx context.Context, videoID string) (*model.Vide
 	return s.st.GetVideo(ctx, videoID)
 }
 
+// ImportVideo adds one video that an audit cannot see (an unlisted video
+// read by its link, or a private one read with the owner's sign-in) to its
+// creator, analyzes its thumbnail and scores it. The creator is created
+// (tracked) when the channel is not in the studio yet.
+func (s *Service) ImportVideo(ctx context.Context, v *model.Video) (*model.Video, error) {
+	if v == nil || v.ID == "" || v.ChannelID == "" {
+		return nil, errors.New("the video has no id or channel")
+	}
+	c, err := s.st.GetCreatorByChannel(ctx, v.ChannelID)
+	if err != nil {
+		c, _, err = s.Resolve(ctx, v.ChannelID, AddOptions{Tracked: true, Source: "import", Status: model.StatusClient})
+		if err != nil {
+			return nil, fmt.Errorf("add the channel: %w", err)
+		}
+	}
+	v.CreatorID, v.ChannelID = c.ID, c.ChannelID
+	if v.FetchedAt.IsZero() {
+		v.FetchedAt = time.Now().UTC()
+	}
+	old, _ := s.st.GetVideo(ctx, v.ID)
+	if s.thumbs != nil && v.ThumbnailURL != "" {
+		if m, err := s.thumbs.AnalyzeVideo(ctx, v.ID, v.ThumbnailURL); err == nil && m != nil {
+			v.Thumb = m
+		}
+	}
+	if old != nil {
+		if v.Thumb == nil {
+			v.Thumb = old.Thumb
+		}
+		if v.ThumbReview == nil {
+			v.ThumbReview = old.ThumbReview
+		}
+	}
+	if err := s.st.SaveVideo(ctx, v); err != nil {
+		return nil, err
+	}
+	s.InvalidateContext(c.ID)
+	if _, err := s.Rescore(ctx, c.ID); err != nil {
+		return nil, err
+	}
+	stored, err := s.st.GetVideo(ctx, v.ID)
+	if err != nil {
+		return nil, err
+	}
+	// Rescore covers the set of the last audit; a new upload outside it is
+	// scored on its own with the channel context.
+	if stored.Scores == nil || stored.Scores.Overall == 0 {
+		if sc, err := s.Preview(ctx, Draft{CreatorID: c.ID, VideoID: v.ID}); err == nil {
+			stored.Scores = &sc
+			if err := s.st.SaveVideo(ctx, stored); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return stored, nil
+}
+
 // InvalidateContext drops the cached scoring context (0 = all).
 func (s *Service) InvalidateContext(creatorID int64) {
 	s.ctxMu.Lock()

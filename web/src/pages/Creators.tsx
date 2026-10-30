@@ -3,13 +3,14 @@ import { Link, useSearchParams } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { toast } from 'sonner'
-import { ChevronDown, Download, Kanban, LayoutGrid, Plus, Radar, RefreshCw, Rows3, Search, Trash2, Users, X } from 'lucide-react'
+import { EyeOff, ChevronDown, Download, Kanban, LayoutGrid, Plus, Radar, RefreshCw, Rows3, Search, Trash2, Users, X } from 'lucide-react'
 import { api, type CreatorListParams } from '@/lib/api'
 import { num, score as fmtScore } from '@/lib/format'
 import { useDebounced, useLocalState } from '@/lib/hooks'
 import { trackJob } from '@/lib/live'
 import { PIPELINE, STATUS } from '@/lib/meta'
 import type { Creator, PipelineStatus } from '@/lib/types'
+import { PrepublishDialog } from '@/components/PrepublishDialog'
 import { Button, EmptyState, ErrorState, IconButton, Input, Menu, PageHeader, Segmented, Select, Spinner } from '@/components/ui'
 import { AddCreatorDialog } from '@/components/domain'
 import { CreatorCard, CreatorCardSkeleton } from '@/components/creator/CreatorCard'
@@ -32,6 +33,7 @@ export default function Creators() {
   const [params, setParams] = useSearchParams()
   const [view, setView] = useLocalState<View>('creators:view', 'cards')
   const [adding, setAdding] = useState(false)
+  const [prepublish, setPrepublish] = useState(false)
   const [search, setSearch] = useState(() => params.get('q') ?? '')
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [removing, setRemoving] = useState<Creator[]>([])
@@ -66,6 +68,10 @@ export default function Creators() {
     if (params.get('add') === '1') {
       setAdding(true)
       setParam('add', '')
+    }
+    if (params.get('prepublish') === '1') {
+      setPrepublish(true)
+      setParam('prepublish', '')
     }
   }, [params])
 
@@ -151,6 +157,9 @@ export default function Creators() {
                 Find Greek creators
               </Button>
             </Link>
+            <Button variant="secondary" onClick={() => setPrepublish(true)} icon={<EyeOff className="size-4" />}>
+              Fix before publishing
+            </Button>
             <Button variant="brand" onClick={() => setAdding(true)} icon={<Plus className="size-4" />}>
               Add creator
             </Button>
@@ -314,6 +323,7 @@ export default function Creators() {
         onDone={() => setSelected(new Set())}
       />
       <AddCreatorDialog open={adding} onOpenChange={setAdding} />
+      <PrepublishDialog open={prepublish} onOpenChange={setPrepublish} />
     </div>
   )
 }

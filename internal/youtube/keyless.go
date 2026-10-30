@@ -911,6 +911,14 @@ func (p *playerInfo) toVideo() model.Video {
 		HasCaptions:   p.HasCaptions,
 		FetchedAt:     time.Now().UTC(),
 	}
+	switch {
+	case p.Private:
+		v.Privacy = "private"
+	case p.Unlisted:
+		v.Privacy = "unlisted"
+	default:
+		v.Privacy = "public"
+	}
 	if p.MadeForKids != nil {
 		v.MadeForKids = *p.MadeForKids
 	}
@@ -1098,6 +1106,12 @@ func (c *Client) isShort(ctx context.Context, id string) (bool, error) {
 
 // isShortURL checks https://www.youtube.com/shorts/<id>: Shorts answer 200,
 // regular videos redirect to /watch. Cached for a day.
+// IsShort reports whether a video is a Short (YouTube serves it under /shorts/).
+func (c *Client) IsShort(ctx context.Context, id string) (bool, error) {
+	c.init()
+	return c.isShortURL(ctx, id)
+}
+
 func (c *Client) isShortURL(ctx context.Context, id string) (bool, error) {
 	return cached(c.cache, "short:"+id, shortsCacheTTL, func() (bool, error) {
 		res, err := c.send(ctx, http.MethodHead, wwwBase+"/shorts/"+id, nil, webHeaders(), sendOpts{keyless: true, noRedirect: true, headOnly: true, retries: 2})

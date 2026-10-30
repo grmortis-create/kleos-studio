@@ -313,6 +313,11 @@ export const api = {
 
   // publishing
   ytAccounts: () => get<T.YouTubeAccount[]>('/api/youtube/accounts'),
+  youtubeDrafts: () =>
+    get<{ channelId: string; channelName: string; videos: T.Video[]; inStudio: string[]; error?: string }[]>('/api/youtube/drafts'),
+  importVideo: (url: string) => post<{ video: T.Video; connected: boolean }>('/api/videos/import', { url }),
+  setVisibility: (id: string, privacy: 'public' | 'unlisted' | 'private', publishAt?: string) =>
+    post<T.Video>(`/api/videos/${encodeURIComponent(id)}/visibility`, { privacy, publishAt }),
   ytDisconnect: (id: number) => del<{ ok: boolean }>(`/api/youtube/accounts/${id}`),
   ytConnectUrl: () => '/api/youtube/oauth/start',
 

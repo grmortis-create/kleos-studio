@@ -4,6 +4,14 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.1 - 2026-10-30
+
+- **Fix a video before it goes public** (Creators → **Fix before publishing**, or Ctrl+K):
+  - Paste the link of an unlisted video. Kleos opens it in the optimizer and scores the title, thumbnail, description, tags and links. No sign-in is needed for this.
+  - With a connected channel, the **From my connected channels** tab lists its unlisted, private and scheduled uploads.
+  - Publish the fixes while the video is still unlisted, then use **Make public**: public now, or schedule a date and time. Kleos keeps the other settings of the video (embedding, license, made for kids).
+- The optimizer shows an **Unlisted**, **Private** or **Scheduled** badge on videos that are not public yet.
+
 ## 1.3.0 - 2026-10-29
 
 - **Shorts editor** (Shorts clips → a Short → **Edit**):

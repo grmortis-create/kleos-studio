@@ -22,6 +22,7 @@ import { ago, cn, compact, date, duration, youtubeUrl } from '@/lib/format'
 import { trackJob, useJob } from '@/lib/live'
 import { Avatar, Badge, Button, Card, IconButton, Kbd, Popover, Tooltip } from '@/components/ui'
 import { BandBadge, Delta, ScoreRing } from '@/components/score'
+import { GoLive } from './GoLive'
 import { useOptimizer, videoPath } from './context'
 import { AnimatedScore } from './ScoreBits'
 
@@ -141,6 +142,7 @@ export function TopBar() {
                 </Tooltip>
               )}
               {changed.length > 0 && <Badge tone="accent">Draft · {changed.length} edited</Badge>}
+              <GoLive video={video} unpublished={changed.length} />
             </div>
             <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.01em] text-fg" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               {video.title || 'Untitled video'}

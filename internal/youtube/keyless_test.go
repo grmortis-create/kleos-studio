@@ -116,6 +116,16 @@ func TestParsePlayerFixtures(t *testing.T) {
 	if !sv.IsShort || sv.DurationSec != 84 || !sv.TagsKnown || len(sv.Tags) != 0 || sv.Tags == nil {
 		t.Errorf("short video: short=%v dur=%d tags=%#v", sv.IsShort, sv.DurationSec, sv.Tags)
 	}
+	if v.Privacy != "public" {
+		t.Errorf("privacy %q, want public", v.Privacy)
+	}
+	// An unlisted video reads from its link and keeps its visibility.
+	raw := loadJSON[map[string]any](t, "testdata/player.json")
+	mf := raw["microformat"].(map[string]any)["playerMicroformatRenderer"].(map[string]any)
+	mf["isUnlisted"] = true
+	if uv := parsePlayer(raw).toVideo(); uv.Privacy != "unlisted" {
+		t.Errorf("unlisted privacy %q", uv.Privacy)
+	}
 	if parsePlayer(map[string]any{"playabilityStatus": map[string]any{"status": "ERROR"}}) != nil {
 		t.Error("player without videoDetails must be nil")
 	}
