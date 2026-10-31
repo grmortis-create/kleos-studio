@@ -116,7 +116,7 @@ export function TopBar() {
             className="relative hidden aspect-video w-[184px] shrink-0 overflow-hidden rounded-xl bg-surface-3 sm:block"
           >
             <img
-              src={video.thumbnailUrl || `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`}
+              src={video.thumb?.analyzedAt ? api.thumbnailUrl(video.id, video.thumb.analyzedAt) : video.thumbnailUrl || `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`}
               alt=""
               className="size-full object-cover"
               referrerPolicy="no-referrer"

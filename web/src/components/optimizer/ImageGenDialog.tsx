@@ -1,18 +1,58 @@
-// "Generate images" dialog: image provider, model, count and prompt. The
+// "Generate images" dialog: image provider, model, count, prompt and the text
+// that the image must show. With a reference image (your upload, or a
+// generated candidate) it improves that image instead of starting from
+// scratch, and a vision model can review it first and write the edit. The
 // job's images land in the Thumbnail tab gallery.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { ImagePlus } from 'lucide-react'
+import { ImagePlus, Sparkles, Type } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { cn } from '@/lib/format'
 import { useLocalState } from '@/lib/hooks'
 import { trackJob } from '@/lib/live'
-import { Button, Dialog, Field, Segmented, Select, Switch, Textarea } from '@/components/ui'
+import type { ThumbnailIdea } from '@/lib/types'
+import { Badge, Button, Dialog, Field, Input, Segmented, Select, Switch, Textarea, Tooltip } from '@/components/ui'
 import { ProviderIcon, useProviders } from '@/components/domain'
+import { ideaTexts, useLatestIdea } from '@/components/creative/Generator'
+import { newestFirst } from '@/components/creative/shared'
 import { useOptimizer } from './context'
 
-export function ImageGenDialog({ open, onOpenChange, prompt: initialPrompt }: { open: boolean; onOpenChange: (v: boolean) => void; prompt: string }) {
+/** Default edit prompt when an image is the starting point. */
+export const IMPROVE_PROMPT =
+  'Improve this YouTube thumbnail and keep what works: the same main subject (the same person and face, if there is one) and the overall layout. ' +
+  'Make it more click-worthy: one clear focal point, a bigger and more readable expression, a cleaner background, stronger contrast, ' +
+  'richer colors, sharper details and better lighting. Remove clutter and any small unreadable text.'
+
+/** Generators that write short text well. */
+const TEXT_GOOD = ['openai-image', 'gemini-image', 'codex-image']
+
+const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
+
+async function toDataUrl(src: string): Promise<string> {
+  if (src.startsWith('data:')) return src
+  const blob = await (await fetch(src)).blob()
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(new Error('could not read the image'))
+    r.readAsDataURL(blob)
+  })
+}
+
+export function ImageGenDialog({
+  open,
+  onOpenChange,
+  prompt: initialPrompt,
+  reference,
+}: {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  prompt: string
+  /** Image to improve (data URL or a /media URL). */
+  reference?: { src: string; label?: string }
+}) {
   const { video, setTab } = useOptimizer()
   const qc = useQueryClient()
   const { data, isLoading } = useProviders()
@@ -28,11 +68,20 @@ export function ImageGenDialog({ open, onOpenChange, prompt: initialPrompt }: { 
   const [model, setModel] = useState('')
   const [count, setCount] = useState<'1' | '2' | '3' | '4'>('2')
   const [prompt, setPrompt] = useState(initialPrompt)
+  const [text, setText] = useState('')
+  const [textStyle, setTextStyle] = useState('')
   const [useThumbnail, setUseThumbnail] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [review, setReview] = useState<ThumbnailIdea | null>(null)
+  const idea = useLatestIdea(video.id)
+  const ideas = ideaTexts(review ?? idea)
 
   useEffect(() => {
-    if (open) setPrompt(initialPrompt)
+    if (open) {
+      setPrompt(initialPrompt)
+      setReview(null)
+    }
   }, [open, initialPrompt])
   useEffect(() => {
     setModel(provider?.defaultModel ?? '')
@@ -40,17 +89,51 @@ export function ImageGenDialog({ open, onOpenChange, prompt: initialPrompt }: { 
 
   const models = provider ? Array.from(new Set([provider.defaultModel, ...(provider.models ?? [])].filter(Boolean))) : []
 
+  // A vision model reviews the reference image and writes the edit.
+  const askAI = async () => {
+    if (!reference) return
+    setAsking(true)
+    try {
+      const job = await api.generate({ task: 'thumbnail', videoId: video.id, image: await toDataUrl(reference.src) })
+      trackJob(job, {
+        success: 'The AI reviewed your image',
+        onDone: async (j) => {
+          setAsking(false)
+          if (j.status !== 'done') return
+          const list = await qc.fetchQuery({
+            queryKey: ['suggestions', { videoId: video.id, task: 'thumbnail' }],
+            queryFn: () => api.suggestions({ videoId: video.id, task: 'thumbnail', limit: 20 }),
+            staleTime: 0,
+          })
+          const t = newestFirst(list).find((s) => s.content.thumbnail?.prompt)?.content.thumbnail
+          if (!t?.prompt) return
+          setReview(t)
+          setPrompt(t.prompt)
+          if (t.textOverlay) setText(t.textOverlay)
+          if (t.textStyle) setTextStyle(t.textStyle)
+        },
+      })
+    } catch (e) {
+      setAsking(false)
+      toast.error('Could not ask the AI', { description: (e as Error).message })
+    }
+  }
+
   const submit = async () => {
     if (!provider || !prompt.trim()) return
     setBusy(true)
     try {
+      const t = text.trim()
       const job = await api.generateImages({
         videoId: video.id,
         provider: provider.id,
         model: model || undefined,
         prompt: prompt.trim(),
         count: Number(count),
-        useThumbnail,
+        useThumbnail: reference ? false : useThumbnail,
+        reference: reference ? await toDataUrl(reference.src) : undefined,
+        text: t || undefined,
+        textStyle: t ? textStyle.trim() || undefined : undefined,
       })
       trackJob(job, {
         success: 'Thumbnails generated',
@@ -73,15 +156,20 @@ export function ImageGenDialog({ open, onOpenChange, prompt: initialPrompt }: { 
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Generate thumbnail images"
-      description="Each image is measured and scored with the thumbnail rubric."
+      size={reference ? 'lg' : undefined}
+      title={reference ? 'Improve this image with AI' : 'Generate thumbnail images'}
+      description={
+        reference
+          ? 'The generator starts from your image, keeps what works and makes it more click-worthy. Each result is scored with the thumbnail rubric.'
+          : 'Each image is measured and scored with the thumbnail rubric.'
+      }
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button variant="brand" loading={busy} disabled={!provider || !prompt.trim()} onClick={submit} icon={<ImagePlus className="size-4" />}>
-            Generate
+          <Button variant="brand" loading={busy} disabled={!provider || !prompt.trim() || asking} onClick={submit} icon={<ImagePlus className="size-4" />}>
+            {reference ? 'Improve' : 'Generate'}
           </Button>
         </>
       }
@@ -94,10 +182,40 @@ export function ImageGenDialog({ open, onOpenChange, prompt: initialPrompt }: { 
           <Link to="/ai" className="font-medium text-accent hover:underline">
             Open AI Hub
           </Link>{' '}
-          to connect GPT Image, Nano Banana, ComfyUI or Asset Studio.
+          to connect GPT Image, Nano Banana, Codex, ComfyUI or Asset Studio.
         </div>
       ) : (
         <div className="space-y-4">
+          {reference && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2 p-3">
+              <img src={reference.src} alt="" className="aspect-video w-36 shrink-0 rounded-lg object-cover" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] text-fg-3">Starting image</div>
+                <div className="truncate text-[13px] font-medium text-fg">{reference.label || 'Your image'}</div>
+                {review && (review.aiScore ?? 0) > 0 && (
+                  <div className="mt-1 text-[12px] text-fg-2">
+                    AI score of this image: <b className="text-fg">{review.aiScore?.toFixed(1)}</b>
+                    {review.videoType && review.videoType !== 'other' ? ` · ${review.videoType}` : ''}
+                  </div>
+                )}
+              </div>
+              <Tooltip content="A vision model looks at this image and writes what to change, the text and its style">
+                <span>
+                  <Button size="sm" variant="secondary" loading={asking} icon={<Sparkles className="size-3.5" />} onClick={askAI}>
+                    {asking ? 'The AI looks at it…' : 'Ask the AI what to change'}
+                  </Button>
+                </span>
+              </Tooltip>
+              {review && (review.problems ?? []).length > 0 && (
+                <ul className="w-full space-y-1 border-t border-line pt-2 text-[12px] text-fg-2">
+                  {(review.problems ?? []).slice(0, 3).map((p, i) => (
+                    <li key={i}>• {p}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Generator">
               <Select
@@ -127,15 +245,70 @@ export function ImageGenDialog({ open, onOpenChange, prompt: initialPrompt }: { 
           <Field label="Images">
             <Segmented value={count} onChange={setCount} options={(['1', '2', '3', '4'] as const).map((v) => ({ value: v, label: v }))} />
           </Field>
-          <Field label="Prompt" hint="English prompts work best with most generators. Keep the text overlay short (2-4 words).">
-            <Textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={6} className="text-[13px]" />
+          <Field label={reference ? 'What to change' : 'Prompt'} hint="Describe the picture only. Put the words in “Text in the image” below.">
+            <Textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={5} className="text-[13px]" />
           </Field>
-          <Switch
-            checked={useThumbnail}
-            onChange={setUseThumbnail}
-            label="Use the current thumbnail as reference"
-            hint="Image-to-image when the generator supports it (keeps the face / setting)."
-          />
+
+          <div className="space-y-3 rounded-xl border border-line bg-surface-2 p-3.5">
+            <div className="flex items-center gap-1.5 text-[13px] font-medium text-fg">
+              <Type className="size-3.5" />
+              Text in the image
+              <span className="font-normal text-fg-3">· optional, replaces the old text</span>
+            </div>
+            <Field
+              label="Text"
+              right={
+                text.trim() ? (
+                  <Badge tone={wordCount(text) <= 4 ? 'good' : 'warning'}>
+                    {wordCount(text)} word{wordCount(text) === 1 ? '' : 's'}
+                    {wordCount(text) > 4 ? ' · use 4 or fewer' : ''}
+                  </Badge>
+                ) : undefined
+              }
+            >
+              <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="1-4 words, e.g. ΤΟ ΤΕΛΙΚΟ ΓΚΟΛ" maxLength={60} className="font-semibold" />
+            </Field>
+            {ideas.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11.5px] text-fg-3">AI suggestions:</span>
+                {ideas.map((o) => (
+                  <Tooltip key={o.text} content={o.why || undefined}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setText(o.text)
+                        const st = (review ?? idea)?.textStyle
+                        if (!textStyle.trim() && st) setTextStyle(st)
+                      }}
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 text-[12px] font-semibold uppercase transition-colors',
+                        o.text === text.trim() ? 'border-accent bg-accent-soft text-fg' : 'border-line bg-surface text-fg-2 hover:border-line-strong hover:text-fg',
+                      )}
+                    >
+                      {o.text}
+                    </button>
+                  </Tooltip>
+                ))}
+              </div>
+            )}
+            {text.trim() && (
+              <Field label="Text style" hint="Empty = big white capitals with a thick black outline">
+                <Input value={textStyle} onChange={(e) => setTextStyle(e.target.value)} placeholder="e.g. heavy bold italic, yellow with a thick black stroke, top-left" />
+              </Field>
+            )}
+            {provider && text.trim() && !TEXT_GOOD.includes(provider.id) && (
+              <p className="text-[12px] text-fg-3">Local diffusion models often misspell text, mostly Greek. For text, select GPT Image, Codex or Nano Banana.</p>
+            )}
+          </div>
+
+          {!reference && (
+            <Switch
+              checked={useThumbnail}
+              onChange={setUseThumbnail}
+              label="Use the current thumbnail as reference"
+              hint="Image-to-image when the generator supports it (keeps the face / setting)."
+            />
+          )}
         </div>
       )}
     </Dialog>

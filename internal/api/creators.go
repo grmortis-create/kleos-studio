@@ -611,7 +611,12 @@ func (s *Server) videoThumbnail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", http.DetectContentType(b))
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	if r.URL.Query().Get("v") != "" {
+		// Versioned address (changes with every new picture): cache it long.
+		w.Header().Set("Cache-Control", "private, max-age=86400")
+	} else {
+		w.Header().Set("Cache-Control", "private, max-age=60")
+	}
 	_, _ = w.Write(b)
 }
 

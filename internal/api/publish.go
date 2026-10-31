@@ -159,6 +159,21 @@ func (s *Server) publishVideo(w http.ResponseWriter, r *http.Request) {
 	ok(w, res)
 }
 
+// staleAfterPublish reports whether YouTube returned older text than what
+// was just published (it can lag for a short time).
+func staleAfterPublish(v *model.Video, title, desc *string, tags []string) bool {
+	if v == nil {
+		return false
+	}
+	if title != nil && v.Title != *title {
+		return true
+	}
+	if desc != nil && strings.TrimSpace(v.Description) != strings.TrimSpace(*desc) {
+		return true
+	}
+	return tags != nil && strings.Join(v.Tags, ",") != strings.Join(tags, ",")
+}
+
 // applyChanges records the edits and, when publish is true, sends them to YouTube.
 func (s *Server) applyChanges(r *http.Request, videoID string, p publishReq, publish bool) (map[string]any, error) {
 	ctx := r.Context()
@@ -231,6 +246,12 @@ func (s *Server) applyChanges(r *http.Request, videoID string, p publishReq, pub
 	if published {
 		verb = "Published to YouTube"
 		id := v.ID
+		// Show the result at once: YouTube needs some time before it delivers
+		// the new text and picture to readers.
+		if _, err := s.Audit.ApplyPublished(ctx, id, p.Title, p.Description, p.Tags, imgBytes); err == nil {
+			s.Hub.Publish(jobs.Event{Type: "video", Data: map[string]any{"id": id}})
+		}
+		title, desc, tags := p.Title, p.Description, p.Tags
 		s.Jobs.Start("refresh", "Refresh after publish · "+trimRunes(v.Title, 40), model.Job{CreatorID: v.CreatorID, VideoID: id, CreatedBy: user},
 			func(ctx context.Context, ctl *jobs.Ctl) (any, error) {
 				select {
@@ -238,9 +259,17 @@ func (s *Server) applyChanges(r *http.Request, videoID string, p publishReq, pub
 				case <-ctx.Done():
 					return nil, ctx.Err()
 				}
-				_, err := s.Audit.RefreshVideo(ctx, id)
+				fresh, err := s.Audit.RefreshVideo(ctx, id)
+				if err == nil && staleAfterPublish(fresh, title, desc, tags) {
+					// YouTube still sent the old text: keep what was published.
+					_, _ = s.Audit.ApplyPublished(ctx, id, title, desc, tags, nil)
+				}
 				s.Hub.Publish(jobs.Event{Type: "video", Data: map[string]any{"id": id}})
-				return nil, err
+				if err != nil {
+					// A private video cannot be read back; the published values are stored already.
+					return map[string]any{"note": "kept the published values: " + err.Error()}, nil
+				}
+				return nil, nil
 			})
 	}
 	fields := make([]string, 0, len(changes))

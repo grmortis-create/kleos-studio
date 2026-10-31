@@ -400,6 +400,7 @@ func (s *Service) analyzeThumbs(ctx context.Context, videos []model.Video, progr
 				return
 			}
 			defer func() { <-sem }()
+			_, _ = s.thumbs.Revalidate(ctx, v.ID) // a thumbnail changed in YouTube Studio
 			m, err := s.thumbs.AnalyzeVideo(ctx, v.ID, v.ThumbnailURL)
 			if err == nil && m != nil {
 				v.Thumb = m
@@ -634,6 +635,7 @@ func (s *Service) RefreshVideo(ctx context.Context, videoID string) (*model.Vide
 	v.CreatorID, v.ChannelID = old.CreatorID, old.ChannelID
 	v.FetchedAt = time.Now().UTC()
 	if s.thumbs != nil {
+		_, _ = s.thumbs.Revalidate(ctx, v.ID)
 		if m, err := s.thumbs.AnalyzeVideo(ctx, v.ID, v.ThumbnailURL); err == nil && m != nil {
 			v.Thumb = m
 		}
@@ -647,7 +649,93 @@ func (s *Service) RefreshVideo(ctx context.Context, videoID string) (*model.Vide
 	if _, err := s.Rescore(ctx, v.CreatorID); err != nil {
 		return nil, err
 	}
-	return s.st.GetVideo(ctx, videoID)
+	return s.scoredVideo(ctx, v.CreatorID, videoID)
+}
+
+// ApplyPublished updates the stored video right after a publish, without
+// waiting for YouTube: the new title, description and tags, and the
+// thumbnail image that was uploaded (YouTube's image servers keep the old
+// picture for a while). Then it scores the video again. Nil fields stay.
+func (s *Service) ApplyPublished(ctx context.Context, videoID string, title, description *string, tags []string, thumb []byte) (*model.Video, error) {
+	v, err := s.st.GetVideo(ctx, videoID)
+	if err != nil {
+		return nil, err
+	}
+	if title != nil {
+		v.Title = *title
+	}
+	if description != nil {
+		v.Description = *description
+	}
+	if tags != nil {
+		v.Tags, v.TagsKnown = append([]string(nil), tags...), true
+	}
+	if len(thumb) > 0 && s.thumbs != nil {
+		_ = s.thumbs.Replace(v.ID, thumb)
+		if m, err := s.thumbs.AnalyzeBytes(thumb, analysis.VariantMaxRes); err == nil && m != nil {
+			if v.Thumb != nil {
+				m.URL = v.Thumb.URL
+			}
+			m.CustomLikely, m.CustomKnown = true, true // an uploaded image is never an auto frame
+			v.Thumb = m
+		}
+		v.ThumbReview = nil // the AI review described the old picture
+	}
+	if err := s.st.SaveVideo(ctx, v); err != nil {
+		return nil, err
+	}
+	s.InvalidateContext(v.CreatorID)
+	if _, err := s.Rescore(ctx, v.CreatorID); err != nil {
+		return nil, err
+	}
+	return s.scoredVideo(ctx, v.CreatorID, videoID)
+}
+
+// FreshThumb makes sure that the stored thumbnail is the one on YouTube now
+// (for example after a change in YouTube Studio): it downloads the picture
+// again and, when it changed, measures it and scores the video again.
+func (s *Service) FreshThumb(ctx context.Context, videoID string) (*model.Video, bool, error) {
+	v, err := s.st.GetVideo(ctx, videoID)
+	if err != nil {
+		return nil, false, err
+	}
+	if s.thumbs == nil {
+		return v, false, nil
+	}
+	changed, err := s.thumbs.Revalidate(ctx, videoID)
+	if err != nil || !changed {
+		return v, false, nil // offline or unchanged: keep what we have
+	}
+	if m, err := s.thumbs.AnalyzeVideo(ctx, v.ID, v.ThumbnailURL); err == nil && m != nil {
+		v.Thumb = m
+	}
+	if err := s.st.SaveVideo(ctx, v); err != nil {
+		return nil, false, err
+	}
+	s.InvalidateContext(v.CreatorID)
+	if _, err := s.Rescore(ctx, v.CreatorID); err != nil {
+		return nil, false, err
+	}
+	fresh, err := s.scoredVideo(ctx, v.CreatorID, videoID)
+	return fresh, true, err
+}
+
+// scoredVideo returns the stored video and scores it on its own when the
+// last audit set does not include it (an imported unlisted or new video).
+func (s *Service) scoredVideo(ctx context.Context, creatorID int64, videoID string) (*model.Video, error) {
+	stored, err := s.st.GetVideo(ctx, videoID)
+	if err != nil {
+		return nil, err
+	}
+	if stored.Scores == nil || stored.Scores.Overall == 0 {
+		if sc, err := s.Preview(ctx, Draft{CreatorID: creatorID, VideoID: videoID}); err == nil {
+			stored.Scores = &sc
+			if err := s.st.SaveVideo(ctx, stored); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return stored, nil
 }
 
 // ImportVideo adds one video that an audit cannot see (an unlisted video
@@ -671,6 +759,7 @@ func (s *Service) ImportVideo(ctx context.Context, v *model.Video) (*model.Video
 	}
 	old, _ := s.st.GetVideo(ctx, v.ID)
 	if s.thumbs != nil && v.ThumbnailURL != "" {
+		_, _ = s.thumbs.Revalidate(ctx, v.ID)
 		if m, err := s.thumbs.AnalyzeVideo(ctx, v.ID, v.ThumbnailURL); err == nil && m != nil {
 			v.Thumb = m
 		}

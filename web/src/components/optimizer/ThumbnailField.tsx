@@ -18,6 +18,7 @@ import { TextSizeBadge } from '@/components/creator/thumbs'
 import { useOptimizer, type Candidate } from './context'
 import { useApplyImage, useChooseCandidate } from './actions'
 import { ConfirmDialog } from './Confirm'
+import { IMPROVE_PROMPT, ImageGenDialog } from './ImageGenDialog'
 import { fileToThumbDataUrl, ytThumb } from './utils'
 
 export function ThumbnailField() {
@@ -31,7 +32,7 @@ export function ThumbnailField() {
   }, [candidate])
 
   const showCandidate = view === 'candidate' && !!candidate
-  const currentSrc = api.thumbnailUrl(video.id)
+  const currentSrc = api.thumbnailUrl(video.id, video.thumb?.analyzedAt)
   const metrics = showCandidate ? candidate?.metrics : video.thumb
   const score = showCandidate ? (candidate?.score ?? 0) : (current?.thumbnail?.score ?? 0)
 
@@ -60,7 +61,7 @@ export function ThumbnailField() {
               <ScorePill value={score} showLabel />
             </div>
           </div>
-          <ThumbViewer key={showCandidate ? candidate?.src : 'current'} src={showCandidate && candidate ? candidate.src : currentSrc} fallback={video.thumbnailUrl || ytThumb(video.id, 'hqdefault')} metrics={metrics} />
+          <ThumbViewer key={showCandidate ? candidate?.src : currentSrc} src={showCandidate && candidate ? candidate.src : currentSrc} fallback={video.thumbnailUrl || ytThumb(video.id, 'hqdefault')} metrics={metrics} />
           {candidate && <CandidateActions />}
         </div>
         <div className="space-y-3">
@@ -257,6 +258,7 @@ function CandidateActions() {
   const { candidate, setCandidate, current, canPublish, accountsLoading } = useOptimizer()
   const choose = useChooseCandidate()
   const [confirm, setConfirm] = useState(false)
+  const [improve, setImprove] = useState(false)
   const [chosenSrc, setChosenSrc] = useState<string | null>(null)
   if (!candidate) return null
   const cur = current?.thumbnail?.score ?? 0
@@ -294,6 +296,13 @@ function CandidateActions() {
         <IconButton label="Clear candidate" size="sm" onClick={() => setCandidate(null)}>
           <X className="size-3.5" />
         </IconButton>
+        <Tooltip content="Use this image as the starting point: the AI improves it and can add text">
+          <span>
+            <Button size="xs" variant="secondary" icon={<Sparkles className="size-3.5" />} onClick={() => setImprove(true)}>
+              Improve with AI
+            </Button>
+          </span>
+        </Tooltip>
         <Button
           size="xs"
           variant="outline"
@@ -339,6 +348,7 @@ function CandidateActions() {
           ) : null}
         </div>
       </ConfirmDialog>
+      <ImageGenDialog open={improve} onOpenChange={setImprove} prompt={IMPROVE_PROMPT} reference={{ src: candidate.src, label: candidate.label }} />
     </div>
   )
 }

@@ -97,7 +97,7 @@ export function CurrentThumbnailCard({ detail }: { detail: VideoDetail }) {
   const checks = ts?.checks ?? []
   const failing = checks.filter((c) => c.status === 'fail').length
   const warnings = checks.filter((c) => c.status === 'warn').length
-  const src = api.thumbnailUrl(v.id)
+  const src = api.thumbnailUrl(v.id, v.thumb?.analyzedAt)
   return (
     <Card>
       <CardHeader

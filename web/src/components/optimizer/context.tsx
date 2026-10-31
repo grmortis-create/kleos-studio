@@ -368,7 +368,7 @@ function useOptimizerState(detail: VideoDetail): OptimizerState {
     greek: isGreekCreator(creator),
     canPublish,
     accountsLoading: accounts.isLoading,
-    currentThumb: video.thumbnailUrl || ytThumb(video.id),
+    currentThumb: video.thumb?.analyzedAt ? api.thumbnailUrl(video.id, video.thumb.analyzedAt) : video.thumbnailUrl || ytThumb(video.id),
     imageJobs,
   }
 }

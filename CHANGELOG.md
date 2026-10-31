@@ -4,6 +4,18 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.6 - 2026-10-31
+
+- **Improve your own image with AI** (video → Thumbnail → Test your own image → **Improve with AI**):
+  - The image generator starts from your image (or from a generated one), keeps the subject and the layout, and makes it more click-worthy.
+  - **Ask the AI what to change**: a vision model reviews *your* image, not the live thumbnail, and fills in the edit, the text and the text style.
+  - Add 1-4 words of text with the AI suggestions as one-click chips.
+- **The thumbnail is always the current one:**
+  - After you publish a thumbnail, Kleos shows it, measures it and scores it again at once. Before, it kept the old picture, because YouTube delivers the old image for up to 2 hours.
+  - When you change a thumbnail in YouTube Studio, a re-audit, "Refresh from YouTube" or an AI request now detects it and uses the new picture. Before, Kleos kept the old picture for up to 24 hours.
+  - The thumbnail on the video page changes at once. You do not need to open the video again.
+- After you publish a new title, description or tags, the video page shows them and the new score at once. This also works for unlisted and private videos.
+
 ## 1.3.5 - 2026-10-30
 
 - **Invite a creator** (Settings → Publishing): creators connect their channel from their own phone or PC.

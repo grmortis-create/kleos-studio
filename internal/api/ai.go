@@ -182,7 +182,14 @@ type generateReq struct {
 	Count        int              `json:"count"`
 	Instructions string           `json:"instructions"`
 	Judge        bool             `json:"judge"`
+	// Image (data URL, task thumbnail): review this design instead of the
+	// live thumbnail, for example an image that the agency uploaded.
+	Image string `json:"image"`
 }
+
+// designReview is added to the instructions when the AI reviews an uploaded
+// design instead of the live thumbnail.
+const designReview = "The attached image is a NEW DESIGN that the agency made for this video, not the live thumbnail. Critique this design, and write the \"prompt\" as an edit of THIS image into a better, click-worthy thumbnail: keep its subject, person and layout when they work, and fix what is weak."
 
 // readyTextProviders lists text providers that are ready, API first.
 func (s *Server) readyTextProviders(ctx context.Context) []model.AIProvider {
@@ -246,6 +253,10 @@ func (s *Server) loadTaskContext(ctx context.Context, creatorID int64, videoID s
 		}
 	}
 	if wantThumb && tc.video != nil {
+		// The AI must see the thumbnail that is on YouTube now.
+		if fresh, changed, err := s.Audit.FreshThumb(ctx, tc.video.ID); err == nil && changed {
+			tc.video = fresh
+		}
 		if b, err := s.Audit.Thumbs().CachedImage(ctx, tc.video.ID); err == nil {
 			tc.thumb = b
 		}
@@ -289,6 +300,21 @@ func (s *Server) aiGenerate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	if in.Image != "" && in.Task == model.TaskThumbnail {
+		b, err := decodeDataURL(in.Image)
+		if err != nil || len(b) == 0 || len(b) > 12<<20 {
+			writeErr(w, http.StatusBadRequest, "the design image is not valid (use a PNG, JPG or WebP up to 12 MB)")
+			return
+		}
+		tc.thumb = b
+		// The measured facts in the prompt must describe this image too.
+		if m, err := s.Audit.Thumbs().AnalyzeBytes(b, "design"); err == nil && m != nil && tc.video != nil {
+			v := *tc.video
+			v.Thumb = m
+			tc.video = &v
+		}
+		in.Instructions = strings.TrimSpace(designReview + "\n" + in.Instructions)
 	}
 	user := userName(r)
 	label := taskLabel(in.Task)

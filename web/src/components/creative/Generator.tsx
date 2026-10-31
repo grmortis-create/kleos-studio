@@ -88,7 +88,7 @@ const TEXT_GOOD = ['openai-image', 'gemini-image', 'codex-image']
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
 
 /** The newest art direction of the video (text options, style, video type). */
-function useLatestIdea(videoId?: string) {
+export function useLatestIdea(videoId?: string) {
   const q = useQuery({
     queryKey: ['suggestions', { videoId, task: 'thumbnail' }],
     queryFn: () => api.suggestions({ videoId, task: 'thumbnail', limit: 20 }),
@@ -97,7 +97,7 @@ function useLatestIdea(videoId?: string) {
   return useMemo(() => newestFirst(q.data).find((s) => s.content.thumbnail?.textOverlay || (s.content.thumbnail?.textOptions ?? []).length)?.content.thumbnail, [q.data])
 }
 
-function ideaTexts(t?: { textOverlay?: string; textOptions?: { text: string; why?: string }[] }) {
+export function ideaTexts(t?: { textOverlay?: string; textOptions?: { text: string; why?: string }[] } | null) {
   const out: { text: string; why?: string }[] = []
   for (const o of [...(t?.textOptions ?? []), ...(t?.textOverlay ? [{ text: t.textOverlay }] : [])]) {
     if (o.text.trim() && !out.some((x) => x.text.toLowerCase() === o.text.toLowerCase())) out.push(o)

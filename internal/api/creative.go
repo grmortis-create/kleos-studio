@@ -91,6 +91,7 @@ func (s *Server) generateImages(w http.ResponseWriter, r *http.Request) {
 		video = v
 		in.CreatorID = v.CreatorID
 		if in.UseThumbnail && ref == nil {
+			_, _, _ = s.Audit.FreshThumb(r.Context(), v.ID)
 			if b, err := s.Audit.Thumbs().CachedImage(r.Context(), v.ID); err == nil {
 				ref = b
 			}

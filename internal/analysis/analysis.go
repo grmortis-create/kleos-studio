@@ -24,6 +24,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -291,6 +292,70 @@ func (a *ThumbAnalyzer) Invalidate(videoID string) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// pinTTL: after an upload from Kleos, YouTube can deliver the old picture for
+// this long; Revalidate keeps the uploaded image meanwhile.
+const pinTTL = 2 * time.Hour
+
+// Replace stores b as the thumbnail of a video, for example the image that
+// was just uploaded to YouTube: YouTube's image servers keep delivering the
+// old picture for a while, so the cache holds the new one (pinned for pinTTL).
+func (a *ThumbAnalyzer) Replace(videoID string, b []byte) error {
+	if !ValidVideoID(videoID) {
+		return fmt.Errorf("analysis: invalid video id %q", videoID)
+	}
+	if err := a.Invalidate(videoID); err != nil {
+		return err
+	}
+	a.writeCache(videoID+"_"+VariantMaxRes+".jpg", b)
+	a.writeCache(videoID+"_pin", []byte("uploaded"))
+	return nil
+}
+
+// Revalidate downloads the thumbnail again, past YouTube's image cache (an
+// extra query parameter), and replaces the cached copy when the picture
+// changed, for example a new thumbnail set in YouTube Studio. It reports
+// whether a cached picture was replaced. A picture uploaded from Kleos in the
+// last pinTTL is kept.
+func (a *ThumbAnalyzer) Revalidate(ctx context.Context, videoID string) (bool, error) {
+	videoID = strings.TrimSpace(videoID)
+	if !ValidVideoID(videoID) {
+		return false, fmt.Errorf("analysis: invalid video id %q", videoID)
+	}
+	if a.cacheDir != "" && a.cacheFresh(videoID+"_pin", pinTTL) {
+		return false, nil
+	}
+	buster := "?kleos=" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	for _, v := range preferred {
+		b, status, err := a.download(ctx, a.variantURL(videoID, v)+buster)
+		if status == http.StatusNotFound || status == http.StatusGone {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+		if err != nil || cfg.Width < minVariantW[v] { // placeholder served with 200
+			continue
+		}
+		name := videoID + "_" + v + ".jpg"
+		var old []byte
+		if a.cacheDir != "" {
+			old, _ = os.ReadFile(filepath.Join(a.cacheDir, name))
+		}
+		if bytes.Equal(old, b) {
+			a.writeCache(name, b) // same picture: fresh for another CacheTTL
+			return false, nil
+		}
+		// New picture: drop every cached copy of the old one.
+		if err := a.Invalidate(videoID); err != nil {
+			return false, err
+		}
+		a.writeCache(name, b)
+		return len(old) > 0, nil
+	}
+	return false, nil
 }
 
 // AnalyzeBytes analyzes an encoded image (JPEG/PNG/WebP/GIF). Letterbox bars

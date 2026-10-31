@@ -52,6 +52,10 @@ func (s *Server) reviewVideo(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return nil, err
 			}
+			ctl.Progress(0.05, "Checking the thumbnail on YouTube")
+			if fv, _, err := s.Audit.FreshThumb(ctx, id); err == nil && fv != nil {
+				v = fv // the review describes the picture that is live now
+			}
 			ctl.Progress(0.1, "Looking at the thumbnail with "+target.Provider)
 			img, err := s.Audit.Thumbs().CachedImage(ctx, id)
 			if err != nil || len(img) == 0 {

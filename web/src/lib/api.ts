@@ -117,6 +117,8 @@ export interface GenerateInput {
   count?: number
   instructions?: string
   judge?: boolean
+  /** Task thumbnail: review this design (data URL) instead of the live thumbnail. */
+  image?: string
 }
 
 export interface ImagesInput {
@@ -231,7 +233,10 @@ export const api = {
   reviewThumbnail: (id: string, target?: T.AITarget) => post<T.Job>(`/api/videos/${id}/thumb-review`, { target }),
   reviewCreatorThumbnails: (id: number, p: { target?: T.AITarget; force?: boolean; limit?: number } = {}) =>
     post<T.Job>(`/api/creators/${id}/thumb-review`, p),
-  thumbnailUrl: (id: string) => `/api/videos/${id}/thumbnail`,
+  /** The studio's copy of the live thumbnail. Pass video.thumb?.analyzedAt so the
+   *  address changes with every new picture (the browser keeps old ones). */
+  thumbnailUrl: (id: string, version?: string) =>
+    `/api/videos/${id}/thumbnail${version ? `?v=${encodeURIComponent(version)}` : ''}`,
   publish: (id: string, p: PublishInput) => post<{ published: boolean; changes: T.Change[] }>(`/api/videos/${id}/publish`, p),
   recordChange: (id: string, field: T.Change['field'], newValue: string, suggestionId?: number) =>
     post<T.Change>(`/api/videos/${id}/changes`, { field, newValue, suggestionId }),
