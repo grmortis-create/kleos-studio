@@ -375,6 +375,7 @@ const (
 	TaskThumbnailImage  = "thumbnail_image"  // image generation
 	TaskLinks           = "links"            // fix social links block
 	TaskFull            = "full"             // titles + description + tags + thumbnail concept
+	TaskQuick           = "quick"            // 1-click check: 3 titles + 3 descriptions + tags
 	TaskChannelStrategy = "channel_strategy" // channel-level plan
 	TaskOutreach        = "outreach"         // pitch email for a lead
 	TaskShortsMetadata  = "shorts_metadata"  // title/desc/tags for a generated short
@@ -389,6 +390,14 @@ type TitleIdea struct {
 	Angle string  `json:"angle,omitempty"` // curiosity, how-to, list, story ...
 	Why   string  `json:"why,omitempty"`
 	Score float64 `json:"score"` // re-scored by our engine
+}
+
+// DescriptionIdea is one description option (1-click check).
+type DescriptionIdea struct {
+	Text  string  `json:"text"`
+	Angle string  `json:"angle,omitempty"` // story, benefit, keyword-first ...
+	Why   string  `json:"why,omitempty"`
+	Score float64 `json:"score"` // re-scored by our engine (description element)
 }
 
 // ThumbnailIdea is a thumbnail critique or concept.
@@ -432,17 +441,19 @@ type GeneratedImage struct {
 // SuggestionContent is the payload of a suggestion. Only the fields that the
 // task produces are set.
 type SuggestionContent struct {
-	Titles      []TitleIdea      `json:"titles,omitempty"`
-	Description string           `json:"description,omitempty"`
-	Tags        []string         `json:"tags,omitempty"`
-	Hashtags    []string         `json:"hashtags,omitempty"`
-	Thumbnail   *ThumbnailIdea   `json:"thumbnail,omitempty"`
-	Links       []SocialLink     `json:"links,omitempty"`
-	Images      []GeneratedImage `json:"images,omitempty"`
-	Subject     string           `json:"subject,omitempty"` // outreach email subject
-	Text        string           `json:"text,omitempty"`    // markdown body (strategy, outreach, notes)
-	Rationale   string           `json:"rationale,omitempty"`
-	Raw         string           `json:"raw,omitempty"` // raw model output when parsing failed
+	Titles      []TitleIdea `json:"titles,omitempty"`
+	Description string      `json:"description,omitempty"`
+	// Descriptions are the options of the 1-click check (best first).
+	Descriptions []DescriptionIdea `json:"descriptions,omitempty"`
+	Tags         []string          `json:"tags,omitempty"`
+	Hashtags     []string          `json:"hashtags,omitempty"`
+	Thumbnail    *ThumbnailIdea    `json:"thumbnail,omitempty"`
+	Links        []SocialLink      `json:"links,omitempty"`
+	Images       []GeneratedImage  `json:"images,omitempty"`
+	Subject      string            `json:"subject,omitempty"` // outreach email subject
+	Text         string            `json:"text,omitempty"`    // markdown body (strategy, outreach, notes)
+	Rationale    string            `json:"rationale,omitempty"`
+	Raw          string            `json:"raw,omitempty"` // raw model output when parsing failed
 }
 
 // Suggestion statuses.

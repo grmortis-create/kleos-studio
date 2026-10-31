@@ -283,7 +283,7 @@ func (s *Server) aiGenerate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "task is required")
 		return
 	}
-	needVideo := map[string]bool{model.TaskTitles: true, model.TaskDescription: true, model.TaskTags: true, model.TaskThumbnail: true, model.TaskLinks: true, model.TaskFull: true}
+	needVideo := map[string]bool{model.TaskTitles: true, model.TaskDescription: true, model.TaskTags: true, model.TaskThumbnail: true, model.TaskLinks: true, model.TaskFull: true, model.TaskQuick: true}
 	if needVideo[in.Task] && in.VideoID == "" {
 		writeErr(w, http.StatusBadRequest, "this task needs a video")
 		return
@@ -362,6 +362,15 @@ func (s *Server) runGeneration(ctx context.Context, ctl *jobs.Ctl, in generateRe
 	}
 	base := ai.TaskInput{Task: in.Task, Creator: tc.creator, Video: tc.video, Videos: tc.videos, Scores: scores, ThumbImage: tc.thumb,
 		Language: in.Language, Tone: in.Tone, Count: in.Count, Instructions: in.Instructions, User: user}
+	// Learn from what the agency picked before (titles, descriptions).
+	switch in.Task {
+	case model.TaskTitles, model.TaskDescription, model.TaskFull, model.TaskQuick:
+		var cid int64
+		if tc.creator != nil {
+			cid = tc.creator.ID
+		}
+		_, base.Taste = s.taste(ctx, cid)
+	}
 
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -555,6 +564,37 @@ func (s *Server) rescore(ctx context.Context, sg *model.Suggestion, tc *taskCont
 		if sg.Content.Thumbnail != nil {
 			sg.ScoreAfter = sg.Content.Thumbnail.AIScore
 		}
+	case model.TaskQuick:
+		sg.ScoreBefore = cur.Overall
+		scoreTitles()
+		for i := range sg.Content.Descriptions {
+			dt := s.finishDescription(sg.Content.Descriptions[i].Text, sg.Content.Hashtags, tc)
+			sg.Content.Descriptions[i].Text = dt
+			d := base
+			d.Description = &dt
+			if sc, err := s.Audit.Preview(ctx, d); err == nil {
+				sg.Content.Descriptions[i].Score = sc.Description.Score
+			}
+		}
+		sort.SliceStable(sg.Content.Descriptions, func(i, j int) bool {
+			return sg.Content.Descriptions[i].Score > sg.Content.Descriptions[j].Score
+		})
+		d := base
+		if len(sg.Content.Titles) > 0 {
+			t := sg.Content.Titles[0].Text
+			d.Title = &t
+		}
+		if len(sg.Content.Descriptions) > 0 {
+			sg.Content.Description = sg.Content.Descriptions[0].Text
+			dt := sg.Content.Description
+			d.Description = &dt
+		}
+		if len(sg.Content.Tags) > 0 {
+			d.Tags = sg.Content.Tags
+		}
+		if sc, err := s.Audit.Preview(ctx, d); err == nil {
+			sg.ScoreAfter = sc.Overall
+		}
 	case model.TaskFull:
 		sg.ScoreBefore = cur.Overall
 		scoreTitles()
@@ -575,6 +615,27 @@ func (s *Server) rescore(ctx context.Context, sg *model.Suggestion, tc *taskCont
 	}
 }
 
+// finishDescription adds the hashtags and puts the official socials back,
+// like the single description of the other tasks.
+func (s *Server) finishDescription(desc string, hashtags []string, tc *taskContext) string {
+	if desc == "" {
+		return desc
+	}
+	if len(hashtags) > 0 && !strings.Contains(desc, hashtags[0]) {
+		desc = strings.TrimRight(desc, "\n") + "\n\n" + strings.Join(hashtags, " ")
+	}
+	if tc.creator != nil && len(tc.creator.Socials) > 0 {
+		lang := "el"
+		if tc.creator.Language == "en" {
+			lang = "en"
+		}
+		if fixed := socials.Fix(desc, tc.creator.Socials, nil, lang); fixed.Changed {
+			desc = fixed.Description
+		}
+	}
+	return desc
+}
+
 func taskLabel(task string) string {
 	switch task {
 	case model.TaskTitles:
@@ -589,6 +650,8 @@ func taskLabel(task string) string {
 		return "Thumbnail images"
 	case model.TaskLinks:
 		return "Links fix"
+	case model.TaskQuick:
+		return "1-click check"
 	case model.TaskFull:
 		return "Full optimization"
 	case model.TaskChannelStrategy:

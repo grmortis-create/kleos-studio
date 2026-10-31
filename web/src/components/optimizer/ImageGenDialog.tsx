@@ -75,7 +75,7 @@ export function ImageGenDialog({
   /** Image to improve (data URL or a /media URL). */
   reference?: { src: string; label?: string }
 }) {
-  const { video, setTab } = useOptimizer()
+  const { video, setTab, uploads, detail } = useOptimizer()
   const qc = useQueryClient()
   const { data, isLoading } = useProviders()
   const imageProviders = useMemo(
@@ -97,6 +97,26 @@ export function ImageGenDialog({
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
   const [review, setReview] = useState<ThumbnailIdea | null>(null)
+  // The starting image: the one the dialog opened with, or any other the
+  // user picks (uploads of this session, the live thumbnail, generated ones).
+  const [refPick, setRefPick] = useState<{ src: string; label?: string } | undefined>(reference)
+  const choices = useMemo(() => {
+    if (!reference) return []
+    const out: { src: string; label: string; kind: string }[] = []
+    const add = (src: string | undefined, label: string, kind: string) => {
+      if (src && !out.some((x) => x.src === src)) out.push({ src, label, kind })
+    }
+    add(reference.src, reference.label || 'Selected image', 'selected')
+    uploads.forEach((u) => add(u.src, u.label || 'Your upload', 'upload'))
+    add(api.thumbnailUrl(video.id, video.thumb?.analyzedAt), 'Live thumbnail', 'live')
+    ;(detail.suggestions ?? [])
+      .filter((s) => s.task === 'thumbnail_image')
+      .flatMap((s) => (s.content.images ?? []).map((img, i) => ({ src: img.url, label: `${s.provider} #${i + 1}` })))
+      .slice(0, 8)
+      .forEach((g) => add(g.src, g.label, 'generated'))
+    return out
+  }, [reference, uploads, video.id, video.thumb?.analyzedAt, detail.suggestions])
+  const ref = reference ? refPick ?? reference : undefined
   const idea = useLatestIdea(video.id)
   const types = useMemo(() => typeLabels(video.title ?? '', video.description ?? ''), [video.title, video.description])
   const ideas = useMemo(() => {
@@ -106,6 +126,7 @@ export function ImageGenDialog({
 
   useEffect(() => {
     if (open) {
+      setRefPick(reference)
       setMode('keep')
       setPrompt(reference ? KEEP_PROMPT : initialPrompt)
       setReview(null)
@@ -128,10 +149,10 @@ export function ImageGenDialog({
 
   // A vision model reviews the reference image and writes the edit.
   const askAI = async () => {
-    if (!reference) return
+    if (!ref) return
     setAsking(true)
     try {
-      const job = await api.generate({ task: 'thumbnail', videoId: video.id, image: await toDataUrl(reference.src), imageMode: mode })
+      const job = await api.generate({ task: 'thumbnail', videoId: video.id, image: await toDataUrl(ref.src), imageMode: mode })
       trackJob(job, {
         success: 'The AI reviewed your image',
         onDone: async (j) => {
@@ -168,7 +189,7 @@ export function ImageGenDialog({
         prompt: prompt.trim(),
         count: Number(count),
         useThumbnail: reference ? false : useThumbnail,
-        reference: reference ? await toDataUrl(reference.src) : undefined,
+        reference: ref ? await toDataUrl(ref.src) : undefined,
         mode: reference ? mode : undefined,
         text: t || undefined,
         textStyle: t ? textStyle.trim() || undefined : undefined,
@@ -228,10 +249,10 @@ export function ImageGenDialog({
         <div className="space-y-4">
           {reference && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2 p-3">
-              <img src={reference.src} alt="" className="aspect-video w-36 shrink-0 rounded-lg object-cover" />
+              <img src={ref?.src} alt="" className="aspect-video w-36 shrink-0 rounded-lg object-cover" />
               <div className="min-w-0 flex-1">
                 <div className="text-[12px] text-fg-3">Starting image</div>
-                <div className="truncate text-[13px] font-medium text-fg">{reference.label || 'Your image'}</div>
+                <div className="truncate text-[13px] font-medium text-fg">{ref?.label || 'Your image'}</div>
                 {review && (review.aiScore ?? 0) > 0 && (
                   <div className="mt-1 text-[12px] text-fg-2">
                     AI score of this image: <b className="text-fg">{review.aiScore?.toFixed(1)}</b>
@@ -254,6 +275,33 @@ export function ImageGenDialog({
                 </ul>
               )}
             </div>
+          )}
+
+          {choices.length > 1 && (
+            <Field label="Starting image" hint="Click the image that the generator must start from.">
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {choices.map((c) => (
+                  <button
+                    key={c.src}
+                    type="button"
+                    title={c.label}
+                    onClick={() => {
+                      setRefPick({ src: c.src, label: c.label })
+                      setReview(null)
+                    }}
+                    className={cn(
+                      'relative shrink-0 overflow-hidden rounded-lg border-2 transition-colors',
+                      ref?.src === c.src ? 'border-accent' : 'border-transparent opacity-70 hover:opacity-100',
+                    )}
+                  >
+                    <img src={c.src} alt="" className="aspect-video w-24 object-cover" />
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/65 px-1 text-[10px] text-white">
+                      {c.kind === 'upload' ? 'Upload' : c.kind === 'live' ? 'Live' : c.kind === 'generated' ? 'AI' : 'Selected'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </Field>
           )}
 
           {reference && (

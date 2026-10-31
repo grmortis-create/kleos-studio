@@ -29,6 +29,7 @@ import { ScorePill } from '@/components/score'
 import { AITargetPicker, Markdown, ProviderIcon, isTextProvider, useDefaultTargets, useProviders } from '@/components/domain'
 import { parseGenResult, useOptimizer, type GenResult } from './context'
 import { SuggestionCard } from './SuggestionCard'
+import { QuickCheck } from './QuickCheck'
 
 type GenTask = Extract<Task, 'full' | 'titles' | 'description' | 'tags' | 'thumbnail' | 'links'>
 type Lang = 'auto' | 'el' | 'en'
@@ -163,6 +164,7 @@ export function AIPanel({ className }: { className?: string }) {
       </div>
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+        <QuickCheck targets={validTargets} />
         {!setupOpen && (
           <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
             <button

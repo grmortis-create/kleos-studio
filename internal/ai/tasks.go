@@ -25,6 +25,7 @@ type TaskInput struct {
 	Instructions string                    // extra user instructions
 	Candidates   []model.SuggestionContent // TaskJudge: candidates to rank
 	User         string
+	Taste        string // what the agency picked before (titles, descriptions)
 }
 
 // TaskOutput is the parsed result of a task.
@@ -161,6 +162,20 @@ func ParseTaskOutput(in TaskInput, text string) (model.SuggestionContent, error)
 		}
 		if len(c.Titles) == 0 && c.Description == "" && len(c.Tags) == 0 {
 			return c, fmt.Errorf("ai: full: %w", errEmpty)
+		}
+	case model.TaskQuick:
+		c.Titles = parseTitles(obj, 3, titleHardMax)
+		c.Descriptions = parseDescriptions(obj, 3)
+		for i := range c.Descriptions {
+			c.Descriptions[i].Text, _ = guardDescription(in, c.Descriptions[i].Text, "", allowed)
+		}
+		c.Hashtags = cleanHashtags(getStrings(obj, "hashtags"), 3)
+		c.Tags = cleanTags(getStrings(obj, "tags"), 20, 480)
+		if len(c.Descriptions) > 0 {
+			c.Description = c.Descriptions[0].Text
+		}
+		if len(c.Titles) == 0 && len(c.Descriptions) == 0 {
+			return c, fmt.Errorf("ai: quick: %w", errEmpty)
 		}
 	case model.TaskChannelStrategy:
 		c.Text = stripFences(getString(obj, "text", "markdown", "strategy", "document"))
@@ -326,6 +341,35 @@ func cleanHashtags(in []string, n int) []string {
 			if len(out) >= n {
 				return out
 			}
+		}
+	}
+	return out
+}
+
+// parseDescriptions reads the description options (objects or plain strings).
+func parseDescriptions(o map[string]any, max int) []model.DescriptionIdea {
+	v, _ := field(o, "descriptions", "description_options", "descs")
+	list, _ := v.([]any)
+	var out []model.DescriptionIdea
+	for _, x := range list {
+		var d model.DescriptionIdea
+		if m, ok := x.(map[string]any); ok {
+			d = model.DescriptionIdea{Text: getString(m, "text", "description", "body"), Angle: strings.ToLower(getString(m, "angle", "style")), Why: getString(m, "why", "reason")}
+		} else {
+			d.Text = asString(x)
+		}
+		d.Text = strings.TrimSpace(d.Text)
+		if d.Text == "" {
+			continue
+		}
+		out = append(out, d)
+		if len(out) >= max {
+			break
+		}
+	}
+	if len(out) == 0 { // a model that wrote one "description" only
+		if s := getString(o, "description", "desc"); s != "" {
+			out = append(out, model.DescriptionIdea{Text: s})
 		}
 	}
 	return out

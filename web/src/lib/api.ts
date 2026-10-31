@@ -268,6 +268,11 @@ export const api = {
   providerModels: (id: string) => get<string[]>(`/api/ai/providers/${id}/models`),
   detectProviders: () => post<T.AIProvider[]>('/api/ai/detect'),
   generate: (g: GenerateInput) => post<T.Job>('/api/ai/generate', g),
+  /** What the agency picked before (learned from published AI options). */
+  aiTaste: (creatorId?: number) =>
+    get<{ picks: number; ownPicks: number; titleAngles: Record<string, number>; descAngles: Record<string, number> }>(
+      `/api/ai/taste${creatorId ? `?creatorId=${creatorId}` : ''}`,
+    ),
   chat: (c: { target?: T.AITarget; prompt: string; history?: { role: 'user' | 'assistant'; text: string }[]; creatorId?: number; videoId?: string }) =>
     post<{ text: string; provider: string; model: string; mode: string; inTokens: number; outTokens: number; costUsd: number; latencyMs: number }>('/api/ai/chat', c),
   usage: (days = 30) => get<T.UsageResponse>(`/api/ai/usage${qs({ days })}`),

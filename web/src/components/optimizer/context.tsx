@@ -90,6 +90,9 @@ export interface OptimizerState {
   sources: Partial<Record<DraftField, number>>
   candidate: Candidate | null
   setCandidate: (c: Candidate | null) => void
+  /** Images uploaded in this session (newest first): starting images for "Improve with AI". */
+  uploads: Candidate[]
+  addUpload: (c: Candidate) => void
   /** Stores an uploaded candidate in the media folder (once) and returns it with its file. */
   storeCandidate: () => Promise<Candidate | null>
   /** Rubric scores of the current video (fresh preview, falls back to the audit). */
@@ -170,6 +173,8 @@ function useOptimizerState(detail: VideoDetail): OptimizerState {
   const [draft, setDraft] = useState<DraftValues>(() => saved?.draft ?? base)
   const [sources, setSources] = useState<Partial<Record<DraftField, number>>>(() => saved?.sources ?? {})
   const [candidate, setCandidate] = useState<Candidate | null>(null)
+  const [uploads, setUploads] = useState<Candidate[]>([])
+  const addUpload = useCallback((c: Candidate) => setUploads((u) => [c, ...u.filter((x) => x.src !== c.src)].slice(0, 8)), [])
   const restored = useRef(!!saved)
 
   const candRef = useRef(candidate)
@@ -358,6 +363,8 @@ function useOptimizerState(detail: VideoDetail): OptimizerState {
     sources,
     candidate,
     setCandidate,
+    uploads,
+    addUpload,
     storeCandidate,
     current,
     live,

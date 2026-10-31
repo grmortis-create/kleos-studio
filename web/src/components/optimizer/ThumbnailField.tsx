@@ -165,7 +165,7 @@ function PhonePreview() {
 /* ------------------------------------------------------------------ */
 
 function UploadZone() {
-  const { setCandidate } = useOptimizer()
+  const { setCandidate, addUpload } = useOptimizer()
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -190,6 +190,7 @@ function UploadZone() {
           element: res.score,
         }
         setCandidate(c)
+        addUpload(c)
         toast.success(`Candidate scored ${res.score?.score?.toFixed(1) ?? '–'} / 10`, { description: c.label })
       } catch (e) {
         toast.error('Could not score the image', { description: (e as Error).message })
@@ -197,7 +198,7 @@ function UploadZone() {
         setBusy(false)
       }
     },
-    [setCandidate],
+    [setCandidate, addUpload],
   )
 
   // paste an image anywhere on the page while the Thumbnail tab is open

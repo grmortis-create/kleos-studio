@@ -257,10 +257,13 @@ export interface KeywordStat {
 }
 
 export type Task =
-  | 'titles' | 'description' | 'tags' | 'thumbnail' | 'thumbnail_image' | 'links' | 'full'
+  | 'titles' | 'description' | 'tags' | 'thumbnail' | 'thumbnail_image' | 'links' | 'full' | 'quick'
   | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips'
 
 export interface TitleIdea { text: string; angle?: string; why?: string; score: number }
+
+/** One description option of the 1-click check. */
+export interface DescriptionIdea { text: string; angle?: string; why?: string; score: number }
 
 export interface ThumbnailIdea {
   critique?: string
@@ -299,6 +302,8 @@ export interface GeneratedImage {
 export interface SuggestionContent {
   titles?: TitleIdea[]
   description?: string
+  /** 1-click check: the description options, best first. */
+  descriptions?: DescriptionIdea[]
   tags?: string[]
   hashtags?: string[]
   thumbnail?: ThumbnailIdea

@@ -69,6 +69,9 @@ Goal: the thumbnail these viewers would actually click, true to what the video c
 // Task definitions
 // ---------------------------------------------------------------------------
 
+// tasteTasks get the agency's earlier picks in the prompt.
+var tasteTasks = map[string]bool{model.TaskTitles: true, model.TaskDescription: true, model.TaskFull: true, model.TaskQuick: true}
+
 // taskDef is the instruction block and JSON shape of one task.
 type taskDef struct {
 	Elements []string // audit elements to show
@@ -123,6 +126,12 @@ var taskDefs = map[string]taskDef{
 		Intro:    "TASK: Optimize this video's full packaging and metadata in one pass: 5 titles (strongest first), the complete description, the tag set and a thumbnail concept. Keep them consistent: the same primary keyword, and a thumbnail that complements title 1.",
 		Rules:    titleRules + "\n\n" + descriptionRules + "\n\n" + tagRules + "\n\n" + thumbConceptRules,
 		Schema:   `{"titles":[{"text":"...","angle":"...","why":"..."}],"description":"...","hashtags":["#...","#...","#..."],"tags":["..."],"thumbnail":{"critique":"...","strengths":["..."],"problems":["..."],"aiScore":null,"concept":"...","videoType":"highlights","textOverlay":"...","textOptions":[{"text":"...","why":"..."}],"textStyle":"...","composition":"...","colors":"...","emotion":"...","prompt":"..."},"rationale":"the main fixes vs the audit, 2-3 sentences"}`,
+	},
+	model.TaskQuick: {
+		Elements: []string{model.ElTitle, model.ElDescription, model.ElTags, model.ElLinks},
+		Intro:    "TASK: One-click check. Write 3 title options and 3 complete description options for this video, each with a clearly different angle (strongest first), plus one tag set. The agency picks one title and one description.",
+		Rules:    titleRules + "\n\n" + descriptionRules + "\n\n" + tagRules,
+		Schema:   `{"titles":[{"text":"...","angle":"curiosity|benefit|how-to|list|story|contrarian|challenge|comparison","why":"..."}],"descriptions":[{"text":"full description with \n line breaks","angle":"story|benefit|keyword-first|list|hype","why":"..."}],"hashtags":["#...","#...","#..."],"tags":["..."]}`,
 	},
 	model.TaskChannelStrategy: {
 		Elements: nil,
@@ -288,6 +297,10 @@ func BuildTaskPrompt(in TaskInput, vision bool) (system, prompt string, err erro
 	}
 	if in.Task == model.TaskJudge {
 		writeCandidates(&b, in.Candidates)
+	}
+	if t := strings.TrimSpace(in.Taste); t != "" && tasteTasks[in.Task] {
+		b.WriteString("\n## What this agency picked before (learn its taste)\n" + truncate(t, 1800) +
+			"\nWrite in the style, angle and length of the picked options; avoid the style of the ones it passed over.\n")
 	}
 
 	b.WriteString("\n---\n")
@@ -492,7 +505,7 @@ func writeVideo(b *strings.Builder, v *model.Video, c *model.Creator, task strin
 	} else {
 		b.WriteString(fmt.Sprintf("- Current description (%d characters):\n\"\"\"\n%s\n\"\"\"\n", runeLen(desc), truncate(desc, 5000)))
 	}
-	if task == model.TaskDescription || task == model.TaskFull || task == model.TaskLinks {
+	if task == model.TaskDescription || task == model.TaskFull || task == model.TaskQuick || task == model.TaskLinks {
 		if ch := chapterLines(desc); len(ch) > 0 {
 			b.WriteString("- Chapters found in the current description (keep VERBATIM):\n")
 			for _, l := range ch {

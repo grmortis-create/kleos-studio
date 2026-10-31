@@ -115,8 +115,20 @@ func (c Config) openAICreds() openAICreds {
 	return openAICreds{
 		key:   firstNonEmpty(img.APIKey, txt.APIKey),
 		base:  normalizeOpenAIBase(firstNonEmpty(img.BaseURL, txt.BaseURL, defaultOpenAIBase)),
-		model: firstNonEmpty(img.DefaultModel, DefaultOpenAIImageModel),
+		model: currentOpenAIImageModel(img.DefaultModel),
 	}
+}
+
+// retiredOpenAIImageModels no longer work; a saved default from an older
+// version moves to the current default.
+var retiredOpenAIImageModels = map[string]bool{"gpt-image-1": true, "dall-e-3": true, "dall-e-2": true}
+
+func currentOpenAIImageModel(saved string) string {
+	saved = strings.TrimSpace(saved)
+	if saved == "" || retiredOpenAIImageModels[strings.ToLower(saved)] {
+		return DefaultOpenAIImageModel
+	}
+	return saved
 }
 
 // normalizeOpenAIBase appends /v1 when the base URL has no path.

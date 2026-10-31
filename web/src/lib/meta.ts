@@ -91,6 +91,7 @@ export const TASKS: Record<Task, { label: string; description: string; needsVide
   thumbnail_image: { label: 'Thumbnail images', description: 'Generated thumbnails', needsVideo: true },
   links: { label: 'Links fix', description: 'Correct social links', needsVideo: true },
   full: { label: 'Full optimization', description: 'Titles, description, tags and thumbnail concept at once', needsVideo: true },
+  quick: { label: '1-click check', description: '3 titles and 3 descriptions to pick from, learned from your earlier picks', needsVideo: true },
   channel_strategy: { label: 'Channel strategy', description: 'Diagnosis, priorities and a 30-day plan', needsVideo: false },
   outreach: { label: 'Outreach e-mail', description: 'Personal pitch based on the audit', needsVideo: false },
   shorts_metadata: { label: 'Shorts metadata', description: 'Title, description and tags for a Short', needsVideo: false },

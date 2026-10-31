@@ -108,3 +108,12 @@ func TestKeepModeHighFidelity(t *testing.T) {
 		t.Fatal("other models do not know input_fidelity")
 	}
 }
+
+// An old saved default (gpt-image-1, retired) moves to the current model.
+func TestRetiredOpenAIImageModel(t *testing.T) {
+	for saved, want := range map[string]string{"": DefaultOpenAIImageModel, "gpt-image-1": DefaultOpenAIImageModel, "DALL-E-3": DefaultOpenAIImageModel, "gpt-image-2": "gpt-image-2", "gpt-image-1.5": "gpt-image-1.5"} {
+		if got := currentOpenAIImageModel(saved); got != want {
+			t.Errorf("%q -> %q, want %q", saved, got, want)
+		}
+	}
+}

@@ -684,6 +684,32 @@ func (s *Store) ListChanges(ctx context.Context, videoID string, creatorID int64
 	return out, rows.Err()
 }
 
+// ListRecentChanges returns the newest changes of all creators.
+func (s *Store) ListRecentChanges(ctx context.Context, limit int) ([]model.Change, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT id, data FROM changes ORDER BY id DESC LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []model.Change{}
+	for rows.Next() {
+		var id int64
+		var data string
+		if err := rows.Scan(&id, &data); err != nil {
+			return nil, err
+		}
+		var c model.Change
+		if json.Unmarshal([]byte(data), &c) == nil {
+			c.ID = id
+			out = append(out, c)
+		}
+	}
+	return out, rows.Err()
+}
+
 // SaveClipJob upserts a clip job.
 func (s *Store) SaveClipJob(ctx context.Context, j *model.ClipJob) error {
 	if j.CreatedAt.IsZero() {

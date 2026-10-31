@@ -4,6 +4,14 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.8 - 2026-10-31
+
+- **1-click check** (video page → AI co-pilot, at the top): one click gives 3 titles and 3 complete descriptions (with the correct links) and a tag set, each scored with the rubric. Select one title and one description, then click **Use selected**, and publish with the bar at the bottom.
+- **Kleos learns your taste**: every title and description that you publish or mark as applied from an AI answer is a pick, and the other options are what you passed over. Kleos adds your picks to the AI prompts (titles, description, full, 1-click check), and it pre-selects the option most like your usual pick ("Your usual pick"). With few picks for a channel, it also uses your picks on other channels.
+- **Select the starting image** in **Improve with AI**: your uploads of this session, the live thumbnail or a generated image. Before, Kleos could start from the last generated image instead of your upload.
+- An old saved image model that no longer exists (GPT Image 1, DALL-E) now uses the current default, GPT Image 2.5.
+- AI Hub → Routing: choose the default model of the 1-click check.
+
 ## 1.3.7 - 2026-10-31
 
 - **Improve with AI keeps your picture** (new default mode **Keep my image (colors + text)**):

@@ -90,6 +90,7 @@ func (s *Server) routes() {
 	// AI
 	h("GET /api/ai/providers", viewer, s.aiProviders)
 	h("PUT /api/ai/providers/{id}", admin, s.aiConfigure)
+	h("GET /api/ai/taste", viewer, s.aiTaste)
 	h("POST /api/ai/providers/{id}/test", editor, s.aiTest)
 	h("GET /api/ai/providers/{id}/models", viewer, s.aiModels)
 	h("POST /api/ai/detect", editor, s.aiDetect)
