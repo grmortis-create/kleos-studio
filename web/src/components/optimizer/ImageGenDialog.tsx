@@ -19,7 +19,11 @@ import { ideaTexts, useLatestIdea } from '@/components/creative/Generator'
 import { newestFirst } from '@/components/creative/shared'
 import { useOptimizer } from './context'
 
-/** Default edit prompt when an image is the starting point. */
+/** Default prompt of keep mode: the same picture, light color fixes. */
+export const KEEP_PROMPT =
+  'Keep the picture exactly as it is. Only make the colors a little richer and the contrast a little stronger where it helps, so it stands out at phone size.'
+
+/** Default prompt of redesign mode. */
 export const IMPROVE_PROMPT =
   'Improve this YouTube thumbnail and keep what works: the same main subject (the same person and face, if there is one) and the overall layout. ' +
   'Make it more click-worthy: one clear focal point, a bigger and more readable expression, a cleaner background, stronger contrast, ' +
@@ -29,6 +33,24 @@ export const IMPROVE_PROMPT =
 const TEXT_GOOD = ['openai-image', 'gemini-image', 'codex-image']
 
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
+
+/** Labels that say what the video is, read from its title and description. */
+function typeLabels(title: string, description: string): string[] {
+  const t = `${title}\n${description.slice(0, 600)}`
+  const out: string[] = []
+  const add = (re: RegExp, label: string) => re.test(t) && !out.includes(label) && out.push(label)
+  add(/highlight|χάιλαϊτ/i, 'HIGHLIGHTS')
+  add(/best moments|καλύτερες στιγμές/i, 'BEST MOMENTS')
+  const top = t.match(/\btop\s*(\d{1,3})\b/i)
+  if (top) out.push(`TOP ${top[1]}`)
+  add(/\breview\b|κριτική/i, 'REVIEW')
+  add(/tutorial|how to|οδηγός|πώς να/i, 'HOW TO')
+  add(/reaction|αντίδραση/i, 'REACTION')
+  add(/challenge|πρόκληση/i, 'CHALLENGE')
+  add(/funny|fails|αστεί/i, 'FUNNY MOMENTS')
+  add(/\bfinal\b|τελικός/i, 'FINAL')
+  return out.slice(0, 3)
+}
 
 async function toDataUrl(src: string): Promise<string> {
   if (src.startsWith('data:')) return src
@@ -67,6 +89,7 @@ export function ImageGenDialog({
   const provider = imageProviders.find((p) => p.id === providerId) ?? imageProviders[0]
   const [model, setModel] = useState('')
   const [count, setCount] = useState<'1' | '2' | '3' | '4'>('2')
+  const [mode, setMode] = useState<'keep' | 'redesign'>('keep')
   const [prompt, setPrompt] = useState(initialPrompt)
   const [text, setText] = useState('')
   const [textStyle, setTextStyle] = useState('')
@@ -75,14 +98,28 @@ export function ImageGenDialog({
   const [asking, setAsking] = useState(false)
   const [review, setReview] = useState<ThumbnailIdea | null>(null)
   const idea = useLatestIdea(video.id)
-  const ideas = ideaTexts(review ?? idea)
+  const types = useMemo(() => typeLabels(video.title ?? '', video.description ?? ''), [video.title, video.description])
+  const ideas = useMemo(() => {
+    const all = [...types.map((text) => ({ text, why: 'What the video is, from its title' })), ...ideaTexts(review ?? idea)]
+    return all.filter((o, i) => all.findIndex((x) => x.text.toLowerCase() === o.text.toLowerCase()) === i)
+  }, [types, review, idea])
 
   useEffect(() => {
     if (open) {
-      setPrompt(initialPrompt)
+      setMode('keep')
+      setPrompt(reference ? KEEP_PROMPT : initialPrompt)
       setReview(null)
+      // A highlights video gets HIGHLIGHTS, and so on: one click less.
+      if (reference && types[0]) setText((t) => t || types[0])
     }
-  }, [open, initialPrompt])
+  }, [open, initialPrompt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const switchMode = (m: 'keep' | 'redesign') => {
+    setMode(m)
+    // Swap the default prompt; a prompt the user wrote stays.
+    if (m === 'redesign' && prompt === KEEP_PROMPT) setPrompt(IMPROVE_PROMPT)
+    if (m === 'keep' && prompt === IMPROVE_PROMPT) setPrompt(KEEP_PROMPT)
+  }
   useEffect(() => {
     setModel(provider?.defaultModel ?? '')
   }, [provider?.id, provider?.defaultModel])
@@ -94,7 +131,7 @@ export function ImageGenDialog({
     if (!reference) return
     setAsking(true)
     try {
-      const job = await api.generate({ task: 'thumbnail', videoId: video.id, image: await toDataUrl(reference.src) })
+      const job = await api.generate({ task: 'thumbnail', videoId: video.id, image: await toDataUrl(reference.src), imageMode: mode })
       trackJob(job, {
         success: 'The AI reviewed your image',
         onDone: async (j) => {
@@ -132,6 +169,7 @@ export function ImageGenDialog({
         count: Number(count),
         useThumbnail: reference ? false : useThumbnail,
         reference: reference ? await toDataUrl(reference.src) : undefined,
+        mode: reference ? mode : undefined,
         text: t || undefined,
         textStyle: t ? textStyle.trim() || undefined : undefined,
       })
@@ -160,7 +198,9 @@ export function ImageGenDialog({
       title={reference ? 'Improve this image with AI' : 'Generate thumbnail images'}
       description={
         reference
-          ? 'The generator starts from your image, keeps what works and makes it more click-worthy. Each result is scored with the thumbnail rubric.'
+          ? mode === 'keep'
+            ? 'The generator keeps your picture as it is, corrects colors and contrast only where it helps, and adds the text. Each result is scored with the thumbnail rubric.'
+            : 'The generator makes a new design based on your picture. Each result is scored with the thumbnail rubric.'
           : 'Each image is measured and scored with the thumbnail rubric.'
       }
       footer={
@@ -216,6 +256,19 @@ export function ImageGenDialog({
             </div>
           )}
 
+          {reference && (
+            <Field label="Mode">
+              <Segmented
+                value={mode}
+                onChange={switchMode}
+                options={[
+                  { value: 'keep', label: 'Keep my image (colors + text)' },
+                  { value: 'redesign', label: 'Redesign from my image' },
+                ]}
+              />
+            </Field>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Generator">
               <Select
@@ -253,7 +306,9 @@ export function ImageGenDialog({
             <div className="flex items-center gap-1.5 text-[13px] font-medium text-fg">
               <Type className="size-3.5" />
               Text in the image
-              <span className="font-normal text-fg-3">· optional, replaces the old text</span>
+              <span className="font-normal text-fg-3">
+                · optional, {reference && mode === 'keep' ? 'added on top of your picture' : 'replaces any old text'}
+              </span>
             </div>
             <Field
               label="Text"

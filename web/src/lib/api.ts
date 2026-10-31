@@ -119,6 +119,8 @@ export interface GenerateInput {
   judge?: boolean
   /** Task thumbnail: review this design (data URL) instead of the live thumbnail. */
   image?: string
+  /** With image: keep (light edit + text, default) or redesign. */
+  imageMode?: 'keep' | 'redesign'
 }
 
 export interface ImagesInput {
@@ -131,6 +133,8 @@ export interface ImagesInput {
   /** Exact text the image must show (Kleos adds the instruction). */
   text?: string
   textStyle?: string
+  /** With a reference image: keep the picture (colors, contrast, text) or redesign it. */
+  mode?: 'keep' | 'redesign'
   count?: number
   workflowId?: string
   seed?: number

@@ -163,6 +163,7 @@ type ImageRequest struct {
 	Prompt         string         `json:"prompt"`
 	NegativePrompt string         `json:"negativePrompt"`
 	Text           string         `json:"text"`      // exact text the image must show (optional)
+	Mode           string         `json:"mode"`      // with a Reference: keep (default in the UI) | redesign
 	TextStyle      string         `json:"textStyle"` // how the text looks (optional)
 	Count          int            `json:"count"`
 	Width          int            `json:"width"`      // default 1280
@@ -203,7 +204,12 @@ func (s *Service) GenerateImages(ctx context.Context, req ImageRequest, progress
 	}
 	written := req.Prompt
 	req.Text = cleanImageText(req.Text)
-	req.Prompt = withImageText(req.Prompt, req.Text, req.TextStyle)
+	keep := req.Mode == ModeKeep && len(req.Reference) > 0
+	if keep {
+		req.Prompt = withKeepText(keepBrief+req.Prompt, req.Text, req.TextStyle)
+	} else {
+		req.Prompt = withImageText(req.Prompt, req.Text, req.TextStyle)
+	}
 	if cfg.MediaDir == "" {
 		return nil, errors.New("creative: media dir not configured")
 	}
@@ -219,7 +225,9 @@ func (s *Service) GenerateImages(ctx context.Context, req ImageRequest, progress
 	if req.Provider == "" {
 		req.Provider = ProviderOpenAI
 	}
-	req.Prompt = withClickBrief(req.Provider, req.Prompt)
+	if !keep {
+		req.Prompt = withClickBrief(req.Provider, req.Prompt)
+	}
 	if cfg.disabled(req.Provider) {
 		return nil, fmt.Errorf("creative: provider %s is disabled", req.Provider)
 	}
@@ -298,6 +306,41 @@ func withClickBrief(provider, prompt string) string {
 		return prompt
 	}
 	return clickBrief + prompt
+}
+
+// Image modes with a reference image.
+const (
+	ModeKeep     = "keep"     // keep the picture, correct colors / contrast, add text
+	ModeRedesign = "redesign" // a new design based on the picture
+)
+
+// keepBrief opens the prompt in keep mode: an edit, not a new design.
+const keepBrief = "Edit the attached image. It must stay the same picture: keep every person, face, expression, object, logo, the composition, the framing and the background exactly as they are. " +
+	"Do not crop, zoom, redraw, move, add or remove anything, and do not change the style. " +
+	"Only correct the colors, contrast, brightness and sharpness where it helps, so the picture stands out at phone size: subtle and natural, no oversaturation. Keep the full 16:9 frame.\n\n"
+
+// withKeepText adds the text instruction of keep mode: the text goes over
+// the picture, everything else stays.
+func withKeepText(prompt, text, style string) string {
+	text = cleanImageText(text)
+	if text == "" {
+		return prompt
+	}
+	style = strings.Join(strings.Fields(style), " ")
+	if style == "" {
+		style = DefaultTextStyle
+	}
+	var b strings.Builder
+	b.WriteString(strings.TrimRight(prompt, " \n"))
+	b.WriteString("\n\nTEXT TO ADD: put exactly this text on the picture, letter for letter, one time: \"" + text + "\"\n")
+	if hasGreek(text) {
+		b.WriteString("- The text is Greek: use exactly these Greek letters (no Latin look-alike letters, no added accents).\n")
+	}
+	b.WriteString("- Style: " + style + "\n")
+	b.WriteString("- Bold and nice-looking like the thumbnails of top YouTube creators: large, at most 2 lines, thick letters, strong contrast with a thick outline, a glow or a colored box.\n")
+	b.WriteString("- Place it over a calm area of the picture, never over a face, and keep the bottom-right corner free (the video length badge covers it).\n")
+	b.WriteString("- Add no other words. Everything else in the picture stays unchanged.")
+	return b.String()
 }
 
 // cleanImageText trims quotes and spaces and cuts the text to maxImageText.

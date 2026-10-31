@@ -30,6 +30,7 @@ type imagesReq struct {
 	Prompt         string         `json:"prompt"`
 	NegativePrompt string         `json:"negativePrompt"`
 	Text           string         `json:"text"`      // exact text the image must show
+	Mode           string         `json:"mode"`      // with a reference: keep | redesign
 	TextStyle      string         `json:"textStyle"` // how the text looks
 	Count          int            `json:"count"`
 	WorkflowID     string         `json:"workflowId"`
@@ -101,7 +102,7 @@ func (s *Server) generateImages(w http.ResponseWriter, r *http.Request) {
 	title := fmt.Sprintf("Thumbnails · %s · %d image(s)", in.Provider, in.Count)
 	job := s.Jobs.Start("thumbgen", title, model.Job{CreatorID: in.CreatorID, VideoID: in.VideoID, CreatedBy: user},
 		func(ctx context.Context, ctl *jobs.Ctl) (any, error) {
-			req := creative.ImageRequest{Provider: in.Provider, Model: in.Model, Prompt: in.Prompt, NegativePrompt: in.NegativePrompt, Text: in.Text, TextStyle: in.TextStyle,
+			req := creative.ImageRequest{Provider: in.Provider, Model: in.Model, Prompt: in.Prompt, NegativePrompt: in.NegativePrompt, Text: in.Text, TextStyle: in.TextStyle, Mode: in.Mode,
 				Count: in.Count, Width: 1280, Height: 720, Reference: ref, WorkflowID: in.WorkflowID, Seed: in.Seed, Params: in.Params, User: user}
 			imgs, err := s.Creative.GenerateImages(ctx, req, ctl.Progress)
 			if err != nil {

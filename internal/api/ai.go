@@ -184,12 +184,21 @@ type generateReq struct {
 	Judge        bool             `json:"judge"`
 	// Image (data URL, task thumbnail): review this design instead of the
 	// live thumbnail, for example an image that the agency uploaded.
-	Image string `json:"image"`
+	Image     string `json:"image"`
+	ImageMode string `json:"imageMode"` // keep (default) | redesign
 }
 
 // designReview is added to the instructions when the AI reviews an uploaded
 // design instead of the live thumbnail.
 const designReview = "The attached image is a NEW DESIGN that the agency made for this video, not the live thumbnail. Critique this design, and write the \"prompt\" as an edit of THIS image into a better, click-worthy thumbnail: keep its subject, person and layout when they work, and fix what is weak."
+
+// designKeep is the review instruction of keep mode (the default): the
+// agency keeps the picture and only wants color fixes and a text.
+const designKeep = "The attached image is the picture that the agency wants to KEEP for this video (not the live thumbnail). Critique it, but write the \"prompt\" as a LIGHT EDIT only: " +
+	"keep the same picture exactly (every person, face, object, logo, the composition, the framing and the background); no cropping, no redrawing, no moving, adding or removing anything; " +
+	"only say which corrections of color, contrast, brightness and sharpness help, and keep them subtle. If the picture is already good, say to keep the colors. " +
+	"For \"textOverlay\" choose a short bold label that says what the video is, from its title and description (for a highlights video: HIGHLIGHTS; otherwise the result, the number, the verdict or the moment), " +
+	"and make it the first of \"textOptions\". In \"textStyle\" describe bold, clean lettering for that type of video, placed over a calm area that covers no face."
 
 // readyTextProviders lists text providers that are ready, API first.
 func (s *Server) readyTextProviders(ctx context.Context) []model.AIProvider {
@@ -314,7 +323,11 @@ func (s *Server) aiGenerate(w http.ResponseWriter, r *http.Request) {
 			v.Thumb = m
 			tc.video = &v
 		}
-		in.Instructions = strings.TrimSpace(designReview + "\n" + in.Instructions)
+		review := designKeep
+		if in.ImageMode == "redesign" {
+			review = designReview
+		}
+		in.Instructions = strings.TrimSpace(review + "\n" + in.Instructions)
 	}
 	user := userName(r)
 	label := taskLabel(in.Task)

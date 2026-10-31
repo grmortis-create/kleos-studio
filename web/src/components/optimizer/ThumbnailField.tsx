@@ -18,7 +18,7 @@ import { TextSizeBadge } from '@/components/creator/thumbs'
 import { useOptimizer, type Candidate } from './context'
 import { useApplyImage, useChooseCandidate } from './actions'
 import { ConfirmDialog } from './Confirm'
-import { IMPROVE_PROMPT, ImageGenDialog } from './ImageGenDialog'
+import { ImageGenDialog, KEEP_PROMPT } from './ImageGenDialog'
 import { fileToThumbDataUrl, ytThumb } from './utils'
 
 export function ThumbnailField() {
@@ -348,7 +348,7 @@ function CandidateActions() {
           ) : null}
         </div>
       </ConfirmDialog>
-      <ImageGenDialog open={improve} onOpenChange={setImprove} prompt={IMPROVE_PROMPT} reference={{ src: candidate.src, label: candidate.label }} />
+      <ImageGenDialog open={improve} onOpenChange={setImprove} prompt={KEEP_PROMPT} reference={{ src: candidate.src, label: candidate.label }} />
     </div>
   )
 }

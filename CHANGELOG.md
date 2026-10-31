@@ -4,6 +4,15 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.3.7 - 2026-10-31
+
+- **Improve with AI keeps your picture** (new default mode **Keep my image (colors + text)**):
+  - The generator keeps every person, face, object, the layout and the background exactly as they are. It only corrects the colors, contrast, brightness and sharpness where it helps, and adds your text over a calm area, never over a face.
+  - Kleos reads what the video is from its title and fills in the text: for example **HIGHLIGHTS** for a highlights video. Other labels: BEST MOMENTS, TOP 10, REVIEW, HOW TO, REACTION, CHALLENGE, FINAL.
+  - **Ask the AI what to change** suggests only light color fixes in this mode, and a bold label that says what the video is.
+  - GPT Image 1 keeps faces and details closer with high input fidelity. Codex edits the image instead of creating a new one.
+- **Redesign from my image** is the old behavior, for a new design based on your picture.
+
 ## 1.3.6 - 2026-10-31
 
 - **Improve your own image with AI** (video → Thumbnail → Test your own image → **Improve with AI**):

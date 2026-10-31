@@ -162,6 +162,11 @@ func newOpenAIImageRequest(creds openAICreds, req ImageRequest) openAIImageReque
 		Extra:     map[string]any{},
 		Reference: req.Reference,
 	}
+	// Keep mode: GPT Image 1 keeps faces and details much closer with high
+	// input fidelity (other models do not know the parameter).
+	if req.Mode == ModeKeep && len(req.Reference) > 0 && strings.HasPrefix(mdl, "gpt-image-1") {
+		r.Extra["input_fidelity"] = "high"
+	}
 	for _, k := range openAIParamKeys {
 		v, ok := req.Params[k]
 		if !ok || v == nil || v == "" {

@@ -129,7 +129,11 @@ func codexImageArgs(dir, lastFile, modelID, refPath string) []string {
 
 func codexImagePrompt(brief string, hasRef bool) string {
 	var b strings.Builder
-	b.WriteString("Create one YouTube thumbnail image with your built-in image generation tool.\n\n")
+	if hasRef {
+		b.WriteString("Edit the attached image with your built-in image generation tool, exactly as the brief says.\n\n")
+	} else {
+		b.WriteString("Create one YouTube thumbnail image with your built-in image generation tool.\n\n")
+	}
 	b.WriteString("<brief>\n" + strings.TrimSpace(brief) + "\n</brief>\n\n")
 	b.WriteString("Rules:\n")
 	b.WriteString("- Use the image generation tool. Do not write code, do not draw the image with Python or another program, and do not call a web API.\n")
