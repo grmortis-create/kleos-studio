@@ -170,7 +170,18 @@ type patchCreatorReq struct {
 	// Audit plan: 0 / "" = studio default.
 	AuditVideos  *int    `json:"auditVideos"`
 	AuditContent *string `json:"auditContent"`
+	// Agreement: what the agency may change (all = everything).
+	Agreement *agreementPatch `json:"agreement"`
 }
+
+type agreementPatch struct {
+	All         bool     `json:"all"`
+	Fields      []string `json:"fields"`
+	ThumbAlerts bool     `json:"thumbAlerts"`
+	Note        string   `json:"note"`
+}
+
+var agreementFields = map[string]bool{"title": true, "description": true, "tags": true, "thumbnail": true}
 
 func (s *Server) patchCreator(w http.ResponseWriter, r *http.Request) {
 	id, err := pathInt(r, "id")
@@ -240,6 +251,22 @@ func (s *Server) patchCreator(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.AuditContent != nil {
 		c.AuditContent = model.NormalizeContent(*in.AuditContent)
+	}
+	if a := in.Agreement; a != nil {
+		if a.All {
+			c.Agreement = nil
+		} else {
+			ag := &model.Agreement{Fields: []string{}, ThumbAlerts: a.ThumbAlerts, Note: strings.TrimSpace(a.Note)}
+			for _, f := range a.Fields {
+				if agreementFields[f] && !ag.Allows(f) {
+					ag.Fields = append(ag.Fields, f)
+				}
+			}
+			if ag.Allows("thumbnail") {
+				ag.ThumbAlerts = false // the agency fixes the thumbnail itself
+			}
+			c.Agreement = ag
+		}
 	}
 	if err := s.Store.SaveCreator(r.Context(), c); err != nil {
 		fail(w, err)

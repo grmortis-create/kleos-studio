@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
+  BellRing,
   BookOpenText,
   Bot,
   ChevronsLeft,
@@ -28,6 +29,7 @@ import { CommandPalette } from './CommandPalette'
 import { JobsButton } from './JobsPanel'
 import { UpdateBanner } from './UpdateBanner'
 import { WhatsNew } from './WhatsNew'
+import { useAlerts } from '@/pages/Attention'
 import { Logo } from './Logo'
 
 interface NavItem {
@@ -35,6 +37,8 @@ interface NavItem {
   label: string
   icon: ReactNode
   end?: boolean
+  /** Shows the open alert count. */
+  alerts?: boolean
 }
 
 const NAV: { group: string; items: NavItem[] }[] = [
@@ -42,6 +46,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: 'Workspace',
     items: [
       { to: '/', label: 'Dashboard', icon: <LayoutDashboard />, end: true },
+      { to: '/attention', label: 'Needs attention', icon: <BellRing />, alerts: true },
       { to: '/creators', label: 'Creators', icon: <Users /> },
       { to: '/radar', label: 'Greek Radar', icon: <Radar /> },
       { to: '/leads', label: 'Leads pipeline', icon: <Kanban /> },
@@ -65,6 +70,23 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ]
 
+/** Open alerts (CTR, A/B ideas) as a small counter on the nav item. */
+function AlertCount({ collapsed }: { collapsed: boolean }) {
+  const q = useAlerts()
+  const n = q.data?.open ?? 0
+  if (!n) return null
+  return (
+    <span
+      className={cn(
+        'rounded-full bg-[var(--critical)] px-1.5 text-[10.5px] leading-[18px] font-semibold text-white tabular',
+        collapsed ? 'absolute top-0.5 right-0.5' : 'ml-auto',
+      )}
+    >
+      {n}
+    </span>
+  )
+}
+
 function SideLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const link = (
     <NavLink
@@ -83,6 +105,7 @@ function SideLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
           {isActive && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full brand-bg" />}
           {item.icon}
           {!collapsed && <span className="truncate">{item.label}</span>}
+          {item.alerts && <AlertCount collapsed={collapsed} />}
         </>
       )}
     </NavLink>

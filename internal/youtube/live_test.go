@@ -244,3 +244,21 @@ func TestLiveRSS(t *testing.T) {
 	}
 	t.Logf("rss: %d items, first %s %q", len(items), items[0].ID, items[0].Title)
 }
+
+func TestLiveSearchRank(t *testing.T) {
+	c := liveClient(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	rank, err := c.SearchRank(ctx, "rick astley never gonna give you up", "dQw4w9WgXcQ", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("rank of the official video: %d", rank)
+	if rank < 1 || rank > 5 {
+		t.Fatalf("the official video must be near the top, got %d", rank)
+	}
+	none, err := c.SearchRank(ctx, "rick astley never gonna give you up", "AAAAAAAAAAA", 30)
+	if err != nil || none != 0 {
+		t.Fatalf("a video that is not there: %d %v", none, err)
+	}
+}

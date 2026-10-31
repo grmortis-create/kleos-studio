@@ -2,6 +2,8 @@
 // video: changed fields with their score gain, copy-all, mark as applied
 // and publish to YouTube.
 import { useMemo, useState } from 'react'
+import { agreementAllows } from '@/components/creator/AgreementDialog'
+import type { AgreementField } from '@/lib/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, CheckCircle2, ClipboardCheck, Copy, RefreshCw, Send, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -142,11 +144,15 @@ export function ApplyBar() {
     })
   }
 
+  const agreement = o.detail.creator?.agreement
+  const blocked = changed.filter((f) => !agreementAllows(agreement, f as AgreementField))
   const publishDisabledReason = accountsLoading
     ? 'Checking connected channels…'
     : !canPublish
       ? 'This channel is not connected for publishing. The channel owner signs in with Google in Settings → Publishing.'
-      : problems.length
+      : blocked.length
+        ? `The agreement with ${o.detail.creator?.title ?? 'this creator'} does not include: ${blocked.join(', ')}. Undo these changes, or change the agreement on the creator page.`
+        : problems.length
         ? `Fix first: ${problems.join(', ')}.`
         : undefined
 

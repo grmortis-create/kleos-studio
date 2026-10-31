@@ -1079,3 +1079,39 @@ func firstNonEmpty(xs ...string) string {
 	}
 	return ""
 }
+
+// TagRankTags is how many tags of a video get a daily search rank check:
+// the first tags are the main keywords.
+const TagRankTags = 5
+
+// CheckTagRanks searches YouTube for the first tags of a video and stores
+// the position of the video in each search (0 = not in the first 50).
+func (s *Service) CheckTagRanks(ctx context.Context, v *model.Video) ([]model.TagRank, error) {
+	day := time.Now().UTC().Format("2006-01-02")
+	var out []model.TagRank
+	var firstErr error
+	for i, tag := range v.Tags {
+		if i >= TagRankTags {
+			break
+		}
+		tag = strings.TrimSpace(tag)
+		if tag == "" {
+			continue
+		}
+		rank, err := s.YouTube().SearchRank(ctx, tag, v.ID, 50)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			if ctx.Err() != nil {
+				break
+			}
+			continue
+		}
+		out = append(out, model.TagRank{VideoID: v.ID, Tag: tag, Day: day, Rank: rank})
+	}
+	if len(out) == 0 && firstErr != nil {
+		return nil, firstErr
+	}
+	return out, s.st.SaveTagRanks(ctx, out)
+}

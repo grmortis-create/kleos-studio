@@ -184,6 +184,25 @@ func (s *Server) applyChanges(r *http.Request, videoID string, p publishReq, pub
 	if p.Title == nil && p.Description == nil && p.Tags == nil && p.Image == "" {
 		return nil, errors.New("nothing to apply - choose a title, description, tags or a thumbnail")
 	}
+	// Publish only what the creator's agreement allows (checked before any work).
+	if publish {
+		var fields []string
+		if p.Title != nil {
+			fields = append(fields, "title")
+		}
+		if p.Description != nil {
+			fields = append(fields, "description")
+		}
+		if p.Tags != nil {
+			fields = append(fields, "tags")
+		}
+		if p.Image != "" {
+			fields = append(fields, "thumbnail")
+		}
+		if err := s.checkAgreement(ctx, v.CreatorID, fields...); err != nil {
+			return nil, err
+		}
+	}
 	if p.Title != nil && len([]rune(*p.Title)) > 100 {
 		return nil, errors.New("the title is longer than 100 characters")
 	}

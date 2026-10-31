@@ -157,8 +157,57 @@ export interface FixGoals {
   notes?: string
 }
 
+/** What the agency may change on a creator's channel (none = everything). */
+export interface Agreement {
+  fields: AgreementField[]
+  /** Tell the creator about a low thumbnail CTR (when the agency does not change thumbnails). */
+  thumbAlerts: boolean
+  note?: string
+}
+export type AgreementField = 'title' | 'description' | 'tags' | 'thumbnail'
+
+/** Something that needs attention, from the real YouTube data of one channel. */
+export interface Alert {
+  id: string
+  kind: 'low_ctr' | 'ctr_drop' | 'ab_test'
+  severity: 'high' | 'medium' | 'low'
+  creatorId: number
+  creatorName: string
+  videoId: string
+  title: string
+  thumbnail?: string
+  ctr: number
+  impressions: number
+  reference: number
+  refLabel: string
+  from: string
+  to: string
+  action: 'fix_thumbnail' | 'tell_creator' | 'report'
+  message?: string
+  status: 'open' | 'done' | 'dismissed'
+}
+
+export interface AlertChannel {
+  creatorId: number
+  creatorName: string
+  channelName: string
+  lastDay: string
+  hasReach: boolean
+  agreement?: Agreement
+}
+
+export interface TagRankRow {
+  tag: string
+  rank: number
+  prev: number
+  day: string
+  history: { day: string; rank: number }[]
+}
+
 export interface Creator {
   id: number
+  /** What the agency may change (missing = everything). */
+  agreement?: Agreement
   channelId: string
   handle: string
   title: string

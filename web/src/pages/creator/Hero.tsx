@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { AgreementButton } from '@/components/creator/AgreementDialog'
 import { useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -302,6 +303,11 @@ export function CreatorHero({ creator: c, onTab }: { creator: Creator; onTab: Go
               <IconButton label="Audit options" size="sm" variant="secondary" disabled={Boolean(auditJob)} onClick={() => setPlanOpen(true)}>
                 <SlidersHorizontal className="size-3.5" />
               </IconButton>
+            </Tooltip>
+            <Tooltip content="Agreement: what your agency may change on this channel">
+              <span>
+                <AgreementButton creator={c} />
+              </span>
             </Tooltip>
             <Menu
               align="start"

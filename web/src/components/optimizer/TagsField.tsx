@@ -6,6 +6,7 @@ import { CircleAlert, Eraser, Info } from 'lucide-react'
 import { cn } from '@/lib/format'
 import { Badge, Button, CopyButton, TagInput, Tooltip } from '@/components/ui'
 import { useOptimizer } from './context'
+import { TagRanks } from './TagRanks'
 import { TAGS_LIMIT, charLen, dedupeTags, duplicateTags, hasGreek, tagsLength } from './utils'
 
 export function TagsField() {
@@ -101,6 +102,7 @@ export function TagsField() {
           </ol>
         </div>
       )}
+      <TagRanks videoId={video.id} hasTags={video.tags.length > 0} />
     </div>
   )
 }

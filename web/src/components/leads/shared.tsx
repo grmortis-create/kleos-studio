@@ -331,7 +331,8 @@ export function removeCachedCreators(qc: QueryClient, ids: number[]) {
 }
 
 function fieldsOf(p: PatchCreatorInput): Partial<Creator> {
-  const f: Partial<Creator> = { ...p, updatedAt: new Date().toISOString() }
+  const { agreement: _agreement, ...rest } = p // the agreement patch has its own shape
+  const f: Partial<Creator> = { ...rest, updatedAt: new Date().toISOString() }
   if (p.status === 'client') f.tracked = true
   return f
 }

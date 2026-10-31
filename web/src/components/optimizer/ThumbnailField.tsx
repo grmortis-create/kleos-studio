@@ -2,6 +2,7 @@
 // overlays, measured metrics, the phone-size preview, an upload zone that
 // scores your own image and the gallery of generated thumbnails.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { agreementAllows } from '@/components/creator/AgreementDialog'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { BarChart3, CheckCircle2, ExternalLink, Eye, ImagePlus, MoreHorizontal, Palette, ScanFace, Send, Sparkles, Type as TypeIcon, Upload, X } from 'lucide-react'
@@ -256,7 +257,7 @@ function UploadZone() {
 
 /** The candidate's score, storage state and the "use it" actions. */
 function CandidateActions() {
-  const { candidate, setCandidate, current, canPublish, accountsLoading } = useOptimizer()
+  const { candidate, setCandidate, current, canPublish, accountsLoading, detail } = useOptimizer()
   const choose = useChooseCandidate()
   const [confirm, setConfirm] = useState(false)
   const [improve, setImprove] = useState(false)
@@ -269,7 +270,9 @@ function CandidateActions() {
     ? 'Checking connected channels…'
     : !canPublish
       ? 'This channel is not connected for publishing. The channel owner signs in with Google in Settings → Publishing.'
-      : undefined
+      : !agreementAllows(detail.creator?.agreement, 'thumbnail')
+        ? `The agreement with ${detail.creator?.title ?? 'this creator'} does not include the thumbnail. Send the image to the creator, or change the agreement.`
+        : undefined
   const pending = choose.isPending ? choose.variables?.publish : undefined
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-accent/40 bg-accent-soft px-3 py-2.5">

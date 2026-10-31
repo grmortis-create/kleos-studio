@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -366,6 +367,66 @@ func Run(ctx context.Context, cfg Config) error {
 	return nil
 }
 
+// tagRankVideos is how many recent videos of a connected channel get the
+// daily tag search rank check.
+const tagRankVideos = 10
+
+// syncDueTagRanks checks once a day where the recent videos of the
+// connected channels rank in the YouTube search for their first tags.
+func syncDueTagRanks(ctx context.Context, svc *Services) {
+	for _, j := range svc.Jobs.Active() {
+		if j.Type == "tagranks" {
+			return
+		}
+	}
+	accs, err := svc.Store.ListYouTubeAccounts(ctx)
+	if err != nil {
+		return
+	}
+	for _, a := range accs {
+		if a.TagRanksAt != nil && time.Since(*a.TagRanksAt) < 20*time.Hour {
+			continue
+		}
+		c, err := svc.Store.GetCreatorByChannel(ctx, a.ChannelID)
+		if err != nil {
+			continue
+		}
+		vids, err := svc.Store.ListVideos(ctx, store.VideoFilter{CreatorID: c.ID})
+		if err != nil {
+			continue
+		}
+		sort.SliceStable(vids, func(i, j int) bool { return vids[i].PublishedAt.After(vids[j].PublishedAt) })
+		var pick []model.Video
+		for _, v := range vids {
+			if !v.IsShort && len(v.Tags) > 0 {
+				pick = append(pick, v)
+				if len(pick) >= tagRankVideos {
+					break
+				}
+			}
+		}
+		now := time.Now().UTC()
+		acc := a
+		acc.TagRanksAt = &now
+		_ = svc.Store.UpdateYouTubeAccount(ctx, &acc)
+		if len(pick) == 0 {
+			continue
+		}
+		svc.Jobs.Start("tagranks", "Tag search ranks · "+c.Title, model.Job{CreatorID: c.ID, CreatedBy: "Scheduler"},
+			func(ctx context.Context, ctl *jobs.Ctl) (any, error) {
+				n := 0
+				for i := range pick {
+					ctl.Progress(float64(i)/float64(len(pick)), "Searching YouTube for the tags of "+pick[i].Title)
+					if r, err := svc.Audit.CheckTagRanks(ctx, &pick[i]); err == nil {
+						n += len(r)
+					}
+				}
+				return map[string]any{"ranks": n}, nil
+			})
+		return // one channel per round: the searches stay slow and polite
+	}
+}
+
 // scheduler re-audits tracked creators periodically (keeps history charts fresh).
 // syncDueAnalytics reads the YouTube Analytics of connected channels once a day.
 func syncDueAnalytics(ctx context.Context, svc *Services) {
@@ -396,6 +457,7 @@ func scheduler(ctx context.Context, svc *Services) {
 		case <-t.C:
 		}
 		syncDueAnalytics(ctx, svc)
+		syncDueTagRanks(ctx, svc)
 		hrs := svc.Settings.Get().AutoReauditHrs
 		if hrs <= 0 {
 			continue

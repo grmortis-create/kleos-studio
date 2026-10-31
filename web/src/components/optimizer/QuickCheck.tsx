@@ -14,6 +14,7 @@ import { Badge, Button, Switch, Tooltip } from '@/components/ui'
 import { ScorePill } from '@/components/score'
 import { newestFirst } from '@/components/creative/shared'
 import { useOptimizer } from './context'
+import { agreementAllows } from '@/components/creator/AgreementDialog'
 
 type Option = { text: string; angle?: string; why?: string; score: number }
 
@@ -87,23 +88,32 @@ export function QuickCheck({ targets }: { targets: AITarget[] }) {
     }
   }
 
+  const agreement = detail.creator?.agreement
   const use = () => {
     if (!latest) return
     const moved: string[] = []
-    if (titles[pickT]) {
+    const skipped: string[] = []
+    if (titles[pickT] && !agreementAllows(agreement, 'title')) skipped.push('title')
+    else if (titles[pickT]) {
       setField('title', titles[pickT].text, latest.id)
       moved.push('title')
     }
-    if (descs[pickD]) {
+    if (descs[pickD] && !agreementAllows(agreement, 'description')) skipped.push('description')
+    else if (descs[pickD]) {
       setField('description', descs[pickD].text, latest.id)
       moved.push('description')
     }
-    if (withTags && tags.length) {
+    if (withTags && tags.length && !agreementAllows(agreement, 'tags')) skipped.push('tags')
+    else if (withTags && tags.length) {
       setField('tags', [...tags], latest.id)
       moved.push('tags')
     }
-    setTab('title')
-    toast.success(`Moved to the draft: ${moved.join(', ')}`, { description: 'Check it, then click Publish to YouTube in the bar at the bottom.' })
+    setTab(moved.includes('title') ? 'title' : moved.includes('description') ? 'description' : 'tags')
+    toast.success(moved.length ? `Moved to the draft: ${moved.join(', ')}` : 'Nothing moved', {
+      description: skipped.length
+        ? `Not in the agreement with ${detail.creator?.title ?? 'this creator'}: ${skipped.join(', ')}. Copy them from the card to send them to the creator.`
+        : 'Check it, then click Publish to YouTube in the bar at the bottom.',
+    })
   }
 
   const picks = taste.data?.picks ?? 0

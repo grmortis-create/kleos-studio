@@ -96,6 +96,8 @@ export interface PatchCreatorInput {
   category?: string
   ownerId?: number
   emails?: string[]
+  /** all: true = everything (no limit). */
+  agreement?: { all?: boolean; fields?: T.AgreementField[]; thumbAlerts?: boolean; note?: string }
 }
 
 export interface Draft {
@@ -269,6 +271,10 @@ export const api = {
   detectProviders: () => post<T.AIProvider[]>('/api/ai/detect'),
   generate: (g: GenerateInput) => post<T.Job>('/api/ai/generate', g),
   /** What the agency picked before (learned from published AI options). */
+  alerts: () => get<{ alerts: T.Alert[]; open: number; channels: T.AlertChannel[] }>('/api/alerts'),
+  alertStatus: (id: string, status: T.Alert['status'], days?: number) => post<{ ok: boolean }>('/api/alerts/status', { id, status, days }),
+  tagRanks: (videoId: string) => get<{ tags: T.TagRankRow[]; checkedTags: number }>(`/api/videos/${videoId}/tag-ranks`),
+  checkTagRanks: (videoId: string) => post<T.Job>(`/api/videos/${videoId}/tag-ranks`, {}),
   aiTaste: (creatorId?: number) =>
     get<{ picks: number; ownPicks: number; titleAngles: Record<string, number>; descAngles: Record<string, number> }>(
       `/api/ai/taste${creatorId ? `?creatorId=${creatorId}` : ''}`,

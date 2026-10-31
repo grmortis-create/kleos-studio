@@ -6,6 +6,7 @@ import { Shell } from '@/components/layout/Shell'
 import { Skeleton } from '@/components/ui'
 
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
+const Attention = lazy(() => import('@/pages/Attention'))
 const Creators = lazy(() => import('@/pages/Creators'))
 const CreatorPage = lazy(() => import('@/pages/creator/CreatorPage'))
 const VideoOptimizer = lazy(() => import('@/pages/VideoOptimizer'))
@@ -59,6 +60,7 @@ export default function App() {
           }
         >
           <Route index element={page(<Dashboard />)} />
+          <Route path="attention" element={page(<Attention />)} />
           <Route path="creators" element={page(<Creators />)} />
           <Route path="creators/:id" element={page(<CreatorPage />)} />
           <Route path="videos/:id" element={page(<VideoOptimizer />)} />

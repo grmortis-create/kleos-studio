@@ -4,6 +4,19 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.4.0 - 2026-10-31
+
+- **Needs attention** (new page, at the top of the sidebar, with a counter): all CTR alerts and A/B test ideas of your connected channels in one list, with one-click actions.
+  - **CTR dropped**: a thumbnail whose click-through rate in the last 7 days fell to at most 70% of its previous 4 weeks.
+  - **Low CTR**: a thumbnail at most 70% of the channel's usual CTR.
+  - **A/B test idea**: many impressions (1,000+ in 7 days) and a CTR at least 10% below the channel's usual CTR: a good video for YouTube's Test & compare.
+  - Alerts need at least 300 impressions in 7 days, so small numbers give no false alarms. Each channel is compared only with itself. Shorts are skipped.
+  - **Done** checks the video again after 14 days; **Dismiss** hides it for 30 days.
+- **Agreement per creator** (creator page → the agreement button): what your agency may change. Presets: tags only; tags + description; tags + description + thumbnail CTR info; tags + description + thumbnail; everything. Or choose the fields yourself.
+  - Kleos refuses to publish a field outside the agreement, and the 1-click check moves only the allowed fields.
+  - The alert action follows it: **Improve the thumbnail** and **Prepare an A/B test** when you may change thumbnails, or a ready **message for the creator** with the CTR numbers (Greek or English) when the creator changes them.
+- **Tag search ranks** (video → Tags): the position of the video in the YouTube search for each of its first 5 tags, with the change since the last check. Connected channels are checked every day (the 10 newest videos); **Check now** checks one video at once.
+
 ## 1.3.8 - 2026-10-31
 
 - **1-click check** (video page → AI co-pilot, at the top): one click gives 3 titles and 3 complete descriptions (with the correct links) and a tag set, each scored with the rubric. Select one title and one description, then click **Use selected**, and publish with the bar at the bottom.

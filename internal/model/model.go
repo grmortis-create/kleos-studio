@@ -295,9 +295,11 @@ type Creator struct {
 	OwnerID        int64         `json:"ownerId"`                // team member responsible
 	AuditContent   string        `json:"auditContent,omitempty"` // videos | shorts | both ("" = studio default)
 	AuditVideos    int           `json:"auditVideos,omitempty"`  // uploads per audit (0 = studio default)
-	LastAuditAt    *time.Time    `json:"lastAuditAt,omitempty"`
-	CreatedAt      time.Time     `json:"createdAt"`
-	UpdatedAt      time.Time     `json:"updatedAt"`
+	// Agreement: what the agency may change on this channel (nil = everything).
+	Agreement   *Agreement `json:"agreement,omitempty"`
+	LastAuditAt *time.Time `json:"lastAuditAt,omitempty"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	UpdatedAt   time.Time  `json:"updatedAt"`
 }
 
 // Video is one upload with its audit.
@@ -709,6 +711,7 @@ type YouTubeAccount struct {
 	SyncedAt        *time.Time `json:"syncedAt,omitempty"`
 	SyncedThrough   string     `json:"syncedThrough,omitempty"` // newest day with analytics data (YYYY-MM-DD)
 	SyncError       string     `json:"syncError,omitempty"`
+	TagRanksAt      *time.Time `json:"tagRanksAt,omitempty"` // last daily tag rank check
 }
 
 // YouTubeInvite is a link that lets a channel owner connect their channel
@@ -725,6 +728,71 @@ type YouTubeInvite struct {
 	ChannelID   string     `json:"channelId,omitempty"`   // connected channel
 	ChannelName string     `json:"channelName,omitempty"` // its name
 	RedirectURL string     `json:"redirectUrl,omitempty"` // the public page used as OAuth redirect
+}
+
+// Agreement is what the agency may change on a creator's channel.
+type Agreement struct {
+	Fields      []string `json:"fields"`         // title | description | tags | thumbnail
+	ThumbAlerts bool     `json:"thumbAlerts"`    // tell the creator about a low thumbnail CTR
+	Note        string   `json:"note,omitempty"` // what was agreed, in words
+}
+
+// Allows reports whether the agency may change field. No agreement = everything.
+func (a *Agreement) Allows(field string) bool {
+	if a == nil {
+		return true
+	}
+	for _, f := range a.Fields {
+		if f == field {
+			return true
+		}
+	}
+	return false
+}
+
+// Alert kinds.
+const (
+	AlertLowCTR  = "low_ctr"  // CTR far below the channel's usual CTR
+	AlertCTRDrop = "ctr_drop" // CTR fell compared with the video's own earlier weeks
+	AlertABTest  = "ab_test"  // many impressions, CTR below usual: a good A/B test
+)
+
+// Alert actions (from the creator's agreement).
+const (
+	ActionFixThumbnail = "fix_thumbnail" // the agency may change the thumbnail
+	ActionTellCreator  = "tell_creator"  // send the CTR information to the creator
+	ActionReport       = "report"        // only show it
+)
+
+// Alert is one thing that needs attention (computed from the owner's
+// YouTube Analytics, one channel at a time).
+type Alert struct {
+	ID          string  `json:"id"` // kind:videoId
+	Kind        string  `json:"kind"`
+	Severity    string  `json:"severity"` // high | medium | low
+	CreatorID   int64   `json:"creatorId"`
+	CreatorName string  `json:"creatorName"`
+	VideoID     string  `json:"videoId"`
+	Title       string  `json:"title"`
+	Thumbnail   string  `json:"thumbnail,omitempty"`
+	CTR         float64 `json:"ctr"`         // last 7 days, 0-1
+	Impressions int64   `json:"impressions"` // last 7 days
+	Reference   float64 `json:"reference"`   // the CTR it is compared with
+	RefLabel    string  `json:"refLabel"`    // what Reference is
+	From        string  `json:"from"`
+	To          string  `json:"to"`
+	Action      string  `json:"action"`
+	Message     string  `json:"message,omitempty"` // ready text for the creator
+	Status      string  `json:"status"`            // open | done | dismissed
+}
+
+// TagRank is the position of a video in the YouTube search for one of its
+// tags on one day (0 = not in the first results).
+type TagRank struct {
+	VideoID string `json:"videoId"`
+	Tag     string `json:"tag"`
+	Day     string `json:"day"`
+	Rank    int    `json:"rank"`
 }
 
 // VideoDay is the real performance of one video on one day, read from the
