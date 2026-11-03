@@ -320,6 +320,21 @@ func Run(ctx context.Context, cfg Config) error {
 			srv.SocialMaintenance(ctx)
 		}
 	}()
+	// Keep the private links of creators fresh.
+	go func() {
+		t := time.NewTicker(20 * time.Minute)
+		defer t.Stop()
+		first := time.After(3 * time.Minute)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-first:
+			case <-t.C:
+			}
+			srv.PublishCreatorLinks(ctx)
+		}
+	}()
 	// The clip engine asks the studio's AI through this bridge.
 	svc.ClipEngine.SetBridge(base + "/api/internal/llm")
 	if svc.Settings.Get().ClipsMode != "external" {

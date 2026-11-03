@@ -50,9 +50,20 @@ func (s *Server) ytDisconnect(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	channelID := ""
+	if accs, err := s.Store.ListYouTubeAccounts(r.Context()); err == nil {
+		for _, a := range accs {
+			if a.ID == id {
+				channelID = a.ChannelID
+			}
+		}
+	}
 	if err := s.Store.DeleteYouTubeAccount(r.Context(), id); err != nil {
 		fail(w, err)
 		return
+	}
+	if channelID != "" {
+		s.removeChannelLink(r.Context(), channelID)
 	}
 	ok(w, map[string]any{"ok": true})
 }
@@ -284,6 +295,7 @@ func (s *Server) applyChanges(r *http.Request, videoID string, p publishReq, pub
 					_, _ = s.Audit.ApplyPublished(ctx, id, title, desc, tags, nil)
 				}
 				s.Hub.Publish(jobs.Event{Type: "video", Data: map[string]any{"id": id}})
+				s.refreshCreatorLink(v.CreatorID) // the creator sees the change at once
 				if err != nil {
 					// A private video cannot be read back; the published values are stored already.
 					return map[string]any{"note": "kept the published values: " + err.Error()}, nil

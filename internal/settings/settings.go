@@ -58,6 +58,10 @@ type Settings struct {
 	SocialRedirectURL  string `json:"socialRedirectUrl"` // HTTPS OAuth relay page ("" = the studio's own callback)
 	YouTubeInviteURL   string `json:"youtubeInviteUrl"`  // public page that shows the code of a creator invite
 
+	// Private links: the online service (cloud/ in the repository)
+	CloudURL   string `json:"cloudUrl"`
+	CloudToken string `json:"cloudToken"` // the upload token of the service
+
 	// Local services
 	ComfyURL       string `json:"comfyUrl"`
 	ClipsURL       string `json:"clipsUrl"`
@@ -132,6 +136,7 @@ func Load(st *store.Store) (*Manager, error) {
 		cur.InstagramAppSecret = st.Unseal(cur.InstagramAppSecret)
 		cur.FacebookAppSecret = st.Unseal(cur.FacebookAppSecret)
 		cur.TikTokClientSecret = st.Unseal(cur.TikTokClientSecret)
+		cur.CloudToken = st.Unseal(cur.CloudToken)
 		fill(&cur)
 		m.cur = cur
 	}
@@ -190,6 +195,7 @@ func fill(s *Settings) {
 	if s.AgencyName == "Kleos Studio" {
 		s.AgencyName = d.AgencyName // the old default name of the product
 	}
+	s.CloudURL = strings.TrimRight(strings.TrimSpace(s.CloudURL), "/")
 	if s.ThumbReviewShare < 0 || s.ThumbReviewShare > 1 {
 		s.ThumbReviewShare = 0.5
 	}
@@ -235,6 +241,8 @@ func (m *Manager) Update(patch json.RawMessage) (Settings, error) {
 	next := m.cur
 	oldYT, oldGoogle, oldGH := next.YouTubeAPIKey, next.GoogleClientSecret, next.GitHubToken
 	oldIG, oldFB, oldTT := next.InstagramAppSecret, next.FacebookAppSecret, next.TikTokClientSecret
+	oldCloud := next.CloudToken
+	next.CloudToken = ""
 	next.YouTubeAPIKey, next.GoogleClientSecret, next.GitHubToken = "", "", ""
 	next.InstagramAppSecret, next.FacebookAppSecret, next.TikTokClientSecret = "", "", ""
 	if err := json.Unmarshal(patch, &next); err != nil {
@@ -247,6 +255,7 @@ func (m *Manager) Update(patch json.RawMessage) (Settings, error) {
 	next.InstagramAppSecret = mergeSecret(oldIG, next.InstagramAppSecret)
 	next.FacebookAppSecret = mergeSecret(oldFB, next.FacebookAppSecret)
 	next.TikTokClientSecret = mergeSecret(oldTT, next.TikTokClientSecret)
+	next.CloudToken = mergeSecret(oldCloud, next.CloudToken)
 	fill(&next)
 	stored := next
 	stored.YouTubeAPIKey = m.st.Seal(next.YouTubeAPIKey)
@@ -255,6 +264,7 @@ func (m *Manager) Update(patch json.RawMessage) (Settings, error) {
 	stored.InstagramAppSecret = m.st.Seal(next.InstagramAppSecret)
 	stored.FacebookAppSecret = m.st.Seal(next.FacebookAppSecret)
 	stored.TikTokClientSecret = m.st.Seal(next.TikTokClientSecret)
+	stored.CloudToken = m.st.Seal(next.CloudToken)
 	if err := m.st.PutSetting(key, stored); err != nil {
 		m.mu.Unlock()
 		return Settings{}, err
@@ -308,6 +318,8 @@ func (m *Manager) Public() map[string]any {
 	out["instagramAppSecret"] = Mask(s.InstagramAppSecret)
 	out["facebookAppSecret"] = Mask(s.FacebookAppSecret)
 	out["tiktokClientSecret"] = Mask(s.TikTokClientSecret)
+	out["cloudToken"] = Mask(s.CloudToken)
+	out["hasCloudToken"] = s.CloudToken != ""
 	out["hasInstagramApp"] = s.InstagramAppID != "" && s.InstagramAppSecret != ""
 	out["hasFacebookApp"] = s.FacebookAppID != "" && s.FacebookAppSecret != ""
 	out["hasTiktokApp"] = s.TikTokClientKey != "" && s.TikTokClientSecret != ""

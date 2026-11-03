@@ -136,13 +136,35 @@ func inviteMessage(lang, name, link string) string {
 }
 
 // GET /api/youtube/invites
+// inviteRow is an invite in the list. An open invite has its link and its
+// ready message, so that the agency can copy them again at any time.
+type inviteRow struct {
+	model.YouTubeInvite
+	Link    string `json:"link,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
 func (s *Server) ytInvites(w http.ResponseWriter, r *http.Request) {
 	list, err := s.Store.ListYouTubeInvites(r.Context(), 30)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	ok(w, list)
+	now := time.Now()
+	out := make([]inviteRow, 0, len(list))
+	for _, inv := range list {
+		row := inviteRow{YouTubeInvite: inv}
+		if inv.UsedAt == nil && now.Before(inv.ExpiresAt) && inv.RedirectURL != "" {
+			if app, err := s.inviteApp(r, inv.RedirectURL); err == nil {
+				if _, verifier, err := s.Store.GetYouTubeInvite(r.Context(), inv.ID); err == nil && verifier != "" {
+					o := inviteOutput(inv, app.ClientID, youtube.PKCEChallenge(verifier), inv.RedirectURL)
+					row.Link, row.Message = o.Link, o.Message
+				}
+			}
+		}
+		out = append(out, row)
+	}
+	ok(w, out)
 }
 
 // DELETE /api/youtube/invites/{id}

@@ -277,7 +277,10 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := s.migrateAlerts(ctx); err != nil { // alert decisions and tag ranks (alerts.go)
 		return err
 	}
-	return s.migrateRetention(ctx) // AI retention reviews (retention.go)
+	if err := s.migrateRetention(ctx); err != nil { // AI retention reviews (retention.go)
+		return err
+	}
+	return s.migrateLinks(ctx) // private links of creators (links.go)
 }
 
 // ---------------------------------------------------------------------------

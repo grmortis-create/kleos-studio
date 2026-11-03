@@ -543,6 +543,9 @@ export interface YouTubeInvite {
   usedAt?: string
   channelId?: string
   channelName?: string
+  /** Open invites only: copy these again at any time. */
+  link?: string
+  message?: string
 }
 
 export interface YouTubeAccount {
@@ -832,6 +835,9 @@ export interface Settings {
   updateRepo: string
   githubToken: string
   hasGithubToken: boolean
+  cloudUrl: string
+  cloudToken: string
+  hasCloudToken: boolean
   autoUpdate: boolean
   thumbReviewAuto: boolean
   thumbReviewTarget: AITarget
@@ -1176,6 +1182,22 @@ export interface VideoPerformance {
   changes?: PerfChangeResult[]
   retention?: { at: number; watching: number; relative: number }[]
   retentionError?: string
+}
+
+/** The private link of a creator: the creator app online. */
+export interface CreatorLinkInfo {
+  configured: boolean
+  url?: string
+  publishedAt?: string
+  error?: string
+}
+
+/** A connected channel with its own private link. */
+export interface ChannelLink extends CreatorLinkInfo {
+  creatorId: number
+  title: string
+  language: string
+  channelName: string
 }
 
 /** A part of a video where the audience changes quickly (from YouTube). */

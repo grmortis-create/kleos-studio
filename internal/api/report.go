@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"time"
@@ -78,7 +79,37 @@ func reportLang(r *http.Request, c *model.Creator) string {
 	return "el"
 }
 
-// channelData loads what the reports need of a connected channel.
+// channelProblem is a reason that the user can act on.
+type channelProblem string
+
+func (e channelProblem) Error() string { return string(e) }
+
+// channelOf loads what the reports need of a connected channel.
+func (s *Server) channelOf(ctx context.Context, c *model.Creator) ([]model.Video, []model.VideoDay, string, error) {
+	acc := s.perfAccountOf(ctx, c.ChannelID)
+	if !acc.Connected || !acc.Analytics {
+		return nil, nil, "", channelProblem("this report needs the real YouTube data - connect the channel in Settings → Publishing")
+	}
+	vids, err := s.Store.ListVideos(ctx, store.VideoFilter{CreatorID: c.ID})
+	if err != nil {
+		return nil, nil, "", err
+	}
+	ids := make([]string, 0, len(vids))
+	for _, v := range vids {
+		ids = append(ids, v.ID)
+	}
+	rows, err := s.Store.VideoDays(ctx, ids, "", "")
+	if err != nil {
+		return nil, nil, "", err
+	}
+	last := insights.LastDay(rows)
+	if last == "" {
+		return nil, nil, "", channelProblem("no YouTube Analytics data yet - sync the channel first (Performance → Sync now)")
+	}
+	return vids, rows, last, nil
+}
+
+// channelData is channelOf for a request: it answers with the error itself.
 func (s *Server) channelData(w http.ResponseWriter, r *http.Request) (*model.Creator, []model.Video, []model.VideoDay, string, bool) {
 	id, err := pathInt(r, "id")
 	if err != nil {
@@ -90,28 +121,14 @@ func (s *Server) channelData(w http.ResponseWriter, r *http.Request) (*model.Cre
 		fail(w, err)
 		return nil, nil, nil, "", false
 	}
-	acc := s.perfAccountOf(r.Context(), c.ChannelID)
-	if !acc.Connected || !acc.Analytics {
-		writeErr(w, http.StatusBadRequest, "this report needs the real YouTube data - connect the channel in Settings → Publishing")
-		return nil, nil, nil, "", false
-	}
-	vids, err := s.Store.ListVideos(r.Context(), store.VideoFilter{CreatorID: c.ID})
+	vids, rows, last, err := s.channelOf(r.Context(), c)
 	if err != nil {
-		fail(w, err)
-		return nil, nil, nil, "", false
-	}
-	ids := make([]string, 0, len(vids))
-	for _, v := range vids {
-		ids = append(ids, v.ID)
-	}
-	rows, err := s.Store.VideoDays(r.Context(), ids, "", "")
-	if err != nil {
-		fail(w, err)
-		return nil, nil, nil, "", false
-	}
-	last := insights.LastDay(rows)
-	if last == "" {
-		writeErr(w, http.StatusBadRequest, "no YouTube Analytics data yet - sync the channel first (Performance → Sync now)")
+		var p channelProblem
+		if errors.As(err, &p) {
+			writeErr(w, http.StatusBadRequest, "%s", string(p))
+		} else {
+			fail(w, err)
+		}
 		return nil, nil, nil, "", false
 	}
 	return c, vids, rows, last, true
@@ -175,6 +192,7 @@ func (s *Server) creatorResults(w http.ResponseWriter, r *http.Request) {
 		Previous: insights.Summarize(rows, prevFrom.Format(day), prevTo.Format(day), n),
 		Rows:     report.BuildResultRows(changes, byID, byVideo, from, start.AddDate(0, 1, -1).Format(day), last),
 		Top:      report.TopVideos(vids, byVideo, from, to, 5, false),
+		Best:     report.BestThumbs(vids, byVideo, from, to, 3),
 		Next:     next, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: reportLang(r, c)})
 	if err != nil {
 		fail(w, err)
@@ -186,13 +204,19 @@ func (s *Server) creatorResults(w http.ResponseWriter, r *http.Request) {
 // creatorAppDays is how far back the creator app shows changes.
 const creatorAppDays = 120
 
-// GET /api/creators/{id}/app?lang=el&download=1: the page for the creator.
-// Only what the agreement lets the creator see: an alert with the action
-// "report" stays inside the agency.
-func (s *Server) creatorApp(w http.ResponseWriter, r *http.Request) {
-	c, vids, rows, last, good := s.channelData(w, r)
-	if !good {
-		return
+// creatorAppPage makes the page for the creator. It holds only what the
+// agreement lets the creator see: an alert with the action "report" stays inside
+// the agency. lang "" means the creator's language.
+func (s *Server) creatorAppPage(ctx context.Context, c *model.Creator, lang string) ([]byte, error) {
+	vids, rows, last, err := s.channelOf(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if lang == "" {
+		lang = "el"
+		if c.Language == "en" {
+			lang = "en"
+		}
 	}
 	byVideo := map[string][]model.VideoDay{}
 	for _, d := range rows {
@@ -202,15 +226,13 @@ func (s *Server) creatorApp(w http.ResponseWriter, r *http.Request) {
 	for _, v := range vids {
 		byID[v.ID] = v
 	}
-	changes, err := s.Store.ListChanges(r.Context(), "", c.ID, 500)
+	changes, err := s.Store.ListChanges(ctx, "", c.ID, 500)
 	if err != nil {
-		fail(w, err)
-		return
+		return nil, err
 	}
-	alerts, _, err := s.computeAlerts(r.Context())
+	alerts, _, err := s.computeAlerts(ctx)
 	if err != nil {
-		fail(w, err)
-		return
+		return nil, err
 	}
 	var visible []model.Alert
 	for _, a := range alerts {
@@ -221,11 +243,31 @@ func (s *Server) creatorApp(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	const day = "2006-01-02"
 	set := s.Settings.Get()
-	html, err := report.RenderCreatorApp(report.AppData{Creator: c, Videos: vids, Rows: rows, LastDay: last,
+	return report.RenderCreatorApp(report.AppData{Creator: c, Videos: vids, Rows: rows, LastDay: last,
 		Results: report.BuildResultRows(changes, byID, byVideo, now.AddDate(0, 0, -creatorAppDays).Format(day), now.Format(day), last),
-		Alerts:  visible, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: reportLang(r, c), Now: now})
+		Alerts:  visible, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: lang, Now: now})
+}
+
+// GET /api/creators/{id}/app?lang=el&download=1
+func (s *Server) creatorApp(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt(r, "id")
 	if err != nil {
 		fail(w, err)
+		return
+	}
+	c, err := s.Store.GetCreator(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	html, err := s.creatorAppPage(r.Context(), c, reportLang(r, c))
+	if err != nil {
+		var p channelProblem
+		if errors.As(err, &p) {
+			writeErr(w, http.StatusBadRequest, "%s", string(p))
+		} else {
+			fail(w, err)
+		}
 		return
 	}
 	s.sendReport(w, r, html, "viewforge-app-"+c.ChannelID)

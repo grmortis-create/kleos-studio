@@ -37,6 +37,7 @@ var appLabels = map[string]map[string]string{
 		"home": "Home", "alerts": "Alerts", "changes": "Changes", "videos": "Videos",
 		"until": "Data until %s", "period": "Last 28 days, against the 28 days before",
 		"views": "Views", "impressions": "Impressions", "ctr": "Thumbnail CTR", "watch": "Watch hours", "avg": "Average view", "subs": "Net new subscribers",
+		"best": "Your best thumbnails", "best_hint": "The highest CTR of the last 90 days. Keep what works in them for your next videos.", "impr": "impressions",
 		"chart": "Views per day", "score": "ViewForge score", "score_hint": "How well the titles, thumbnails, descriptions, tags and links are optimized (1-10).",
 		"title": "Title", "description": "Description", "tags": "Tags", "thumbnail": "Thumbnail", "links": "Links",
 		"latest": "Latest", "seeAll": "See all", "noAlerts": "Nothing new. We let you know here when something needs attention.",
@@ -53,6 +54,7 @@ var appLabels = map[string]map[string]string{
 		"home": "Αρχική", "alerts": "Ειδοποιήσεις", "changes": "Αλλαγές", "videos": "Βίντεο",
 		"until": "Δεδομένα μέχρι %s", "period": "Τελευταίες 28 ημέρες, σε σχέση με τις 28 προηγούμενες",
 		"views": "Προβολές", "impressions": "Εμφανίσεις", "ctr": "CTR thumbnail", "watch": "Ώρες προβολής", "avg": "Μέση προβολή", "subs": "Καθαροί νέοι συνδρομητές",
+		"best": "Τα καλύτερα thumbnails σου", "best_hint": "Το υψηλότερο CTR των τελευταίων 90 ημερών. Κράτα ό,τι δουλεύει σε αυτά για τα επόμενα βίντεο.", "impr": "εμφανίσεις",
 		"chart": "Προβολές ανά ημέρα", "score": "Βαθμός ViewForge", "score_hint": "Πόσο καλά είναι οι τίτλοι, τα thumbnails, οι περιγραφές, τα tags και τα links (1-10).",
 		"title": "Τίτλος", "description": "Περιγραφή", "tags": "Tags", "thumbnail": "Thumbnail", "links": "Links",
 		"latest": "Τελευταία", "seeAll": "Όλα", "noAlerts": "Τίποτα νέο. Θα το δεις εδώ όταν κάτι θέλει προσοχή.",
@@ -113,6 +115,7 @@ type appView struct {
 	ChartEnd string
 	Overall  string
 	Scores   []appScore
+	Best     []topCell
 	Latest   []appFeedItem
 	Feed     []appFeedItem
 	Count    int
@@ -292,11 +295,13 @@ func RenderCreatorApp(d AppData) ([]byte, error) {
 		v.Latest = v.Latest[:3]
 	}
 
-	// Videos: the most viewed of the last 28 days.
 	byVideo := map[string][]model.VideoDay{}
 	for _, r := range d.Rows {
 		byVideo[r.VideoID] = append(byVideo[r.VideoID], r)
 	}
+	v.Best = bestCells(BestThumbs(d.Videos, byVideo, end.AddDate(0, 0, -89).Format(day), d.LastDay, 3), lang)
+
+	// Videos: the most viewed of the last 28 days.
 	type ranked struct {
 		v model.Video
 		s insights.Summary
@@ -393,6 +398,10 @@ summary::-webkit-details-marker{display:none}
 .vid .tt{font-size:13.5px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .vid .st{font-size:12px;color:var(--ink2);margin-top:2px}
 .pill{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.best{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.best img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;display:block;background:var(--track)}
+.best .c{font-size:17px;font-weight:700;margin-top:5px;color:var(--good);font-variant-numeric:tabular-nums}
+.best .i{font-size:11.5px;color:var(--muted)}
 .empty{text-align:center;color:var(--muted);padding:26px 14px;font-size:14px}
 footer{max-width:860px;margin:6px auto 0;padding:0 16px 14px;font-size:11.5px;color:var(--muted)}
 @media (min-width:760px){
@@ -429,6 +438,7 @@ var appTpl = template.Must(template.New("app").Parse(`<!doctype html>
 {{if .Chart}}<div class="card"><h2>{{.L.chart}}</h2>{{.Chart}}<div class="axis"><span>{{.ChartLow}}</span><span>{{.ChartEnd}}</span></div></div>{{end}}
 <div class="card"><div class="row"><h2 style="margin:0">{{.L.latest}}</h2><label class="see" for="t-alerts">{{.L.seeAll}}</label></div>
 {{if .Latest}}<div style="margin-top:8px">{{range .Latest}}<div class="item"><div>{{if .Thumb}}<img src="{{.Thumb}}" alt="" loading="lazy">{{end}}</div><div><div class="lab {{.Class}}">{{.Label}}<span class="day">{{.DayText}}</span></div><div class="tt">{{.Title}}</div></div></div>{{end}}</div>{{else}}<p class="empty">{{.L.noAlerts}}</p>{{end}}</div>
+{{if .Best}}<div class="card"><h2 style="margin-bottom:2px">{{.L.best}}</h2><p class="line2" style="margin:0 0 9px;font-size:12px">{{.L.best_hint}}</p><div class="best">{{range .Best}}<div>{{if .Thumb}}<img src="{{.Thumb}}" alt="" loading="lazy">{{end}}<div class="c">{{.CTR}}</div><div class="i">{{.Impressions}} {{$.L.impr}}</div></div>{{end}}</div></div>{{end}}
 {{if .Scores}}<div class="card"><div class="row"><h2 style="margin:0">{{.L.score}}</h2><span class="big">{{.Overall}}</span></div><p class="line2" style="margin:2px 0 8px;font-size:12px">{{.L.score_hint}}</p>
 {{range .Scores}}<div class="bar"><span>{{.Label}}</span><span class="track {{.Class}}"><span class="fill" style="width:{{.Width}}%"></span></span><span class="num">{{.Value}}</span></div>{{end}}</div>{{end}}
 </section>

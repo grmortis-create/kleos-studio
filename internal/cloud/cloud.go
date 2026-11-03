@@ -1,0 +1,154 @@
+// Package cloud uploads the encrypted creator pages to the online service
+// (cloud/ in this repository, a Cloudflare Worker). The key stays in the private
+// link, in the part after "#", which browsers do not send. So the service
+// stores only encrypted pages and cannot read them.
+package cloud
+
+import (
+	"bytes"
+	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// ErrNotConfigured means that the studio has no address or token of the service.
+var ErrNotConfigured = errors.New("the online service is not set up - see Settings → Publishing → Private links for creators")
+
+var enc = base64.RawURLEncoding
+
+// Client talks to the online service.
+type Client struct {
+	BaseURL string
+	Token   string
+	HTTP    *http.Client
+}
+
+// Configured reports whether the client has an address and a token.
+func (c *Client) Configured() bool { return c.BaseURL != "" && c.Token != "" }
+
+// NewLink makes a random page id (128 bits) and a random key (256 bits).
+func NewLink() (id, key string, err error) {
+	b := make([]byte, 16+32)
+	if _, err := rand.Read(b); err != nil {
+		return "", "", err
+	}
+	return enc.EncodeToString(b[:16]), enc.EncodeToString(b[16:]), nil
+}
+
+// URL is the private link of a page.
+func URL(base, id, key string) string {
+	return strings.TrimRight(base, "/") + "/c/" + id + "#" + key
+}
+
+// Seal encrypts a page with AES-256-GCM.
+func Seal(key string, page []byte) (iv, ct string, err error) {
+	gcm, err := newGCM(key)
+	if err != nil {
+		return "", "", err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return "", "", err
+	}
+	return enc.EncodeToString(nonce), enc.EncodeToString(gcm.Seal(nil, nonce, page, nil)), nil
+}
+
+// Open decrypts a page.
+func Open(key, iv, ct string) ([]byte, error) {
+	gcm, err := newGCM(key)
+	if err != nil {
+		return nil, err
+	}
+	nonce, err := enc.DecodeString(iv)
+	if err != nil || len(nonce) != gcm.NonceSize() {
+		return nil, errors.New("cloud: bad iv")
+	}
+	data, err := enc.DecodeString(ct)
+	if err != nil {
+		return nil, fmt.Errorf("cloud: bad data: %w", err)
+	}
+	return gcm.Open(nil, nonce, data, nil)
+}
+
+func newGCM(key string) (cipher.AEAD, error) {
+	k, err := enc.DecodeString(key)
+	if err != nil || len(k) != 32 {
+		return nil, errors.New("cloud: bad key")
+	}
+	block, err := aes.NewCipher(k)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
+}
+
+func (c *Client) do(ctx context.Context, method, path string, body []byte) error {
+	if !c.Configured() {
+		return ErrNotConfigured
+	}
+	hc := c.HTTP
+	if hc == nil {
+		hc = &http.Client{Timeout: 45 * time.Second}
+	}
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.BaseURL, "/")+path, rd)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.Token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return fmt.Errorf("online service: %w", err)
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized:
+		return errors.New("online service: the upload token is not correct")
+	case resp.StatusCode >= 400:
+		var e struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(data, &e)
+		return fmt.Errorf("online service: HTTP %d %s", resp.StatusCode, e.Error)
+	}
+	return nil
+}
+
+// Put encrypts a page and uploads it.
+func (c *Client) Put(ctx context.Context, id, key string, page []byte) error {
+	iv, ct, err := Seal(key, page)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(map[string]string{"iv": iv, "ct": ct})
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPut, "/api/pages/"+id, body)
+}
+
+// Delete removes a page from the service.
+func (c *Client) Delete(ctx context.Context, id string) error {
+	return c.do(ctx, http.MethodDelete, "/api/pages/"+id, nil)
+}
+
+// Check tests the address and the token.
+func (c *Client) Check(ctx context.Context) error {
+	return c.do(ctx, http.MethodGet, "/api/health", nil)
+}

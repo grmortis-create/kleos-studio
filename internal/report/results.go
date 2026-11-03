@@ -41,11 +41,36 @@ type ResultRow struct {
 
 // ResultVideo is a row of the most viewed videos.
 type ResultVideo struct {
-	Title  string
-	Thumb  string
-	Views  int64
-	CTR    float64
-	HasCTR bool
+	Title       string
+	Thumb       string
+	Views       int64
+	CTR         float64
+	HasCTR      bool
+	Impressions int64
+}
+
+// BestThumbMinImpressions: with fewer impressions, a high CTR can be chance.
+const BestThumbMinImpressions = 200
+
+// BestThumbs returns the long videos with the highest thumbnail CTR in a
+// period. All numbers come from this one channel.
+func BestThumbs(videos []model.Video, byVideo map[string][]model.VideoDay, from, to string, n int) []ResultVideo {
+	var out []ResultVideo
+	for _, v := range videos {
+		if v.IsShort {
+			continue
+		}
+		s := insights.Summarize(byVideo[v.ID], from, to, 0)
+		if !s.HasReach || s.Impressions < BestThumbMinImpressions {
+			continue
+		}
+		out = append(out, ResultVideo{Title: v.Title, Thumb: v.ThumbnailURL, Views: s.Views, CTR: s.CTR, HasCTR: true, Impressions: s.Impressions})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].CTR > out[j].CTR })
+	if len(out) > n {
+		out = out[:n]
+	}
+	return out
 }
 
 // ResultsData is the input of the results report.
@@ -57,6 +82,7 @@ type ResultsData struct {
 	Previous insights.Summary
 	Rows     []ResultRow
 	Top      []ResultVideo
+	Best     []ResultVideo
 	Next     []model.Alert
 	Agency   string
 	Email    string
@@ -162,7 +188,7 @@ var resultLabels = map[string]map[string]string{
 		"title": "Title", "description": "Description", "tags": "Tags", "thumbnail": "Thumbnail",
 		"improved": "Improved", "worse": "Worse", "no_change": "No clear change", "too_small": "Too little data", "waiting": "Still measuring",
 		"days": "%d days before and after", "viewsDay": "Views per day", "measuring": "%d of %d days after the change so far",
-		"oldTitle": "Before", "newTitle": "After", "top": "Most viewed videos", "video": "Video", "next": "What we look at next",
+		"oldTitle": "Before", "newTitle": "After", "top": "Most viewed videos", "best": "Best thumbnails by CTR", "impr": "impressions", "video": "Video", "next": "What we look at next",
 		"nextNone": "Nothing needs attention now.", "ctr_drop": "CTR dropped", "low_ctr": "Low CTR", "ab_test": "A/B test idea", "revival": "Old video with room to grow",
 		"note": "The numbers come from the YouTube Analytics of this channel. Each change is compared with the same number of days before it (the day of the change does not count). \"Improved\" and \"Worse\" need a difference with 95% statistical significance. CTR and views also depend on other things, such as the topic, the season and the traffic of YouTube.",
 		"by":   "Prepared by", "generated": "Generated",
@@ -174,7 +200,7 @@ var resultLabels = map[string]map[string]string{
 		"title": "Τίτλος", "description": "Περιγραφή", "tags": "Tags", "thumbnail": "Thumbnail",
 		"improved": "Βελτιώθηκε", "worse": "Χειροτέρεψε", "no_change": "Χωρίς καθαρή διαφορά", "too_small": "Λίγα δεδομένα", "waiting": "Μετράμε ακόμα",
 		"days": "%d ημέρες πριν και μετά", "viewsDay": "Προβολές ανά ημέρα", "measuring": "%d από %d ημέρες μετά την αλλαγή μέχρι τώρα",
-		"oldTitle": "Πριν", "newTitle": "Μετά", "top": "Τα βίντεο με τις περισσότερες προβολές", "video": "Βίντεο", "next": "Τι κοιτάμε στη συνέχεια",
+		"oldTitle": "Πριν", "newTitle": "Μετά", "top": "Τα βίντεο με τις περισσότερες προβολές", "best": "Τα καλύτερα thumbnails σε CTR", "impr": "εμφανίσεις", "video": "Βίντεο", "next": "Τι κοιτάμε στη συνέχεια",
 		"nextNone": "Τώρα δεν υπάρχει κάτι που θέλει προσοχή.", "ctr_drop": "Έπεσε το CTR", "low_ctr": "Χαμηλό CTR", "ab_test": "Ιδέα για A/B test", "revival": "Παλιό βίντεο με περιθώριο",
 		"note": "Οι αριθμοί είναι από το YouTube Analytics του καναλιού. Κάθε αλλαγή συγκρίνεται με τις ίδιες ημέρες πριν από αυτή (η ημέρα της αλλαγής δεν μετράει). «Βελτιώθηκε» και «Χειροτέρεψε» σημαίνουν διαφορά με στατιστική σημασία 95%. Το CTR και οι προβολές εξαρτώνται και από άλλα πράγματα, όπως το θέμα, η εποχή και η κίνηση του YouTube.",
 		"by":   "Από", "generated": "Δημιουργήθηκε",
@@ -299,6 +325,7 @@ type resultsView struct {
 	Count    string
 	Chips    []resultChip
 	Top      []topCell
+	Best     []topCell
 	Next     []nextRow
 	Agency   string
 	Email    string
@@ -308,7 +335,16 @@ type resultsView struct {
 }
 
 type topCell struct {
-	Title, Thumb, Views, CTR string
+	Title, Thumb, Views, CTR, Impressions string
+}
+
+// bestCells formats the best thumbnails.
+func bestCells(list []ResultVideo, lang string) []topCell {
+	var out []topCell
+	for _, t := range list {
+		out = append(out, topCell{Title: t.Title, Thumb: t.Thumb, Views: fmtInt(t.Views, lang), CTR: fmtShare(t.CTR, lang), Impressions: fmtInt(t.Impressions, lang)})
+	}
+	return out
 }
 
 // RenderResults builds the results report page.
@@ -402,6 +438,7 @@ func RenderResults(d ResultsData) ([]byte, error) {
 		}
 		v.Top = append(v.Top, c)
 	}
+	v.Best = bestCells(d.Best, lang)
 	for _, a := range d.Next {
 		v.Next = append(v.Next, nextRow{Kind: L[a.Kind], Title: a.Title})
 	}
@@ -500,6 +537,8 @@ var resultsTpl = template.Must(template.New("results").Parse(`<!doctype html>
 {{else}}<p class="meta" style="margin:0">{{.L.none}}</p>{{end}}</section>
 {{if .Top}}<section><h2>{{.L.top}}</h2><table><thead><tr><th></th><th>{{.L.video}}</th><th style="text-align:right">{{.L.views}}</th><th style="text-align:right">CTR</th></tr></thead><tbody>
 {{range .Top}}<tr><td style="width:96px">{{if .Thumb}}<img src="{{.Thumb}}" alt="" referrerpolicy="no-referrer">{{end}}</td><td>{{.Title}}</td><td class="n">{{.Views}}</td><td class="n">{{.CTR}}</td></tr>{{end}}</tbody></table></section>{{end}}
+{{if .Best}}<section><h2>{{.L.best}}</h2><table><thead><tr><th></th><th>{{.L.video}}</th><th style="text-align:right">CTR</th><th style="text-align:right">{{.L.impressions}}</th></tr></thead><tbody>
+{{range .Best}}<tr><td style="width:96px">{{if .Thumb}}<img src="{{.Thumb}}" alt="" referrerpolicy="no-referrer">{{end}}</td><td>{{.Title}}</td><td class="n" style="font-weight:700">{{.CTR}}</td><td class="n">{{.Impressions}}</td></tr>{{end}}</tbody></table></section>{{end}}
 <section><h2>{{.L.next}}</h2>{{if .Next}}<table><tbody>{{range .Next}}<tr><td style="width:190px;font-weight:600">{{.Kind}}</td><td>{{.Title}}</td></tr>{{end}}</tbody></table>{{else}}<p class="meta" style="margin:0">{{.L.nextNone}}</p>{{end}}</section>
 <section><p class="small muted" style="margin:0">{{.L.note}}</p></section>
 <footer><span>{{.L.by}} {{.Agency}}{{if .Email}} · {{.Email}}{{end}}{{if .Website}} · {{.Website}}{{end}}</span><span>{{.L.generated}} {{.Date}}</span></footer>

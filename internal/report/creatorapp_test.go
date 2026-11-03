@@ -41,6 +41,7 @@ func TestRenderCreatorApp(t *testing.T) {
 		"Παλιά περιγραφή", "Νέα περιγραφή", "Νέο thumbnail", "0 από 7 ημέρες", // changes
 		"https://youtu.be/v1", "14.000 προβολές σε 28 ημέρες", "CTR 5,0%", "8,2", // videos
 		"Το &lt;βίντεο&gt;", "ViewForge · Ενημέρωση 3 Νοε 2026",
+		"Τα καλύτερα thumbnails σου", `<div class="c">`, // best thumbnails
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %q in the creator app", want)
@@ -69,5 +70,21 @@ func TestRenderCreatorApp(t *testing.T) {
 	}
 	if _, err := RenderCreatorApp(AppData{Creator: c, LastDay: "bad"}); err == nil {
 		t.Error("a bad last day must fail")
+	}
+}
+
+func TestBestThumbs(t *testing.T) {
+	const last = "2026-10-31"
+	byVideo := map[string][]model.VideoDay{
+		"low":   daysOf("low", last, 28, 100, 10, 0.02),
+		"high":  daysOf("high", last, 28, 100, 10, 0.09),
+		"mid":   daysOf("mid", last, 28, 100, 10, 0.05),
+		"few":   daysOf("few", last, 28, 2, 1, 0.5),      // too few impressions
+		"short": daysOf("short", last, 28, 100, 10, 0.5), // no thumbnail click
+	}
+	videos := []model.Video{{ID: "low", Title: "low"}, {ID: "high", Title: "high"}, {ID: "mid", Title: "mid"}, {ID: "few", Title: "few"}, {ID: "short", Title: "short", IsShort: true}}
+	got := BestThumbs(videos, byVideo, "2026-10-01", last, 2)
+	if len(got) != 2 || got[0].Title != "high" || got[1].Title != "mid" || got[0].Impressions != 2800 {
+		t.Fatalf("best %+v", got)
 	}
 }

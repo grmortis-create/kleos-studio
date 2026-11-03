@@ -4,6 +4,19 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.6.0 - 2026-11-03
+
+- **New name: ViewForge.** Kleos Studio is now ViewForge, with a new logo. Your data, your settings and the updates continue as before.
+- **Private link for each creator** (creator → Performance → Reports → Private link for the creator): the creator app online. The creator opens the link on any phone or PC, and adds it to the Home Screen so that it opens like an app. **Copy message for the creator** gives a ready text with the steps.
+  - The page updates every day while your PC is on, and right after each publish. When your PC is off, the link still shows the last numbers for up to 7 days.
+  - ViewForge encrypts the page before it leaves your PC. The key is only in the link, so the online service cannot read the page. Your tokens never leave your PC.
+  - **Cancel the link** stops the old address at once. The online copy also goes when you disconnect the channel or when the channel's Google sign-in ends.
+  - **Each channel has its own link.** See and copy all of them in Settings → Publishing → Private links for creators, or use the **Private link** button on the creator page.
+  - Tell your creators first: the privacy page now explains it.
+- **Invites:** an open invite now keeps **Copy link** and **Copy message** in Settings → Publishing, so you can send it again at any time.
+
+- **Best thumbnails by CTR**: the thumbnails with the highest real click-through rate, with at least 200 impressions (100 in the studio). You find them on the creator's Performance tab, in the creator app and in the monthly report. Shorts are not counted.
+
 ## 1.5.0 - 2026-11-03
 
 - **Creator app** (creator → Performance → Reports): one page for the creator that looks like an app on a phone and on a PC. It has four tabs: **Home** (views, CTR and watch time of the last 28 days against the 28 days before, a chart, the ViewForge score), **Alerts** (CTR alerts and each change that you published, for example "We changed: Description", with its result), **Changes** (the text before and after, with CTR and views before and after) and **Videos**. It follows the agreement: an alert outside the agreement stays inside the agency. Open it, or use **Download the creator app to send** and send the file with Viber or e-mail. This is a file, so it does not update itself and it sends no phone notifications.

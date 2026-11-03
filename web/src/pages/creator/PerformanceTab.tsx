@@ -12,6 +12,7 @@ import {
   Eye,
   FileText,
   Gauge,
+  Globe,
   Hourglass,
   LineChart as LineChartIcon,
   MinusCircle,
@@ -23,6 +24,7 @@ import {
   Smartphone,
   ScanEye,
   Timer,
+  Trophy,
   UserPlus,
   XCircle,
 } from 'lucide-react'
@@ -34,6 +36,7 @@ import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Menu, Segmented,
 import { ScorePill } from '@/components/score'
 import { ScatterPlot, TrendChart } from '@/components/charts'
 import { MetricTile } from '@/components/creator/shared'
+import { LinkDialog } from '@/components/creator/LinkDialog'
 import type { TabProps } from './common'
 
 const WINDOWS = ['7', '28', '90'] as const
@@ -149,6 +152,39 @@ function ChangesCard({ changes, videos }: { changes: PerfChangeResult[]; videos:
   )
 }
 
+/** The long videos with the highest real CTR: what works on this channel. */
+function BestThumbnails({ videos, days }: { videos: PerfVideo[]; days: string }) {
+  const nav = useNavigate()
+  const best = videos
+    .filter((v) => !v.isShort && v.period.hasReach && v.period.impressions >= 100)
+    .sort((a, b) => b.period.ctr - a.period.ctr)
+    .slice(0, 6)
+  if (best.length < 2) return null
+  return (
+    <Card>
+      <CardHeader
+        title="Best thumbnails by CTR"
+        subtitle={`The highest real click-through rate in the last ${days} days, with at least 100 impressions. Use what works in them for the next thumbnails.`}
+        icon={<Trophy className="size-4" />}
+      />
+      <CardBody>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          {best.map((v) => (
+            <button key={v.videoId} className="min-w-0 text-left" onClick={() => nav(`/videos/${v.videoId}`)}>
+              <img src={v.thumbnail} alt="" className="aspect-video w-full rounded-lg object-cover" referrerPolicy="no-referrer" />
+              <div className="mt-1.5 text-[15px] font-semibold text-good-text tabular">{pct(v.period.ctr, 1)}</div>
+              <div className="text-[11.5px] text-fg-3 tabular">{num(v.period.impressions)} impressions</div>
+              <div className="truncate text-[12px] text-fg-2" title={v.title}>
+                {v.title}
+              </div>
+            </button>
+          ))}
+        </div>
+      </CardBody>
+    </Card>
+  )
+}
+
 function NotConnected({ connected, channel }: { connected: boolean; channel: string }) {
   return (
     <Card className="relative overflow-hidden">
@@ -195,6 +231,7 @@ function reportMonths(lastDay: string): { value: string; label: string }[] {
 
 export function PerformanceTab({ creator: c }: TabProps) {
   const [days, setDays] = useState<(typeof WINDOWS)[number]>('28')
+  const [linkOpen, setLinkOpen] = useState(false)
   const qc = useQueryClient()
   const nav = useNavigate()
   const q = useQuery({ queryKey: ['creator-performance', c.id, days], queryFn: () => api.creatorPerformance(c.id, Number(days)), staleTime: 60_000 })
@@ -241,6 +278,8 @@ export function PerformanceTab({ creator: c }: TabProps) {
               </Button>
             }
             items={[
+              { label: 'Private link for the creator', icon: <Globe />, onSelect: () => setLinkOpen(true) },
+              { separator: true, label: '' },
               { label: 'Creator app (phone + PC)', icon: <Smartphone />, href: api.creatorAppUrl(c.id) },
               { label: 'Download the creator app to send', icon: <Download />, href: api.creatorAppUrl(c.id, true) },
               { separator: true, label: '' },
@@ -255,6 +294,7 @@ export function PerformanceTab({ creator: c }: TabProps) {
           Sync now
         </Button>
       </div>
+      <LinkDialog creator={c} open={linkOpen} onOpenChange={setLinkOpen} />
     </div>
   )
 
@@ -438,6 +478,8 @@ export function PerformanceTab({ creator: c }: TabProps) {
           </CardBody>
         </Card>
       </div>
+
+      <BestThumbnails videos={d.videos ?? []} days={days} />
 
       <ChangesCard changes={d.changes ?? []} videos={videos} />
     </div>

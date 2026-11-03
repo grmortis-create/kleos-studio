@@ -12,6 +12,7 @@ import { Avatar, Badge, Button, Card, CopyButton, Dialog, EmptyState, ErrorState
 import { SecretInput } from '@/components/aihub/shared'
 import { PrepublishDialog } from '@/components/PrepublishDialog'
 import { InviteDialog } from './InviteDialog'
+import { CloudCard } from './CloudCard'
 import { Callout, Code, ExtLink, FormCard, SaveBar, SettingsSection, Steps, useIsAdmin, useSettingsForm } from './shared'
 
 /** Public pages of ViewForge (GitHub Pages, site/ in the repository). */
@@ -183,6 +184,8 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
                 <span className="min-w-0 flex-1 truncate">
                   {i.creatorName || 'Invite'} · sent {ago(i.createdAt)} · {i.lang === 'en' ? 'English' : 'Ελληνικά'}
                 </span>
+                {i.link && <CopyButton text={i.link} size="xs" label="Copy link" />}
+                {i.message && <CopyButton text={i.message} size="xs" variant="ghost" label="Copy message" />}
                 <IconButton label="Cancel this invite" size="sm" onClick={() => delInvite.mutate(i.id)}>
                   <Trash2 className="size-3.5" />
                 </IconButton>
@@ -378,6 +381,7 @@ export function PublishingTab() {
         }}
         onSave={save}
       />
+      <CloudCard />
     </div>
   )
 }

@@ -791,6 +791,17 @@ type Alert struct {
 	ExtraClicks int64 `json:"extraClicks,omitempty"` // about this many more clicks in 28 days at the Reference CTR
 }
 
+// CreatorLink is the private link of a creator: the creator app online. Key is
+// encrypted at rest and never goes to the online service.
+type CreatorLink struct {
+	CreatorID   int64      `json:"creatorId"`
+	ID          string     `json:"id"`
+	Key         string     `json:"-"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+	Error       string     `json:"error,omitempty"`
+}
+
 // RetentionMoment is a part of a video where the audience changes quickly.
 type RetentionMoment struct {
 	ID      string  `json:"id"`      // D1, D2 ... (viewers leave) or P1, P2 ... (viewers rewatch)

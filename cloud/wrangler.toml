@@ -1,0 +1,14 @@
+# The online pages of ViewForge. See README.md in this folder.
+name = "app"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# The encrypted pages. Each page deletes itself after 7 days without an update.
+[[kv_namespaces]]
+binding = "PAGES"
+id = "caf5a682f08d40cc970e04415371c88f"

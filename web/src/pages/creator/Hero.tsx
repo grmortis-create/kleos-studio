@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AgreementButton } from '@/components/creator/AgreementDialog'
+import { LinkButton } from '@/components/creator/LinkDialog'
 import { useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -309,6 +310,7 @@ export function CreatorHero({ creator: c, onTab }: { creator: Creator; onTab: Go
                 <AgreementButton creator={c} />
               </span>
             </Tooltip>
+            <LinkButton creator={c} />
             <Menu
               align="start"
               trigger={
