@@ -1,0 +1,191 @@
+package api_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"kleos/internal/cloud"
+	"kleos/internal/model"
+)
+
+// fakeCloud is the online service in memory.
+type fakeCloud struct {
+	mu    sync.Mutex
+	pages map[string]map[string]string
+	token string
+}
+
+func newFakeCloud(t *testing.T) (*httptest.Server, *fakeCloud) {
+	t.Helper()
+	f := &fakeCloud{pages: map[string]map[string]string{}, token: "the-upload-token"}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+f.token {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		id := strings.TrimPrefix(r.URL.Path, "/api/pages/")
+		switch r.Method {
+		case http.MethodPut:
+			var b map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			f.pages[id] = b
+		case http.MethodDelete:
+			delete(f.pages, id)
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv, f
+}
+
+// Each connected channel gets its own link, the page goes online encrypted,
+// and it goes away when the link is cancelled or the channel disconnected.
+func TestPrivateLinks(t *testing.T) {
+	ts, svc := newServer(t)
+	c := ts.Client()
+	ctx := t.Context()
+	cloudSrv, fake := newFakeCloud(t)
+
+	const last = "2026-10-31"
+	end, _ := time.Parse("2006-01-02", last)
+	ids := map[string]int64{}
+	for _, name := range []string{"Maria", "Nikos"} {
+		ch := "UC" + strings.Repeat(name[:1], 22)
+		cr := &model.Creator{ChannelID: ch, Title: name, Tracked: true, Language: "el"}
+		if err := svc.Store.SaveCreator(ctx, cr); err != nil {
+			t.Fatal(err)
+		}
+		ids[name] = cr.ID
+		vid := name + "Video0001"
+		if err := svc.Store.SaveVideo(ctx, &model.Video{ID: vid, CreatorID: cr.ID, ChannelID: ch, Title: "Video of " + name, PublishedAt: end.AddDate(0, -3, 0)}); err != nil {
+			t.Fatal(err)
+		}
+		var rows []model.VideoDay
+		for d := 0; d < 10; d++ {
+			v, im, ctr := int64(50), int64(500), 0.05
+			rows = append(rows, model.VideoDay{VideoID: vid, Day: end.AddDate(0, 0, -d).Format("2006-01-02"), Views: &v, Impressions: &im, CTR: &ctr})
+		}
+		if err := svc.Store.UpsertVideoDays(ctx, rows); err != nil {
+			t.Fatal(err)
+		}
+		acc := &model.YouTubeAccount{ChannelID: ch, ChannelName: name + " TV", Analytics: true, SyncedThrough: last,
+			Scopes: "https://www.googleapis.com/auth/yt-analytics.readonly"}
+		if err := svc.Store.SaveYouTubeAccount(ctx, acc, `{"accessToken":"x"}`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	linkURL := func(name string) string {
+		return ts.URL + "/api/creators/" + strconv.FormatInt(ids[name], 10) + "/link"
+	}
+
+	// Not set up: a clear reason.
+	code, body := call(t, c, "POST", linkURL("Maria"), map[string]any{})
+	if code != 400 || !strings.Contains(string(body), "not set up") {
+		t.Fatalf("no setup = %d %s", code, body)
+	}
+
+	// The setup code: a second PC needs only this one code.
+	if code, _ := call(t, c, "GET", ts.URL+"/api/cloud/setup-code", nil); code != 400 {
+		t.Fatalf("code without setup = %d", code)
+	}
+	if code, body := call(t, c, "PUT", ts.URL+"/api/settings", map[string]any{"cloudUrl": cloudSrv.URL, "cloudToken": fake.token}); code != 200 || strings.Contains(string(body), fake.token) {
+		t.Fatalf("settings = %d, the answer must not hold the token", code)
+	}
+	code, body = call(t, c, "GET", ts.URL+"/api/cloud/setup-code", nil)
+	var sc struct {
+		Code string `json:"code"`
+	}
+	_ = json.Unmarshal(body, &sc)
+	if code != 200 || !strings.HasPrefix(sc.Code, "vf1.") {
+		t.Fatalf("setup code = %d %s", code, body)
+	}
+	other, otherSvc := newServer(t)
+	if code, body := call(t, other.Client(), "POST", other.URL+"/api/cloud/setup", map[string]any{"code": "wrong"}); code != 400 || !strings.Contains(string(body), "not correct") {
+		t.Fatalf("bad code = %d %s", code, body)
+	}
+	if code, body := call(t, other.Client(), "POST", other.URL+"/api/cloud/setup", map[string]any{"code": " " + sc.Code + "\n"}); code != 200 || strings.Contains(string(body), fake.token) {
+		t.Fatalf("setup = %d %s", code, body)
+	}
+	if set := otherSvc.Settings.Get(); set.CloudURL != cloudSrv.URL || set.CloudToken != fake.token {
+		t.Fatalf("the second PC has %q", set.CloudURL)
+	}
+
+	// Each channel has its own link.
+	code, body = call(t, c, "POST", linkURL("Maria"), map[string]any{})
+	var maria struct {
+		URL   string `json:"url"`
+		Error string `json:"error"`
+	}
+	_ = json.Unmarshal(body, &maria)
+	if code != 200 || maria.URL == "" || maria.Error != "" {
+		t.Fatalf("maria = %d %s", code, body)
+	}
+	_, body = call(t, c, "POST", linkURL("Nikos"), map[string]any{})
+	var nikos struct {
+		URL string `json:"url"`
+	}
+	_ = json.Unmarshal(body, &nikos)
+	if nikos.URL == "" || nikos.URL == maria.URL {
+		t.Fatalf("each channel needs its own link: %q %q", maria.URL, nikos.URL)
+	}
+	_, body = call(t, c, "GET", ts.URL+"/api/links", nil)
+	if s := string(body); !strings.Contains(s, maria.URL) || !strings.Contains(s, nikos.URL) || !strings.Contains(s, "Maria TV") {
+		t.Fatalf("links %s", s)
+	}
+
+	// The service holds only encrypted pages, and the key opens the right one.
+	base, key, _ := strings.Cut(maria.URL, "#")
+	pageID := base[strings.LastIndex(base, "/")+1:]
+	fake.mu.Lock()
+	stored := fake.pages[pageID]
+	fake.mu.Unlock()
+	if stored == nil || strings.Contains(stored["ct"], "Maria") {
+		t.Fatalf("stored %v", stored)
+	}
+	page, err := cloud.Open(key, stored["iv"], stored["ct"])
+	if err != nil || !strings.Contains(string(page), "Maria") || strings.Contains(string(page), "Nikos") {
+		t.Fatalf("page: %v", err)
+	}
+
+	// The key is encrypted at rest.
+	if code, again := call(t, c, "POST", linkURL("Maria"), map[string]any{}); code != 200 || !strings.Contains(string(again), maria.URL) {
+		t.Fatalf("an update keeps the link: %d %s", code, again)
+	}
+
+	// Cancel: the online copy goes, and the next link is a new one.
+	if code, _ := call(t, c, "DELETE", linkURL("Maria"), nil); code != 200 {
+		t.Fatalf("delete = %d", code)
+	}
+	fake.mu.Lock()
+	_, still := fake.pages[pageID]
+	fake.mu.Unlock()
+	if still {
+		t.Fatal("the online copy must go when the link is cancelled")
+	}
+
+	// Disconnect: the online copy goes, and the link stays for a new connection.
+	base2, _, _ := strings.Cut(nikos.URL, "#")
+	page2 := base2[strings.LastIndex(base2, "/")+1:]
+	accs, _ := svc.Store.ListYouTubeAccounts(ctx)
+	for _, a := range accs {
+		if a.ChannelName == "Nikos TV" {
+			if code, body := call(t, c, "DELETE", ts.URL+"/api/youtube/accounts/"+strconv.FormatInt(a.ID, 10), nil); code != 200 {
+				t.Fatalf("disconnect = %d %s", code, body)
+			}
+		}
+	}
+	fake.mu.Lock()
+	_, still = fake.pages[page2]
+	fake.mu.Unlock()
+	if still {
+		t.Fatal("the online copy must go when the channel is disconnected")
+	}
+}

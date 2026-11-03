@@ -314,6 +314,8 @@ export const api = {
   publishCreatorLink: (id: number) => post<T.CreatorLinkInfo>(`/api/creators/${id}/link`, {}),
   deleteCreatorLink: (id: number) => del<T.CreatorLinkInfo>(`/api/creators/${id}/link`),
   cloudCheck: () => post<{ ok: boolean }>('/api/cloud/check', {}),
+  cloudSetupCode: () => get<{ code: string }>('/api/cloud/setup-code'),
+  cloudSetup: (code: string) => post<T.Settings>('/api/cloud/setup', { code }),
   creatorAppUrl: (id: number, download = false) => `/api/creators/${id}/app${qs({ download: download ? 1 : undefined })}`,
   syncPerformance: (channelId?: string) => post<{ jobs: T.Job[] }>('/api/performance/sync', { channelId }),
   installClipEngine: (p: { gpu: boolean }) => post<T.Job>('/api/clipengine/install', p),

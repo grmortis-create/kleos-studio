@@ -66,7 +66,26 @@ function ChannelLinks() {
 export function CloudCard() {
   const f = useSettingsForm(['cloudUrl'] as const)
   const admin = useIsAdmin()
+  const qc = useQueryClient()
   const [token, setToken] = useState('')
+  const [code, setCode] = useState('')
+  const useCode = useMutation({
+    mutationFn: () => api.cloudSetup(code.trim()),
+    onSuccess: (st) => {
+      qc.setQueryData(['settings'], st)
+      setCode('')
+      toast.success('This PC is connected to the online service')
+    },
+    onError: (e: Error) => toast.error('Could not use the code', { description: e.message }),
+  })
+  const copyCode = useMutation({
+    mutationFn: api.cloudSetupCode,
+    onSuccess: async (r) => {
+      await navigator.clipboard.writeText(r.code)
+      toast.success('Setup code copied', { description: 'Send it only to your partner. It lets a PC upload pages to your online service.' })
+    },
+    onError: (e: Error) => toast.error('Could not copy the code', { description: e.message }),
+  })
   const check = useMutation({
     mutationFn: api.cloudCheck,
     onSuccess: () => toast.success('The online service answers'),
@@ -90,6 +109,18 @@ export function CloudCard() {
           <span className="text-[13px] text-fg-2">{s.hasCloudToken && s.cloudUrl ? 'The online service is set up.' : 'Not set up on this PC.'}</span>
           {s.hasCloudToken && s.cloudUrl ? <Badge tone="good">Ready</Badge> : <Badge tone="neutral">Optional</Badge>}
         </div>
+        {!(s.hasCloudToken && s.cloudUrl) && (
+          <div className="space-y-2 rounded-xl border border-line bg-surface-2 p-3.5">
+            <div className="text-[12.5px] font-semibold text-fg">Connect with a setup code</div>
+            <p className="text-[12.5px] text-fg-3">Your partner copies the code on their PC: Settings → Publishing → Copy setup code for another PC. Paste it here.</p>
+            <div className="flex gap-2">
+              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="vf1.…" spellCheck={false} className="font-mono text-[13px]" disabled={!admin} />
+              <Button variant="brand" loading={useCode.isPending} disabled={!admin || !code.trim()} onClick={() => useCode.mutate()}>
+                Connect
+              </Button>
+            </div>
+          </div>
+        )}
         <Field label="Address of the service">
           <Input
             value={f.draft.cloudUrl}
@@ -103,10 +134,15 @@ export function CloudCard() {
         <Field label="Upload token" hint={s.hasCloudToken ? 'Leave empty to keep the saved token.' : 'The UPLOAD_TOKEN secret of the service.'}>
           <SecretInput value={token} onChange={setToken} storedHint={s.hasCloudToken ? s.cloudToken : undefined} placeholder="Paste the token" disabled={!admin} ariaLabel="Upload token" />
         </Field>
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" loading={check.isPending} disabled={!s.hasCloudToken || dirty} onClick={() => check.mutate()}>
             Test the connection
           </Button>
+          {s.hasCloudToken && s.cloudUrl && (
+            <Button size="sm" variant="secondary" loading={copyCode.isPending} disabled={!admin} onClick={() => copyCode.mutate()}>
+              Copy setup code for another PC
+            </Button>
+          )}
         </div>
         <SaveBar dirty={dirty} saving={f.saving} onSave={save} onReset={() => { f.reset(); setToken('') }} />
       </FormCard>

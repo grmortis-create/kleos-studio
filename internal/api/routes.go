@@ -63,6 +63,8 @@ func (s *Server) routes() {
 	h("DELETE /api/creators/{id}/link", editor, s.deleteCreatorLink)
 	h("GET /api/links", editor, s.channelLinks)
 	h("POST /api/cloud/check", admin, s.cloudCheck)
+	h("GET /api/cloud/setup-code", admin, s.cloudSetupCode)
+	h("POST /api/cloud/setup", admin, s.cloudSetup)
 	h("GET /api/creators/{id}/briefs", viewer, s.listBriefs)
 	h("POST /api/creators/{id}/briefs", editor, s.createBrief)
 	h("GET /api/briefs/{id}", viewer, s.getBrief)

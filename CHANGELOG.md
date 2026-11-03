@@ -4,6 +4,10 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.6.1 - 2026-11-03
+
+- **Connect a second PC with one code**: Settings → Publishing → Private links for creators → **Copy setup code for another PC**. Your partner pastes the code on their PC and clicks **Connect**. Each PC then makes links for the channels connected on that PC.
+
 ## 1.6.0 - 2026-11-03
 
 - **New name: ViewForge.** Kleos Studio is now ViewForge, with a new logo. Your data, your settings and the updates continue as before.

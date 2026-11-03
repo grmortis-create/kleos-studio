@@ -2,10 +2,13 @@ package api
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"kleos/internal/cloud"
@@ -197,6 +200,70 @@ func (s *Server) cloudCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok(w, map[string]any{"ok": true})
+}
+
+// setupCodePrefix marks a setup code of the online service.
+const setupCodePrefix = "vf1."
+
+type setupCode struct {
+	URL   string `json:"u"`
+	Token string `json:"t"`
+}
+
+// GET /api/cloud/setup-code: the address and the token, for another PC of the
+// same agency. Settings do not travel with updates, so a partner pastes this.
+func (s *Server) cloudSetupCode(w http.ResponseWriter, r *http.Request) {
+	c := s.cloudClient()
+	if !c.Configured() {
+		writeErr(w, http.StatusBadRequest, "%v", cloud.ErrNotConfigured)
+		return
+	}
+	b, err := json.Marshal(setupCode{URL: c.BaseURL, Token: c.Token})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	s.activity(r, "cloud.setup_code", "Copied the setup code of the online service", 0, "")
+	ok(w, map[string]string{"code": setupCodePrefix + base64.RawURLEncoding.EncodeToString(b)})
+}
+
+// POST /api/cloud/setup {code}: sets up this PC with a code from another PC.
+func (s *Server) cloudSetup(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	const notCorrect = "this setup code is not correct - copy it again from the other PC"
+	raw, found := strings.CutPrefix(strings.TrimSpace(in.Code), setupCodePrefix)
+	if !found {
+		writeErr(w, http.StatusBadRequest, notCorrect)
+		return
+	}
+	data, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, notCorrect)
+		return
+	}
+	var code setupCode
+	if err := json.Unmarshal(data, &code); err != nil || code.URL == "" || code.Token == "" {
+		writeErr(w, http.StatusBadRequest, notCorrect)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	if err := (&cloud.Client{BaseURL: code.URL, Token: code.Token}).Check(ctx); err != nil {
+		writeErr(w, http.StatusBadGateway, "%v", err)
+		return
+	}
+	if _, err := s.Settings.Update(marshalRaw(map[string]string{"cloudUrl": code.URL, "cloudToken": code.Token})); err != nil {
+		fail(w, err)
+		return
+	}
+	s.activity(r, "cloud.setup", "Connected this PC to the online service", 0, "")
+	ok(w, s.Settings.Public())
 }
 
 // removeChannelLink removes the online copy when a channel is disconnected.
