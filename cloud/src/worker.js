@@ -75,7 +75,7 @@ async function handleApi(request, env, parts) {
   }
   if (!B64_RE.test(body.iv || '') || !B64_RE.test(body.ct || '')) return json(400, { error: 'send an encrypted page' })
   const at = new Date().toISOString()
-  await env.PAGES.put('page:' + id, JSON.stringify({ iv: body.iv, ct: body.ct, at }), { expirationTtl: PAGE_TTL_SECONDS })
+  await env.PAGES.put('page:' + id, JSON.stringify({ iv: body.iv, ct: body.ct, z: body.z ? 1 : 0, at }), { expirationTtl: PAGE_TTL_SECONDS })
   return json(200, { ok: true, at })
 }
 

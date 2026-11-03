@@ -41,6 +41,7 @@ type ResultRow struct {
 
 // ResultVideo is a row of the most viewed videos.
 type ResultVideo struct {
+	ID          string
 	Title       string
 	Thumb       string
 	Views       int64
@@ -64,7 +65,7 @@ func BestThumbs(videos []model.Video, byVideo map[string][]model.VideoDay, from,
 		if !s.HasReach || s.Impressions < BestThumbMinImpressions {
 			continue
 		}
-		out = append(out, ResultVideo{Title: v.Title, Thumb: v.ThumbnailURL, Views: s.Views, CTR: s.CTR, HasCTR: true, Impressions: s.Impressions})
+		out = append(out, ResultVideo{ID: v.ID, Title: v.Title, Thumb: v.ThumbnailURL, Views: s.Views, CTR: s.CTR, HasCTR: true, Impressions: s.Impressions})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].CTR > out[j].CTR })
 	if len(out) > n {
@@ -171,7 +172,7 @@ func TopVideos(videos []model.Video, byVideo map[string][]model.VideoDay, from, 
 		if s.Views <= 0 {
 			continue
 		}
-		out = append(out, ResultVideo{Title: v.Title, Thumb: v.ThumbnailURL, Views: s.Views, CTR: s.CTR, HasCTR: s.HasReach && s.Impressions > 0 && !v.IsShort})
+		out = append(out, ResultVideo{ID: v.ID, Title: v.Title, Thumb: v.ThumbnailURL, Views: s.Views, CTR: s.CTR, HasCTR: s.HasReach && s.Impressions > 0 && !v.IsShort, Impressions: s.Impressions})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Views > out[j].Views })
 	if len(out) > n {
@@ -335,14 +336,18 @@ type resultsView struct {
 }
 
 type topCell struct {
-	Title, Thumb, Views, CTR, Impressions string
+	ID, Title, Thumb, Views, CTR, Impressions string
 }
 
 // bestCells formats the best thumbnails.
 func bestCells(list []ResultVideo, lang string) []topCell {
 	var out []topCell
 	for _, t := range list {
-		out = append(out, topCell{Title: t.Title, Thumb: t.Thumb, Views: fmtInt(t.Views, lang), CTR: fmtShare(t.CTR, lang), Impressions: fmtInt(t.Impressions, lang)})
+		c := topCell{ID: t.ID, Title: t.Title, Thumb: t.Thumb, Views: fmtInt(t.Views, lang), Impressions: fmtInt(t.Impressions, lang)}
+		if t.HasCTR {
+			c.CTR = fmtShare(t.CTR, lang)
+		}
+		out = append(out, c)
 	}
 	return out
 }
@@ -440,7 +445,7 @@ func RenderResults(d ResultsData) ([]byte, error) {
 	}
 	v.Best = bestCells(d.Best, lang)
 	for _, a := range d.Next {
-		v.Next = append(v.Next, nextRow{Kind: L[a.Kind], Title: a.Title})
+		v.Next = append(v.Next, nextRow{Kind: L[a.Kind] + " · CTR " + fmtShare(a.CTR, lang), Title: a.Title})
 	}
 	var buf bytes.Buffer
 	if err := resultsTpl.Execute(&buf, v); err != nil {

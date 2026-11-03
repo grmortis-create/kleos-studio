@@ -60,3 +60,25 @@ func (s *Store) RetentionReview(ctx context.Context, videoID string) (*model.Ret
 	}
 	return &r, nil
 }
+
+// RetentionReviews returns the stored reviews by video id.
+func (s *Store) RetentionReviews(ctx context.Context) (map[string]*model.RetentionReview, error) {
+	_, _ = s.db.ExecContext(ctx, "DELETE FROM retention_reviews WHERE at < ?", ts(time.Now().AddDate(0, 0, -retentionKeepDays)))
+	rows, err := s.db.QueryContext(ctx, "SELECT video_id, data FROM retention_reviews")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]*model.RetentionReview{}
+	for rows.Next() {
+		var id, data string
+		if err := rows.Scan(&id, &data); err != nil {
+			return nil, err
+		}
+		var r model.RetentionReview
+		if err := json.Unmarshal([]byte(data), &r); err == nil {
+			out[id] = &r
+		}
+	}
+	return out, rows.Err()
+}

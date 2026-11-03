@@ -66,7 +66,9 @@
   async function decrypt(keyText, blob) {
     const key = await crypto.subtle.importKey('raw', bytes(keyText), 'AES-GCM', false, ['decrypt'])
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(blob.iv) }, key, bytes(blob.ct))
-    return new TextDecoder().decode(plain)
+    if (!blob.z) return new TextDecoder().decode(plain)
+    const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))
+    return new Response(stream).text()
   }
 
   function message(text) {
@@ -151,8 +153,7 @@
   let shownAt = ''
 
   function render(html, at) {
-    const open = document.querySelector('input.tab:checked')
-    const openId = open ? open.id : ''
+    const open = [...document.querySelectorAll('input[type=radio]:checked')].map((i) => i.id)
     const doc = new DOMParser().parseFromString(html, 'text/html')
     doc.querySelectorAll('script').forEach((s) => s.remove())
     document.documentElement.lang = doc.documentElement.lang
@@ -161,8 +162,10 @@
     addHead('link', { rel: 'manifest', href: '/manifest.webmanifest' })
     addHead('link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' })
     addHead('meta', { name: 'robots', content: 'noindex' })
-    const again = openId && document.getElementById(openId)
-    if (again) again.checked = true
+    for (const radioId of open) {
+      const again = document.getElementById(radioId)
+      if (again) again.checked = true
+    }
     shownAt = at
     installHint()
   }
@@ -209,7 +212,9 @@
   }
 
   message(T.loading)
-  document.addEventListener('change', () => scrollTo(0, 0))
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.name === 'tab') scrollTo(0, 0)
+  })
   window.addEventListener('hashchange', () => location.reload())
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && shownAt) load()

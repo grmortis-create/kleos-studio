@@ -112,8 +112,8 @@ func uploadsPerMonth(videos []model.Video, now time.Time) float64 {
 }
 
 type kitBar struct {
-	Label, Value string
-	Width        float64
+	Label, Value, Hint string
+	Width              float64
 }
 
 type kitTile struct {

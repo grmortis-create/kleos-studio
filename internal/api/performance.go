@@ -144,9 +144,10 @@ func (s *Server) creatorPerformance(w http.ResponseWriter, r *http.Request) {
 	prevTo := end.AddDate(0, 0, -window).Format("2006-01-02")
 	prevFrom := end.AddDate(0, 0, -2*window+1).Format("2006-01-02")
 	resp["window"] = window
-	resp["current"] = insights.Summarize(rows, from, last, window)
-	resp["previous"] = insights.Summarize(rows, prevFrom, prevTo, window)
-	resp["series"] = insights.Series(rows, end.AddDate(0, 0, -89).Format("2006-01-02"), last)
+	chRows := s.channelRows(r.Context(), c.ChannelID, end)
+	resp["current"] = insights.MergeChannel(insights.Summarize(chRows, from, last, window), insights.Summarize(rows, from, last, window), len(chRows) > 0)
+	resp["previous"] = insights.MergeChannel(insights.Summarize(chRows, prevFrom, prevTo, window), insights.Summarize(rows, prevFrom, prevTo, window), len(chRows) > 0)
+	resp["series"] = insights.SeriesWithChannel(chRows, rows, end.AddDate(0, 0, -89).Format("2006-01-02"), last)
 
 	byVideo := map[string][]model.VideoDay{}
 	for _, d := range rows {

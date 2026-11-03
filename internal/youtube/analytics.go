@@ -86,6 +86,10 @@ func DailyVideoMetrics(ctx context.Context, t *Token, videoIDs []string, start, 
 }
 
 func parseDailyTable(tab analyticsTable) ([]DailyMetrics, error) {
+	return parseDaily(tab, false)
+}
+
+func parseDaily(tab analyticsTable, allowNoVideo bool) ([]DailyMetrics, error) {
 	idx := map[string]int{}
 	for i, h := range tab.ColumnHeaders {
 		idx[h.Name] = i
@@ -93,7 +97,7 @@ func parseDailyTable(tab analyticsTable) ([]DailyMetrics, error) {
 	if _, ok := idx["day"]; !ok {
 		return nil, errors.New("youtube analytics: answer has no day column")
 	}
-	if _, ok := idx["video"]; !ok {
+	if _, ok := idx["video"]; !ok && !allowNoVideo {
 		return nil, errors.New("youtube analytics: answer has no video column")
 	}
 	out := make([]DailyMetrics, 0, len(tab.Rows))

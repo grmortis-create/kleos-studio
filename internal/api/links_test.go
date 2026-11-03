@@ -14,6 +14,7 @@ import (
 	"kleos/internal/app"
 	"kleos/internal/cloud"
 	"kleos/internal/model"
+	"kleos/internal/youtube"
 )
 
 // fakeCloud is the online service in memory.
@@ -48,6 +49,27 @@ func newFakeCloud(t *testing.T) (*httptest.Server, *fakeCloud) {
 	return srv, f
 }
 
+// newFakeAnalytics answers the YouTube reports of the creator page.
+func newFakeAnalytics(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("dimensions") {
+		case "day":
+			_, _ = w.Write([]byte(`{"columnHeaders":[{"name":"day"},{"name":"views"}],"rows":[["2026-10-31",777777]]}`))
+		case "insightTrafficSourceType":
+			_, _ = w.Write([]byte(`{"columnHeaders":[{"name":"s"},{"name":"views"}],"rows":[["YT_SEARCH",9]]}`))
+		case "creatorContentType":
+			_, _ = w.Write([]byte(`{"columnHeaders":[{"name":"s"},{"name":"views"}],"rows":[["videoOnDemand",9],["shorts",1]]}`))
+		case "":
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			_, _ = w.Write([]byte(`{"columnHeaders":[],"rows":[]}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
 // Each connected channel gets its own link, the page goes online encrypted,
 // and it goes away when the link is cancelled or the channel disconnected.
 func TestPrivateLinks(t *testing.T) {
@@ -55,6 +77,7 @@ func TestPrivateLinks(t *testing.T) {
 	c := ts.Client()
 	ctx := t.Context()
 	cloudSrv, fake := newFakeCloud(t)
+	t.Cleanup(youtube.OverrideEndpoints(newFakeAnalytics(t)))
 
 	const last = "2026-10-31"
 	end, _ := time.Parse("2006-01-02", last)
@@ -152,9 +175,15 @@ func TestPrivateLinks(t *testing.T) {
 	if stored == nil || strings.Contains(stored["ct"], "Maria") {
 		t.Fatalf("stored %v", stored)
 	}
-	page, err := cloud.Open(key, stored["iv"], stored["ct"])
+	page, err := cloud.OpenPage(key, stored["iv"], stored["ct"])
 	if err != nil || !strings.Contains(string(page), "Maria") || strings.Contains(string(page), "Nikos") {
 		t.Fatalf("page: %v", err)
+	}
+	// The totals of the whole channel and the audience reach the page.
+	for _, want := range []string{"777.777", "Αναζήτηση στο YouTube", "Μεγάλα βίντεο"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("no %q on the page", want)
+		}
 	}
 
 	// The key is encrypted at rest.
@@ -195,6 +224,7 @@ func TestPrivateLinks(t *testing.T) {
 // A check (also a scheduled one) and a sync make the online page old, and the
 // scheduled round uploads it. A page that is up to date is not uploaded again.
 func TestLinkRoundUploadsAfterACheck(t *testing.T) {
+	t.Cleanup(youtube.OverrideEndpoints(newFakeAnalytics(t)))
 	dir := t.TempDir()
 	svc, err := app.Open(dir)
 	if err != nil {

@@ -169,7 +169,7 @@ function AlertCard({ a }: { a: Alert }) {
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={k.tone} icon={k.icon}>
-              {k.label}
+              {k.label} {pct(a.ctr)}
             </Badge>
             {a.severity === 'high' && <Badge tone="critical">Urgent</Badge>}
             {closed && <Badge tone="neutral">{a.status}</Badge>}

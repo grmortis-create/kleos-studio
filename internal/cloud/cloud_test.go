@@ -76,8 +76,8 @@ func TestClient(t *testing.T) {
 	if err := c.Put(ctx, id, key, []byte("page")); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Open(key, pages[id]["iv"], pages[id]["ct"])
-	if err != nil || string(got) != "page" {
+	got, err := OpenPage(key, pages[id]["iv"], pages[id]["ct"])
+	if err != nil || string(got) != "page" || pages[id]["z"] != "1" {
 		t.Fatalf("stored %q %v", got, err)
 	}
 	if err := c.Delete(ctx, id); err != nil || pages[id] != nil {

@@ -85,3 +85,64 @@ func AudienceCountries(ctx context.Context, t *Token, start, end time.Time, max 
 	}
 	return out, nil
 }
+
+// NamedViews is the views of one traffic source, device or kind of content.
+type NamedViews struct {
+	Name  string `json:"name"`
+	Views int64  `json:"views"`
+}
+
+// ViewsBy returns the views of the channel per value of one dimension:
+// insightTrafficSourceType, deviceType, subscribedStatus or creatorContentType.
+func ViewsBy(ctx context.Context, t *Token, dimension string, start, end time.Time) ([]NamedViews, error) {
+	q := url.Values{
+		"ids":        {"channel==MINE"},
+		"startDate":  {start.Format("2006-01-02")},
+		"endDate":    {end.Format("2006-01-02")},
+		"dimensions": {dimension},
+		"metrics":    {"views"},
+	}
+	var tab analyticsTable
+	if err := analyticsCall(ctx, t, analyticsBase+"/reports?"+q.Encode(), "reports.query", &tab); err != nil {
+		return nil, err
+	}
+	out := make([]NamedViews, 0, len(tab.Rows))
+	for _, row := range tab.Rows {
+		if len(row) < 2 {
+			continue
+		}
+		var r NamedViews
+		_ = json.Unmarshal(row[0], &r.Name)
+		var v float64
+		_ = json.Unmarshal(row[1], &v)
+		r.Views = int64(v)
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// ChannelDaily returns the metrics of the whole channel per day. Unlike the
+// sum over known videos, this includes live streams and every other upload.
+func ChannelDaily(ctx context.Context, t *Token, start, end time.Time) ([]DailyMetrics, error) {
+	q := url.Values{
+		"ids":        {"channel==MINE"},
+		"startDate":  {start.Format("2006-01-02")},
+		"endDate":    {end.Format("2006-01-02")},
+		"dimensions": {"day"},
+		"metrics":    {dailyMetricList},
+		"sort":       {"day"},
+	}
+	var tab analyticsTable
+	if err := analyticsCall(ctx, t, analyticsBase+"/reports?"+q.Encode(), "reports.query", &tab); err != nil {
+		return nil, err
+	}
+	return parseDaily(tab, true)
+}
+
+// OverrideEndpoints points every YouTube call at one server and returns a
+// function that restores them. Other packages use it in their tests.
+func OverrideEndpoints(base string) (restore func()) {
+	a, b, c, d := analyticsBase, reportingBase, apiBase, wwwBase
+	analyticsBase, reportingBase, apiBase, wwwBase = base, base, base, base
+	return func() { analyticsBase, reportingBase, apiBase, wwwBase = a, b, c, d }
+}

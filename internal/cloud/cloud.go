@@ -6,6 +6,7 @@ package cloud
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -79,6 +80,20 @@ func Open(key, iv, ct string) ([]byte, error) {
 	return gcm.Open(nil, nonce, data, nil)
 }
 
+// OpenPage decrypts and decompresses a page that Put uploaded.
+func OpenPage(key, iv, ct string) ([]byte, error) {
+	data, err := Open(key, iv, ct)
+	if err != nil {
+		return nil, err
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	defer zr.Close()
+	return io.ReadAll(zr)
+}
+
 func newGCM(key string) (cipher.AEAD, error) {
 	k, err := enc.DecodeString(key)
 	if err != nil || len(k) != 32 {
@@ -130,13 +145,22 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte) error
 	return nil
 }
 
-// Put encrypts a page and uploads it.
+// Put compresses and encrypts a page and uploads it. Encrypted data does not
+// compress, so it must happen before the encryption.
 func (c *Client) Put(ctx context.Context, id, key string, page []byte) error {
-	iv, ct, err := Seal(key, page)
+	var zipped bytes.Buffer
+	zw := gzip.NewWriter(&zipped)
+	if _, err := zw.Write(page); err != nil {
+		return err
+	}
+	if err := zw.Close(); err != nil {
+		return err
+	}
+	iv, ct, err := Seal(key, zipped.Bytes())
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(map[string]string{"iv": iv, "ct": ct})
+	body, err := json.Marshal(map[string]string{"iv": iv, "ct": ct, "z": "1"})
 	if err != nil {
 		return err
 	}

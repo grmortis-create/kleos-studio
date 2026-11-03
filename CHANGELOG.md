@@ -4,6 +4,21 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.7.0 - 2026-11-03
+
+The creator page is much richer, on the private link and in the file.
+
+- **Every alert shows its number**: for example "Low CTR, CTR 0.5%, usually 1.8%, 749 impressions". The monthly report and the Needs attention page show the number too.
+- **All videos, with categories**: the Videos tab now lists every upload, with Long videos, Shorts and Live. Live streams are new here.
+- **Sort as you want**: most or fewest views, total views, highest or lowest CTR, highest or lowest score, newest or oldest.
+- **More for each video**: total views, impressions, CTR, average %, average length, watch hours, likes, comments, shares, new subscribers, date, length, the score of each part, and the retention review if you made one.
+- **Main page**: choose 7, 28 or 90 days. It shows views, impressions, CTR, watch hours, average view, average %, net subscribers, likes, comments and shares, each against the days before, with charts for views and CTR.
+- **Where the views come from**: Long videos, Shorts, Live and Posts, with real YouTube numbers.
+- **Highest and lowest**: the 3 highest and 3 lowest videos by views, CTR and score, on the main page.
+- **Best thumbnails**: the 6 best by CTR and the 6 best by views, with advice to keep the next thumbnails consistent with them. The advice comes from this channel's own thumbnails, for example "5 of the top 6 show a face (the others: 30%)".
+- **Audience tab (new)**: how viewers find the channel, age, gender, countries, devices, and subscribers against others.
+- **Correct totals**: views, watch hours, likes and subscribers now come from the whole channel, so live streams count and the numbers agree with YouTube Studio. This also applies to the Performance tab, the monthly report and the media kit. Impressions and CTR still come from the videos that ViewForge knows.
+
 ## 1.6.2 - 2026-11-03
 
 - **The private link updates after a video check.** Before, a check did not upload the page, so the creator saw old numbers until the next daily update. Now the page updates when a check ends, when a sync ends and after each publish. It updates within 20 minutes after a scheduled check.

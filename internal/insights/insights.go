@@ -106,6 +106,38 @@ func Summarize(rows []model.VideoDay, from, to string, periodDays int) Summary {
 	return s
 }
 
+// MergeChannel takes the totals from the whole channel and the impressions and
+// CTR from the videos, because YouTube reports those only per video. Without
+// channel totals it returns the sum of the videos.
+func MergeChannel(channel, videos Summary, hasChannel bool) Summary {
+	if !hasChannel {
+		return videos
+	}
+	channel.Impressions, channel.Clicks, channel.CTR = videos.Impressions, videos.Clicks, videos.CTR
+	channel.HasReach, channel.ImpressionsPerDay = videos.HasReach, videos.ImpressionsPerDay
+	return channel
+}
+
+// SeriesWithChannel is Series with the views and watch time of the whole
+// channel, and the impressions and CTR of the videos.
+func SeriesWithChannel(channel, rows []model.VideoDay, from, to string) []DayPoint {
+	points := Series(rows, from, to)
+	if len(channel) == 0 {
+		return points
+	}
+	reach := make(map[string]DayPoint, len(points))
+	for _, p := range points {
+		reach[p.Day] = p
+	}
+	out := Series(channel, from, to)
+	for i := range out {
+		if r, ok := reach[out[i].Day]; ok {
+			out[i].Impressions, out[i].CTR, out[i].HasReach = r.Impressions, r.CTR, r.HasReach
+		}
+	}
+	return out
+}
+
 // DayPoint is one day of a channel (all its videos together).
 type DayPoint struct {
 	Day         string  `json:"day"`
