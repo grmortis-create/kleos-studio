@@ -13,6 +13,9 @@ import (
 
 const key = "app"
 
+// MaxVideosPerAudit is the most uploads that one audit reads.
+const MaxVideosPerAudit = 500
+
 // Settings is the studio configuration. Secret fields are encrypted at rest
 // and masked in Public().
 type Settings struct {
@@ -164,8 +167,8 @@ func fill(s *Settings) {
 	if s.VideosPerAudit <= 0 {
 		s.VideosPerAudit = d.VideosPerAudit
 	}
-	if s.VideosPerAudit > 200 {
-		s.VideosPerAudit = 200
+	if s.VideosPerAudit > MaxVideosPerAudit {
+		s.VideosPerAudit = MaxVideosPerAudit
 	}
 	if s.Region == "" {
 		s.Region = d.Region

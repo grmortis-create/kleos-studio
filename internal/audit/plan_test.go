@@ -23,8 +23,8 @@ func TestPlanPrecedence(t *testing.T) {
 	if n, k := Plan(c, set, Options{MaxVideos: 50, Content: "long"}); n != 50 || k != model.ContentVideos {
 		t.Errorf("explicit options: %d %s", n, k)
 	}
-	if n, _ := Plan(c, set, Options{MaxVideos: 900}); n != 200 {
-		t.Errorf("max is capped at 200, got %d", n)
+	if n, _ := Plan(c, set, Options{MaxVideos: 900}); n != settings.MaxVideosPerAudit {
+		t.Errorf("max is capped at settings.MaxVideosPerAudit, got %d", n)
 	}
 	set.AuditContent = ""
 	if _, k := Plan(&model.Creator{}, set, Options{}); k != model.ContentBoth {

@@ -4,6 +4,13 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.6.2 - 2026-11-03
+
+- **The private link updates after a video check.** Before, a check did not upload the page, so the creator saw old numbers until the next daily update. Now the page updates when a check ends, when a sync ends and after each publish. It updates within 20 minutes after a scheduled check.
+- **A check can read up to 500 uploads** (the limit was 200, without a message). Choose 350 or 500 in the audit dialog.
+- **New videos get their whole history.** A video that ViewForge reads for the first time now gets 120 days of YouTube Analytics data, not one week. The sync starts by itself after a check that finds such videos.
+- The page shows the time of its last update at the top, and the Videos tab shows up to 100 videos.
+
 ## 1.6.1 - 2026-11-03
 
 - **Connect a second PC with one code**: Settings → Publishing → Private links for creators → **Copy setup code for another PC**. Your partner pastes the code on their PC and clicks **Connect**. Each PC then makes links for the channels connected on that PC.

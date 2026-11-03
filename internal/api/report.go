@@ -245,7 +245,7 @@ func (s *Server) creatorAppPage(ctx context.Context, c *model.Creator, lang stri
 	set := s.Settings.Get()
 	return report.RenderCreatorApp(report.AppData{Creator: c, Videos: vids, Rows: rows, LastDay: last,
 		Results: report.BuildResultRows(changes, byID, byVideo, now.AddDate(0, 0, -creatorAppDays).Format(day), now.Format(day), last),
-		Alerts:  visible, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: lang, Now: now})
+		Alerts:  visible, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: lang, Now: time.Now()})
 }
 
 // GET /api/creators/{id}/app?lang=el&download=1

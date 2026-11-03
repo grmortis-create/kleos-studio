@@ -190,8 +190,8 @@ func Plan(c *model.Creator, set settings.Settings, opts Options) (max int, conte
 	if max <= 0 {
 		max = set.VideosPerAudit
 	}
-	if max > 200 {
-		max = 200
+	if max > settings.MaxVideosPerAudit {
+		max = settings.MaxVideosPerAudit
 	}
 	content = model.NormalizeContent(opts.Content)
 	if content == "" {

@@ -17,6 +17,9 @@ import (
 // the agency can open it or send it as a file. It holds the numbers of this one
 // channel and nothing about the agency's other clients.
 
+// appMaxVideos is the most videos on the Videos tab.
+const appMaxVideos = 100
+
 // AppData is the input of the creator app.
 type AppData struct {
 	Creator *model.Creator
@@ -201,7 +204,7 @@ func RenderCreatorApp(d AppData) ([]byte, error) {
 	c := d.Creator
 	v := appView{L: L, Lang: lang, C: c, Agency: d.Agency, Email: d.Email, Website: d.Website, Icons: appIcons,
 		Date:  fmt.Sprintf("%d %s %d", now.Day(), monthShort[lang][now.Month()-1], now.Year()),
-		Until: fmt.Sprintf(L["until"], fmtDay(d.LastDay, lang))}
+		Until: fmt.Sprintf("%s · %s %d %s, %02d:%02d", fmt.Sprintf(L["until"], fmtDay(d.LastDay, lang)), L["made"], now.Day(), monthShort[lang][now.Month()-1], now.Hour(), now.Minute())}
 
 	// Home: the last 28 days.
 	end, err := time.Parse("2006-01-02", d.LastDay)
@@ -314,8 +317,8 @@ func RenderCreatorApp(d AppData) ([]byte, error) {
 		}
 	}
 	sort.SliceStable(list, func(i, j int) bool { return list[i].s.Views > list[j].s.Views })
-	if len(list) > 30 {
-		list = list[:30]
+	if len(list) > appMaxVideos {
+		list = list[:appMaxVideos]
 	}
 	for _, r := range list {
 		a := appVideo{ID: r.v.ID, Title: r.v.Title, Thumb: r.v.ThumbnailURL, Views: fmtInt(r.s.Views, lang), IsShort: r.v.IsShort}

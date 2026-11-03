@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"kleos/internal/model"
 	"kleos/internal/youtube"
 )
 
@@ -109,5 +110,18 @@ func TestRetentionPromptAndParse(t *testing.T) {
 	}
 	if _, err := ParseRetentionReview("no json", f); err == nil {
 		t.Fatal("no JSON must fail")
+	}
+}
+
+func TestSplitByHistory(t *testing.T) {
+	v := int64(5)
+	i := int64(100)
+	rows := []model.VideoDay{
+		{VideoID: "old", Day: "2026-10-01", Views: &v},
+		{VideoID: "reach", Day: "2026-10-01", Impressions: &i}, // impressions alone: no history yet
+	}
+	fresh, known := SplitByHistory([]string{"old", "reach", "new"}, rows)
+	if strings.Join(fresh, ",") != "reach,new" || strings.Join(known, ",") != "old" {
+		t.Fatalf("fresh %v, known %v", fresh, known)
 	}
 }

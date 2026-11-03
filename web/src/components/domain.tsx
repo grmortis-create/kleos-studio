@@ -192,7 +192,7 @@ export function asContent(v: unknown, fallback: AuditContent = 'both'): AuditCon
   return v === 'videos' || v === 'shorts' || v === 'both' ? v : fallback
 }
 
-const COUNT_CHOICES = [10, 15, 30, 50, 100, 150, 200]
+const COUNT_CHOICES = [10, 15, 30, 50, 100, 150, 200, 350, 500]
 
 function countOptions(current: number, content: AuditContent) {
   const values = COUNT_CHOICES.includes(current) ? COUNT_CHOICES : [...COUNT_CHOICES, current].sort((a, b) => a - b)

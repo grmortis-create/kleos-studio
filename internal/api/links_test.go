@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"kleos/internal/api"
+	"kleos/internal/app"
 	"kleos/internal/cloud"
 	"kleos/internal/model"
 )
@@ -187,5 +189,84 @@ func TestPrivateLinks(t *testing.T) {
 	fake.mu.Unlock()
 	if still {
 		t.Fatal("the online copy must go when the channel is disconnected")
+	}
+}
+
+// A check (also a scheduled one) and a sync make the online page old, and the
+// scheduled round uploads it. A page that is up to date is not uploaded again.
+func TestLinkRoundUploadsAfterACheck(t *testing.T) {
+	dir := t.TempDir()
+	svc, err := app.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { svc.Store.Close() })
+	srv := api.New(api.Deps{Store: svc.Store, Settings: svc.Settings, Jobs: svc.Jobs, Hub: svc.Hub, Audit: svc.Audit,
+		Discovery: svc.Disc, AI: svc.AI, Creative: svc.Creative, Links: svc.Links, HTTP: svc.HTTP, DataDir: dir,
+		MediaDir: svc.MediaDir, Version: "test", BaseURL: "http://127.0.0.1:7654", StartedAt: time.Now()})
+	ctx := t.Context()
+
+	puts := 0
+	var mu sync.Mutex
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			mu.Lock()
+			puts++
+			mu.Unlock()
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer service.Close()
+	if _, err := svc.Settings.Update(json.RawMessage(`{"cloudUrl":"` + service.URL + `","cloudToken":"t"}`)); err != nil {
+		t.Fatal(err)
+	}
+	count := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return puts
+	}
+
+	const ch = "UCaaaaaaaaaaaaaaaaaaaaaa"
+	last := "2026-10-31"
+	cr := &model.Creator{ChannelID: ch, Title: "Maria", Tracked: true, Language: "el"}
+	if err := svc.Store.SaveCreator(ctx, cr); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Store.SaveVideo(ctx, &model.Video{ID: "Video000001", CreatorID: cr.ID, ChannelID: ch, Title: "One"}); err != nil {
+		t.Fatal(err)
+	}
+	v := int64(5)
+	if err := svc.Store.UpsertVideoDays(ctx, []model.VideoDay{{VideoID: "Video000001", Day: last, Views: &v}}); err != nil {
+		t.Fatal(err)
+	}
+	synced := time.Now().UTC().Add(-time.Hour)
+	acc := &model.YouTubeAccount{ChannelID: ch, ChannelName: "Maria TV", Analytics: true, SyncedThrough: last, SyncedAt: &synced,
+		Scopes: "https://www.googleapis.com/auth/yt-analytics.readonly"}
+	if err := svc.Store.SaveYouTubeAccount(ctx, acc, `{"accessToken":"x","expiry":"2099-01-01T00:00:00Z"}`); err != nil {
+		t.Fatal(err)
+	}
+	published := time.Now().UTC().Add(-time.Minute)
+	if err := svc.Store.SaveCreatorLink(ctx, &model.CreatorLink{CreatorID: cr.ID, ID: "AAAAAAAAAAAAAAAAAAAAAA", Key: strings.Repeat("A", 43), PublishedAt: &published}); err != nil {
+		t.Fatal(err)
+	}
+
+	srv.PublishCreatorLinks(ctx)
+	if n := count(); n != 0 {
+		t.Fatalf("a fresh page must not be uploaded again: %d", n)
+	}
+
+	// A check finished after the last upload.
+	now := time.Now().UTC()
+	cr.LastAuditAt = &now
+	if err := svc.Store.SaveCreator(ctx, cr); err != nil {
+		t.Fatal(err)
+	}
+	srv.PublishCreatorLinks(ctx)
+	if n := count(); n != 1 {
+		t.Fatalf("after a check: %d uploads", n)
+	}
+	srv.PublishCreatorLinks(ctx)
+	if n := count(); n != 1 {
+		t.Fatalf("the page is fresh again: %d uploads", n)
 	}
 }

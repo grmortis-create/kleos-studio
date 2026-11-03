@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"kleos/internal/cloud"
+	"kleos/internal/insights"
 	"kleos/internal/model"
+	"kleos/internal/store"
 	"kleos/internal/youtube"
 )
 
@@ -277,6 +279,34 @@ func (s *Server) removeChannelLink(ctx context.Context, channelID string) {
 	}
 }
 
+// afterAudit shows the new scores on the creator's page at once. A larger
+// audit can bring videos with no YouTube Analytics history yet: the sync reads
+// that history, and then it uploads the page again.
+func (s *Server) afterAudit(c *model.Creator, user string) {
+	s.refreshCreatorLink(c.ID)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	acc := s.perfAccountOf(ctx, c.ChannelID)
+	if !acc.Connected || !acc.Analytics {
+		return
+	}
+	vids, err := s.Store.ListVideos(ctx, store.VideoFilter{CreatorID: c.ID})
+	if err != nil {
+		return
+	}
+	ids := make([]string, 0, len(vids))
+	for _, v := range vids {
+		ids = append(ids, v.ID)
+	}
+	rows, err := s.Store.VideoDays(ctx, ids, "", "")
+	if err != nil {
+		return
+	}
+	if fresh, _ := insights.SplitByHistory(ids, rows); len(fresh) > 0 {
+		s.StartAnalyticsSync(c.ChannelID, acc.ChannelName, user)
+	}
+}
+
 // refreshCreatorLink uploads the page of one creator again, after a publish,
 // so that the creator sees the change at once. No link: nothing to do.
 func (s *Server) refreshCreatorLink(creatorID int64) {
@@ -341,8 +371,11 @@ func (s *Server) keepLinkFresh(ctx context.Context, l *model.CreatorLink) error 
 		}
 		return fmt.Errorf("check the sign-in: %w", err) // a network problem: try again later
 	}
+	// New numbers (a sync) or new scores (an audit, also a scheduled one) make
+	// the page old.
 	due := l.PublishedAt == nil || time.Since(*l.PublishedAt) > linkRefreshAfter ||
-		(acc.SyncedAt != nil && acc.SyncedAt.After(*l.PublishedAt))
+		(acc.SyncedAt != nil && acc.SyncedAt.After(*l.PublishedAt)) ||
+		(c.LastAuditAt != nil && c.LastAuditAt.After(*l.PublishedAt))
 	if !due {
 		return nil
 	}

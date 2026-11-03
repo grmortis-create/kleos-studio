@@ -29,6 +29,7 @@ func (s *Server) StartAnalyticsSync(channelID, title, user string) model.Job {
 		}
 		if c, err := s.Store.GetCreatorByChannel(context.Background(), channelID); err == nil {
 			s.Hub.Publish(jobs.Event{Type: "creator", Data: map[string]any{"id": c.ID}})
+			s.refreshCreatorLink(c.ID)
 		}
 		return res, nil
 	})

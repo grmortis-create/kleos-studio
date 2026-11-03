@@ -13,6 +13,7 @@ import (
 	"kleos/internal/jobs"
 	"kleos/internal/model"
 	"kleos/internal/scoring"
+	"kleos/internal/settings"
 	"kleos/internal/socials"
 	"kleos/internal/store"
 )
@@ -87,8 +88,8 @@ type addCreatorReq struct {
 // rememberPlan stores the audit size and content type the user chose for c.
 func (s *Server) rememberPlan(r *http.Request, c *model.Creator, videos int, content string) {
 	content = model.NormalizeContent(content)
-	if videos > 200 {
-		videos = 200
+	if videos > settings.MaxVideosPerAudit {
+		videos = settings.MaxVideosPerAudit
 	}
 	if (videos <= 0 || videos == c.AuditVideos) && (content == "" || content == c.AuditContent) {
 		return
@@ -139,6 +140,7 @@ func (s *Server) startAudit(r *http.Request, c *model.Creator, opts audit.Option
 			return nil, err
 		}
 		s.activityAs(user, "audit.done", fmt.Sprintf("Audited %s · score %.1f (%d videos)", cr.Title, cr.Scores.Overall, cr.Scores.VideosAnalyzed), cr.ID, "")
+		s.afterAudit(cr, user)
 		return map[string]any{"creatorId": cr.ID, "overall": cr.Scores.Overall, "videos": cr.Scores.VideosAnalyzed}, nil
 	})
 }

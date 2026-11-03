@@ -57,8 +57,31 @@ type SyncResult struct {
 	Note         string `json:"note,omitempty"`
 }
 
-// backfillDays is how far back the first sync reads.
+// backfillDays is how far back the first sync reads, also for a video that
+// the studio reads for the first time.
 const backfillDays = 120
+
+// syncMaxVideos is the most known videos of a channel that one sync reads.
+const syncMaxVideos = 1000
+
+// SplitByHistory separates the videos with no YouTube Analytics history yet.
+// Impressions alone do not count: they come for all videos of the channel.
+func SplitByHistory(ids []string, rows []model.VideoDay) (fresh, known []string) {
+	seen := make(map[string]bool, len(ids))
+	for _, r := range rows {
+		if r.Views != nil {
+			seen[r.VideoID] = true
+		}
+	}
+	for _, id := range ids {
+		if seen[id] {
+			known = append(known, id)
+		} else {
+			fresh = append(fresh, id)
+		}
+	}
+	return fresh, known
+}
 
 // SyncChannel reads the analytics and reach data of one connected channel.
 func (s *Syncer) SyncChannel(ctx context.Context, channelID string, progress func(p float64, msg string)) (res SyncResult, err error) {
@@ -95,7 +118,7 @@ func (s *Syncer) SyncChannel(ctx context.Context, channelID string, progress fun
 	end := today.AddDate(0, 0, -1)
 	ids := map[string]bool{}
 	if c, err := s.Store.GetCreatorByChannel(ctx, channelID); err == nil {
-		if vs, err := s.Store.ListVideos(ctx, store.VideoFilter{CreatorID: c.ID, Limit: 300}); err == nil {
+		if vs, err := s.Store.ListVideos(ctx, store.VideoFilter{CreatorID: c.ID, Limit: syncMaxVideos}); err == nil {
 			for _, v := range vs {
 				ids[v.ID] = true
 			}
@@ -123,24 +146,38 @@ func (s *Syncer) SyncChannel(ctx context.Context, channelID string, progress fun
 		}
 	}
 	through := acc.SyncedThrough
+	old, err := s.Store.VideoDays(ctx, list, "", "")
+	if err != nil {
+		return res, err
+	}
+	fresh, known := SplitByHistory(list, old)
 	const chunk = 50
-	for i := 0; i < len(list); i += chunk {
-		if err := ctx.Err(); err != nil {
-			return res, err
+	read := func(ids []string, from time.Time, done int) error {
+		for i := 0; i < len(ids); i += chunk {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			part := ids[i:min(i+chunk, len(ids))]
+			progress(0.1+0.6*float64(done+i)/float64(len(list)), fmt.Sprintf("Reading YouTube Analytics (%d of %d videos)", done+i, len(list)))
+			rows, err := youtube.DailyVideoMetrics(ctx, tok, part, from, end)
+			if err != nil {
+				return err
+			}
+			if err := s.Store.UpsertVideoDays(ctx, rows); err != nil {
+				return err
+			}
+			res.Days += len(rows)
+			if d := LastDay(rows); d > through {
+				through = d
+			}
 		}
-		part := list[i:min(i+chunk, len(list))]
-		progress(0.1+0.6*float64(i)/float64(len(list)), fmt.Sprintf("Reading YouTube Analytics (%d of %d videos)", i, len(list)))
-		rows, err := youtube.DailyVideoMetrics(ctx, tok, part, start, end)
-		if err != nil {
-			return res, err
-		}
-		if err := s.Store.UpsertVideoDays(ctx, rows); err != nil {
-			return res, err
-		}
-		res.Days += len(rows)
-		if d := LastDay(rows); d > through {
-			through = d
-		}
+		return nil
+	}
+	if err := read(known, start, 0); err != nil {
+		return res, err
+	}
+	if err := read(fresh, today.AddDate(0, 0, -backfillDays), len(known)); err != nil {
+		return res, err
 	}
 	acc.SyncedThrough = through
 	res.Through = through
