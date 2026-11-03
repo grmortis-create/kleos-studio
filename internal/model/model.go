@@ -383,6 +383,7 @@ const (
 	TaskShortsMetadata  = "shorts_metadata"  // title/desc/tags for a generated short
 	TaskClips           = "clips"            // the built-in clip engine plans clips and checks cuts
 	TaskShortsReview    = "shorts_review"    // AI review of a Short's viral potential (vision)
+	TaskRetention       = "retention"        // AI review of where the viewers of a video leave
 	TaskJudge           = "judge"            // pick the best among candidates
 )
 
@@ -755,6 +756,7 @@ const (
 	AlertLowCTR  = "low_ctr"  // CTR far below the channel's usual CTR
 	AlertCTRDrop = "ctr_drop" // CTR fell compared with the video's own earlier weeks
 	AlertABTest  = "ab_test"  // many impressions, CTR below usual: a good A/B test
+	AlertRevival = "revival"  // an old video with many impressions and few clicks
 )
 
 // Alert actions (from the creator's agreement).
@@ -775,8 +777,8 @@ type Alert struct {
 	VideoID     string  `json:"videoId"`
 	Title       string  `json:"title"`
 	Thumbnail   string  `json:"thumbnail,omitempty"`
-	CTR         float64 `json:"ctr"`         // last 7 days, 0-1
-	Impressions int64   `json:"impressions"` // last 7 days
+	CTR         float64 `json:"ctr"`         // in the period From-To, 0-1
+	Impressions int64   `json:"impressions"` // in the period From-To
 	Reference   float64 `json:"reference"`   // the CTR it is compared with
 	RefLabel    string  `json:"refLabel"`    // what Reference is
 	From        string  `json:"from"`
@@ -784,6 +786,55 @@ type Alert struct {
 	Action      string  `json:"action"`
 	Message     string  `json:"message,omitempty"` // ready text for the creator
 	Status      string  `json:"status"`            // open | done | dismissed
+	// Old video revival only.
+	AgeDays     int   `json:"ageDays,omitempty"`
+	ExtraClicks int64 `json:"extraClicks,omitempty"` // about this many more clicks in 28 days at the Reference CTR
+}
+
+// RetentionMoment is a part of a video where the audience changes quickly.
+type RetentionMoment struct {
+	ID      string  `json:"id"`      // D1, D2 ... (viewers leave) or P1, P2 ... (viewers rewatch)
+	Kind    string  `json:"kind"`    // drop | peak
+	FromSec int     `json:"fromSec"` // start of the part
+	ToSec   int     `json:"toSec"`   // end of the part
+	Before  float64 `json:"before"`  // audience at the start, 1 = all viewers
+	After   float64 `json:"after"`   // audience at the end
+}
+
+// RetentionFacts are the measured facts of one retention curve.
+type RetentionFacts struct {
+	DurationSec int               `json:"durationSec"`
+	Average     float64           `json:"average"`     // mean of the curve
+	HookSec     int               `json:"hookSec"`     // where the opening ends
+	AtHook      float64           `json:"atHook"`      // audience at HookSec
+	HookVsPeers float64           `json:"hookVsPeers"` // at HookSec against similar videos, 0-1 (0.5 = usual)
+	Moments     []RetentionMoment `json:"moments"`
+}
+
+// RetentionFinding is the AI's reading of one moment.
+type RetentionFinding struct {
+	RetentionMoment
+	What string `json:"what"` // what happens in the video at this moment
+	Why  string `json:"why"`  // the probable reason
+	Fix  string `json:"fix"`  // what to do in the next video
+}
+
+// RetentionReview is the AI review of a retention curve: where the viewers
+// leave, and what to change in the next video. Only the times and the numbers
+// of Facts come from YouTube; the words are the AI's reading of them.
+type RetentionReview struct {
+	VideoID     string             `json:"videoId"`
+	At          time.Time          `json:"at"`
+	Provider    string             `json:"provider"`
+	Model       string             `json:"model"`
+	HasCaptions bool               `json:"hasCaptions"`
+	Summary     string             `json:"summary"`
+	HookVerdict string             `json:"hookVerdict"` // good | ok | weak
+	HookWhy     string             `json:"hookWhy"`
+	HookFix     string             `json:"hookFix"`
+	Findings    []RetentionFinding `json:"findings"`
+	NextVideo   []string           `json:"nextVideo"`
+	Facts       RetentionFacts     `json:"facts"`
 }
 
 // TagRank is the position of a video in the YouTube search for one of its

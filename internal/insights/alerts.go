@@ -29,6 +29,10 @@ type AlertVideo struct {
 	Title     string
 	Thumbnail string
 	IsShort   bool
+	// PublishedAt and LastChange (the last new title or thumbnail) are used
+	// by the old video revival.
+	PublishedAt time.Time
+	LastChange  time.Time
 }
 
 type ctrSum struct{ impr, clicks float64 }
@@ -82,26 +86,7 @@ func CTRAlerts(videos []AlertVideo, rows []model.VideoDay, lastDay string) []mod
 		}
 	}
 
-	byID := map[string]AlertVideo{}
-	var rates []float64
-	for _, v := range videos {
-		byID[v.ID] = v
-		if v.IsShort {
-			continue
-		}
-		if s := month[v.ID]; s != nil && s.impr >= alertRefImpressions {
-			rates = append(rates, s.ctr())
-		}
-	}
-	median := 0.0
-	if len(rates) >= alertMinVideosMedian {
-		sort.Float64s(rates)
-		n := len(rates)
-		median = rates[n/2]
-		if n%2 == 0 {
-			median = (rates[n/2-1] + rates[n/2]) / 2
-		}
-	}
+	median := channelMedianCTR(videos, month)
 
 	var out []model.Alert
 	for _, v := range videos {
@@ -142,5 +127,89 @@ func CTRAlerts(videos []AlertVideo, rows []model.VideoDay, lastDay string) []mod
 		}
 		return out[i].Impressions > out[j].Impressions
 	})
+	return out
+}
+
+// channelMedianCTR is the usual CTR of a channel: the median over its long
+// videos with enough impressions (0 with too few videos).
+func channelMedianCTR(videos []AlertVideo, month map[string]*ctrSum) float64 {
+	var rates []float64
+	for _, v := range videos {
+		if v.IsShort {
+			continue
+		}
+		if s := month[v.ID]; s != nil && s.impr >= alertRefImpressions {
+			rates = append(rates, s.ctr())
+		}
+	}
+	if len(rates) < alertMinVideosMedian {
+		return 0
+	}
+	sort.Float64s(rates)
+	n := len(rates)
+	if n%2 == 0 {
+		return (rates[n/2-1] + rates[n/2]) / 2
+	}
+	return rates[n/2]
+}
+
+// Old video revival: a video that is not new, that YouTube still shows a lot,
+// and that few viewers click. A new title and thumbnail have the most to win
+// there, because the impressions already exist.
+const (
+	RevivalMinAgeDays     = 60
+	RevivalMinImpressions = 500  // last 28 days
+	revivalFactor         = 0.85 // CTR at most 85 % of the channel's usual CTR
+	revivalMax            = 10   // per channel, the largest wins
+)
+
+// RevivalAlerts finds the old videos of one channel worth a new title and
+// thumbnail, the largest possible win first. A video with a new title or
+// thumbnail in the last 28 days is skipped: that change is still measured.
+func RevivalAlerts(videos []AlertVideo, rows []model.VideoDay, lastDay string) []model.Alert {
+	end, err := time.Parse(dayLayout, lastDay)
+	if err != nil || len(videos) == 0 {
+		return nil
+	}
+	from := end.AddDate(0, 0, -(alertBaselineDays - 1)).Format(dayLayout)
+	month := map[string]*ctrSum{}
+	for _, r := range rows {
+		if r.Impressions == nil || r.CTR == nil || r.Day < from || r.Day > lastDay {
+			continue
+		}
+		s := month[r.VideoID]
+		if s == nil {
+			s = &ctrSum{}
+			month[r.VideoID] = s
+		}
+		s.impr += float64(*r.Impressions)
+		s.clicks += float64(*r.Impressions) * *r.CTR
+	}
+	median := channelMedianCTR(videos, month)
+	if median <= 0 {
+		return nil
+	}
+	var out []model.Alert
+	for _, v := range videos {
+		s := month[v.ID]
+		if v.IsShort || s == nil || s.impr < RevivalMinImpressions || v.PublishedAt.IsZero() {
+			continue
+		}
+		age := int(end.Sub(v.PublishedAt).Hours() / 24)
+		if age < RevivalMinAgeDays || s.ctr() > revivalFactor*median {
+			continue
+		}
+		if !v.LastChange.IsZero() && v.LastChange.After(end.AddDate(0, 0, -alertBaselineDays)) {
+			continue
+		}
+		out = append(out, model.Alert{ID: model.AlertRevival + ":" + v.ID, Kind: model.AlertRevival, Severity: "low",
+			VideoID: v.ID, Title: v.Title, Thumbnail: v.Thumbnail, CTR: s.ctr(), Impressions: int64(s.impr),
+			Reference: median, RefLabel: "the channel's usual CTR", From: from, To: lastDay, AgeDays: age,
+			ExtraClicks: int64(s.impr * (median - s.ctr()))})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].ExtraClicks > out[j].ExtraClicks })
+	if len(out) > revivalMax {
+		out = out[:revivalMax]
+	}
 	return out
 }

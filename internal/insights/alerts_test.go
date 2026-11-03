@@ -1,6 +1,7 @@
 package insights
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -74,5 +75,56 @@ func TestCTRAlertsNeedsAChannelReference(t *testing.T) {
 	rows := ctrDays("only", "2026-10-28", 28, 300, 0.02)
 	if got := CTRAlerts([]AlertVideo{{ID: "only"}}, rows, "2026-10-28"); len(got) != 0 {
 		t.Fatalf("alerts without a reference: %+v", got)
+	}
+}
+
+func TestRevivalAlerts(t *testing.T) {
+	const last = "2026-10-28"
+	end, _ := time.Parse(dayLayout, last)
+	old := end.AddDate(0, 0, -200)
+	var videos []AlertVideo
+	var rows []model.VideoDay
+	// Eight healthy videos set the usual CTR of the channel: 6 %.
+	for _, id := range []string{"g1", "g2", "g3", "g4", "g5", "g6", "g7", "g8"} {
+		videos = append(videos, AlertVideo{ID: id, PublishedAt: old})
+		rows = append(rows, ctrDays(id, last, 28, 300, 0.06)...)
+	}
+	add := func(v AlertVideo, impr int64, ctr float64) {
+		videos = append(videos, v)
+		rows = append(rows, ctrDays(v.ID, last, 28, impr, ctr)...)
+	}
+	add(AlertVideo{ID: "old", Title: "Old", PublishedAt: old}, 500, 0.03)                               // the largest win
+	add(AlertVideo{ID: "older", PublishedAt: old}, 50, 0.04)                                            // a smaller win
+	add(AlertVideo{ID: "changedLong", PublishedAt: old, LastChange: end.AddDate(0, 0, -60)}, 100, 0.04) // measured long ago
+	add(AlertVideo{ID: "new", PublishedAt: end.AddDate(0, 0, -20)}, 500, 0.05)                          // too new
+	add(AlertVideo{ID: "few", PublishedAt: old}, 5, 0.01)                                               // too few impressions
+	add(AlertVideo{ID: "changed", PublishedAt: old, LastChange: end.AddDate(0, 0, -10)}, 500, 0.05)     // still measured
+	add(AlertVideo{ID: "short", IsShort: true, PublishedAt: old}, 500, 0.01)                            // no thumbnail click
+	add(AlertVideo{ID: "unknownDate"}, 500, 0.05)                                                       // no date, no age
+
+	got := RevivalAlerts(videos, rows, last)
+	var ids []string
+	for _, a := range got {
+		ids = append(ids, a.VideoID)
+	}
+	if strings.Join(ids, ",") != "old,changedLong,older" {
+		t.Fatalf("revivals %v", ids)
+	}
+	a := got[0]
+	if a.ID != "revival:old" || a.Kind != model.AlertRevival || a.Impressions != 14000 || a.AgeDays != 200 || a.From != "2026-10-01" {
+		t.Fatalf("revival %+v", a)
+	}
+	// 14,000 impressions × (6 % - 3 %) = about 420 more clicks in 28 days.
+	if a.Reference < 0.0599 || a.Reference > 0.0601 || a.ExtraClicks < 415 || a.ExtraClicks > 425 {
+		t.Fatalf("estimate %+v", a)
+	}
+}
+
+// A channel with too few videos has no usual CTR to compare with.
+func TestRevivalNeedsAChannelReference(t *testing.T) {
+	end, _ := time.Parse(dayLayout, "2026-10-28")
+	vids := []AlertVideo{{ID: "only", PublishedAt: end.AddDate(0, -6, 0)}}
+	if got := RevivalAlerts(vids, ctrDays("only", "2026-10-28", 28, 300, 0.02), "2026-10-28"); len(got) != 0 {
+		t.Fatalf("revivals %+v", got)
 	}
 }

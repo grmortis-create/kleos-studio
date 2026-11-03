@@ -97,6 +97,7 @@ export const TASKS: Record<Task, { label: string; description: string; needsVide
   shorts_metadata: { label: 'Shorts metadata', description: 'Title, description and tags for a Short', needsVideo: false },
   clips: { label: 'Clip planner', description: 'The built-in clip engine: picks the best moments and checks the cuts', needsVideo: false },
   judge: { label: 'Judge', description: 'A model ranks the answers', needsVideo: false },
+  retention: { label: 'Retention review', description: 'Where viewers leave, and what to change in the next video', needsVideo: true },
 }
 
 export const AUDIT_CONTENT: Record<AuditContent, { label: string; noun: string; hint: string }> = {

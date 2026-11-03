@@ -37,7 +37,8 @@ func (s *Server) alerts(w http.ResponseWriter, r *http.Request) {
 	}
 	open := 0
 	for _, a := range list {
-		if a.Status == "open" {
+		// Old videos are a list of chances, not something urgent.
+		if a.Status == "open" && a.Kind != model.AlertRevival {
 			open++
 		}
 	}
@@ -65,11 +66,21 @@ func (s *Server) computeAlerts(ctx context.Context) ([]model.Alert, []alertChann
 		if err != nil {
 			continue
 		}
+		// The last new title or thumbnail of each video (newest first).
+		lastChange := map[string]time.Time{}
+		if changes, err := s.Store.ListChanges(ctx, "", c.ID, 500); err == nil {
+			for _, ch := range changes {
+				if _, seen := lastChange[ch.VideoID]; !seen && (ch.Field == "title" || ch.Field == "thumbnail") {
+					lastChange[ch.VideoID] = ch.At
+				}
+			}
+		}
 		ids := make([]string, 0, len(vids))
 		av := make([]insights.AlertVideo, 0, len(vids))
 		for _, v := range vids {
 			ids = append(ids, v.ID)
-			av = append(av, insights.AlertVideo{ID: v.ID, Title: v.Title, Thumbnail: v.ThumbnailURL, IsShort: v.IsShort})
+			av = append(av, insights.AlertVideo{ID: v.ID, Title: v.Title, Thumbnail: v.ThumbnailURL, IsShort: v.IsShort,
+				PublishedAt: v.PublishedAt, LastChange: lastChange[v.ID]})
 		}
 		end, err := time.Parse("2006-01-02", acc.SyncedThrough)
 		if err != nil || len(ids) == 0 {
@@ -87,15 +98,26 @@ func (s *Server) computeAlerts(ctx context.Context) ([]model.Alert, []alertChann
 			}
 		}
 		chans = append(chans, ch)
-		for _, a := range insights.CTRAlerts(av, rows, acc.SyncedThrough) {
+		alerted := map[string]bool{}
+		finish := func(a model.Alert, action string) {
 			a.CreatorID, a.CreatorName = c.ID, c.Title
-			a.Action = alertAction(c.Agreement)
+			a.Action = action
 			a.Message = alertMessage(c, a)
 			a.Status = "open"
 			if st, ok := states[a.ID]; ok {
 				a.Status = st.Status
 			}
+			alerted[a.VideoID] = true
 			out = append(out, a)
+		}
+		for _, a := range insights.CTRAlerts(av, rows, acc.SyncedThrough) {
+			finish(a, alertAction(c.Agreement))
+		}
+		// One card per video: a video with an alert is not also an old video to revive.
+		for _, a := range insights.RevivalAlerts(av, rows, acc.SyncedThrough) {
+			if !alerted[a.VideoID] {
+				finish(a, revivalAction(c.Agreement))
+			}
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Status == "open" && out[j].Status != "open" })
@@ -113,6 +135,15 @@ func alertAction(a *model.Agreement) string {
 	return model.ActionReport
 }
 
+// revivalAction: what the agency does about an old video. Both a new title
+// and a new thumbnail help, so either one in the agreement is enough.
+func revivalAction(a *model.Agreement) string {
+	if a.Allows("title") {
+		return model.ActionFixThumbnail
+	}
+	return alertAction(a)
+}
+
 // alertMessage is a ready text for the creator, in their language.
 func alertMessage(c *model.Creator, a model.Alert) string {
 	name := strings.TrimSpace(c.Title)
@@ -124,6 +155,11 @@ func alertMessage(c *model.Creator, a model.Alert) string {
 	}
 	pct := func(x float64) string { return strings.Replace(fmt.Sprintf("%.1f", x*100), ".", ",", 1) + "%" }
 	if c.Language == "en" {
+		if a.Kind == model.AlertRevival {
+			return fmt.Sprintf("Hi %s! Your older video \"%s\" still gets many impressions: %d in the last 28 days. But its thumbnail CTR is %s, and your channel usually gets %s. "+
+				"At your usual CTR, a new title and thumbnail can bring about %d more clicks in 28 days. YouTube already shows this video, so it is worth a try. We can prepare 2-3 options for you.",
+				name, a.Title, a.Impressions, pct(a.CTR), pct(a.Reference), a.ExtraClicks)
+		}
 		ref := "the channel usually gets " + pct(a.Reference)
 		if a.Kind == model.AlertCTRDrop {
 			ref = "the 4 weeks before it had " + pct(a.Reference)
@@ -137,6 +173,11 @@ func alertMessage(c *model.Creator, a model.Alert) string {
 			"Few viewers click it when they see it. A new thumbnail usually helps: a bigger, more expressive face, stronger contrast and 1-3 words of clear text. "+
 			"Or run an A/B test in YouTube Studio → Content → the video → Test & compare. We can prepare 2-3 options for you.",
 			name, a.Title, short(a.From), short(a.To), pct(a.CTR), a.Impressions, ref)
+	}
+	if a.Kind == model.AlertRevival {
+		return fmt.Sprintf("Γεια σου %s! Το παλιότερο βίντεό σου «%s» έχει ακόμα πολλές εμφανίσεις: %d τις τελευταίες 28 μέρες. Όμως το thumbnail έχει CTR %s, ενώ το κανάλι σου έχει συνήθως %s. "+
+			"Αν φτάσει το συνηθισμένο CTR, ένας νέος τίτλος και ένα νέο thumbnail μπορούν να φέρουν περίπου %d παραπάνω κλικ σε 28 μέρες. Το YouTube ήδη δείχνει το βίντεο, άρα αξίζει η δοκιμή. Αν θες, σου ετοιμάζουμε 2-3 προτάσεις.",
+			name, a.Title, a.Impressions, pct(a.CTR), pct(a.Reference), a.ExtraClicks)
 	}
 	ref := "το κανάλι σου έχει συνήθως " + pct(a.Reference)
 	if a.Kind == model.AlertCTRDrop {

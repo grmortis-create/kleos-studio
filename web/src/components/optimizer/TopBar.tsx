@@ -15,6 +15,7 @@ import {
   Keyboard,
   MessageSquare,
   RefreshCw,
+  Scissors,
   ThumbsUp,
 } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -161,6 +162,13 @@ export function TopBar() {
                   Open on YouTube
                 </Button>
               </a>
+              {!video.isShort && (
+                <Link to={`/clips?video=${encodeURIComponent(video.id)}&creator=${creator.id}`}>
+                  <Button size="sm" variant="secondary" icon={<Scissors className="size-3.5" />}>
+                    Make Shorts
+                  </Button>
+                </Link>
+              )}
               <Button size="sm" variant="ghost" loading={refreshing} onClick={refresh} icon={<RefreshCw className="size-3.5" />}>
                 {refreshing ? refreshJob?.message || 'Refreshing…' : 'Refresh from YouTube'}
               </Button>

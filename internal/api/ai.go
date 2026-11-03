@@ -662,6 +662,8 @@ func taskLabel(task string) string {
 		return "Shorts metadata"
 	case model.TaskJudge:
 		return "Judge"
+	case model.TaskRetention:
+		return "Retention review"
 	}
 	return task
 }

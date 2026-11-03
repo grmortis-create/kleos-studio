@@ -6,11 +6,11 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BellRing, Check, ChevronDown, FlaskConical, ImageUp, MessageSquareText, TrendingDown, X } from 'lucide-react'
+import { BellRing, Check, ChevronDown, FlaskConical, History, ImageUp, MessageSquareText, TrendingDown, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn, date } from '@/lib/format'
 import type { Alert, AlertChannel } from '@/lib/types'
-import { Badge, Button, Card, CopyButton, EmptyState, ErrorState, PageHeader, Skeleton, Switch, Tooltip } from '@/components/ui'
+import { Badge, Button, Card, CopyButton, EmptyState, ErrorState, PageHeader, Segmented, Skeleton, Switch, Tooltip } from '@/components/ui'
 import { agreementLabel } from '@/components/creator/AgreementDialog'
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`
@@ -19,7 +19,10 @@ const KIND: Record<Alert['kind'], { label: string; icon: React.ReactNode; tone: 
   ctr_drop: { label: 'CTR dropped', icon: <TrendingDown />, tone: 'critical' },
   low_ctr: { label: 'Low CTR', icon: <TrendingDown />, tone: 'warning' },
   ab_test: { label: 'A/B test idea', icon: <FlaskConical />, tone: 'info' },
+  revival: { label: 'Old video to revive', icon: <History />, tone: 'info' },
 }
+
+type View = 'alerts' | 'old'
 
 export function useAlerts() {
   return useQuery({ queryKey: ['alerts'], queryFn: api.alerts, staleTime: 5 * 60_000, refetchOnWindowFocus: false })
@@ -28,8 +31,11 @@ export function useAlerts() {
 export default function Attention() {
   const q = useAlerts()
   const [showClosed, setShowClosed] = useState(false)
-  const all = q.data?.alerts ?? []
+  const [view, setView] = useState<View>('alerts')
+  const everything = q.data?.alerts ?? []
+  const all = everything.filter((a) => (a.kind === 'revival') === (view === 'old'))
   const list = showClosed ? all : all.filter((a) => a.status === 'open')
+  const oldCount = everything.filter((a) => a.kind === 'revival' && a.status === 'open').length
   const groups = useMemo(() => {
     const m = new Map<number, { name: string; items: Alert[] }>()
     for (const a of list) {
@@ -44,8 +50,21 @@ export default function Attention() {
     <div className="space-y-5">
       <PageHeader
         title="Needs attention"
-        subtitle="Thumbnails with a low or falling click-through rate, and good videos for an A/B test - from the real YouTube data of your connected channels. The action follows the agreement with each creator."
-        actions={<Switch checked={showClosed} onChange={setShowClosed} label="Show done" />}
+        subtitle="Thumbnails with a low or falling click-through rate, good videos for an A/B test, and old videos to revive - from the real YouTube data of your connected channels. The action follows the agreement with each creator."
+        actions={
+          <>
+            <Segmented
+              size="sm"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'alerts', label: `Alerts${q.data?.open ? ` (${q.data.open})` : ''}` },
+                { value: 'old', label: `Old videos${oldCount ? ` (${oldCount})` : ''}` },
+              ]}
+            />
+            <Switch checked={showClosed} onChange={setShowClosed} label="Show done" />
+          </>
+        }
       />
       {q.isLoading ? (
         <Skeleton className="h-64" />
@@ -60,7 +79,11 @@ export default function Attention() {
                 className="py-12"
                 icon={<BellRing />}
                 title={all.length ? 'Nothing open' : 'All good for now'}
-                description="Kleos checks every day: a thumbnail CTR at most 70% of the channel's usual CTR, a CTR that fell against its previous 4 weeks, or many impressions with a CTR below usual (A/B test idea). It needs at least 300 impressions in 7 days, so small numbers do not give false alarms."
+                description={
+                  view === 'old'
+                    ? "Kleos looks for videos that are at least 60 days old, with at least 500 impressions in 28 days and a CTR at most 85% of the channel's usual CTR. YouTube already shows these videos, so a new title and thumbnail have the most to win. A video with a new title or thumbnail in the last 28 days is skipped, because that change is still measured."
+                    : "Kleos checks every day: a thumbnail CTR at most 70% of the channel's usual CTR, a CTR that fell against its previous 4 weeks, or many impressions with a CTR below usual (A/B test idea). It needs at least 300 impressions in 7 days, so small numbers do not give false alarms."
+                }
               />
             </Card>
           ) : (
@@ -126,10 +149,12 @@ function AlertCard({ a }: { a: Alert }) {
     mutationFn: (s: { status: Alert['status']; days?: number }) => api.alertStatus(a.id, s.status, s.days),
     onSuccess: (_, s) => {
       qc.invalidateQueries({ queryKey: ['alerts'] })
-      toast.success(s.status === 'open' ? 'Opened again' : s.status === 'done' ? 'Marked as done - Kleos checks it again in 14 days' : 'Hidden for 30 days')
+      toast.success(s.status === 'open' ? 'Opened again' : s.status === 'done' ? `Marked as done - Kleos checks it again in ${s.days ?? 14} days` : 'Hidden for 30 days')
     },
   })
   const closed = a.status !== 'open'
+  const revival = a.kind === 'revival'
+  const again = revival ? 28 : 14
   return (
     <Card className={cn('p-3.5', closed && 'opacity-60')}>
       <div className="flex flex-wrap gap-3.5">
@@ -153,11 +178,24 @@ function AlertCard({ a }: { a: Alert }) {
             {a.title}
           </Link>
           <p className="text-[12.5px] text-fg-2">
-            CTR <b className="text-fg">{pct(a.ctr)}</b> in the last 7 days ({a.impressions.toLocaleString()} impressions, {date(a.from, { day: 'numeric', month: 'short' })} –{' '}
+            CTR <b className="text-fg">{pct(a.ctr)}</b> in the last {revival ? 28 : 7} days ({a.impressions.toLocaleString()} impressions, {date(a.from, { day: 'numeric', month: 'short' })} –{' '}
             {date(a.to, { day: 'numeric', month: 'short' })}) vs <b className="text-fg">{pct(a.reference)}</b> for {a.refLabel}.
+            {revival && (
+              <>
+                {' '}
+                The video is {a.ageDays} days old. At the usual CTR it can get about <b className="text-fg">{(a.extraClicks ?? 0).toLocaleString()}</b> more clicks in 28 days (an estimate).
+              </>
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            {a.action === 'fix_thumbnail' && (
+            {a.action === 'fix_thumbnail' && revival && (
+              <Link to={`/videos/${a.videoId}`}>
+                <Button size="sm" variant="brand" icon={<ImageUp className="size-3.5" />}>
+                  New title and thumbnail
+                </Button>
+              </Link>
+            )}
+            {a.action === 'fix_thumbnail' && !revival && (
               <>
                 <Link to={`/videos/${a.videoId}?el=thumbnail`}>
                   <Button size="sm" variant="brand" icon={<ImageUp className="size-3.5" />}>
@@ -177,7 +215,7 @@ function AlertCard({ a }: { a: Alert }) {
                 <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
               </Button>
             )}
-            {a.action === 'report' && <span className="text-[12px] text-fg-3">The agreement does not include thumbnails: information only.</span>}
+            {a.action === 'report' && <span className="text-[12px] text-fg-3">The agreement does not include {revival ? 'titles or thumbnails' : 'thumbnails'}: information only.</span>}
             <span className="flex-1" />
             {closed ? (
               <Button size="sm" variant="ghost" onClick={() => status.mutate({ status: 'open' })}>
@@ -185,9 +223,9 @@ function AlertCard({ a }: { a: Alert }) {
               </Button>
             ) : (
               <>
-                <Tooltip content="Done: Kleos checks this video again in 14 days">
+                <Tooltip content={`Done: Kleos checks this video again in ${again} days`}>
                   <span>
-                    <Button size="sm" variant="secondary" icon={<Check className="size-3.5" />} loading={status.isPending} onClick={() => status.mutate({ status: 'done' })}>
+                    <Button size="sm" variant="secondary" icon={<Check className="size-3.5" />} loading={status.isPending} onClick={() => status.mutate({ status: 'done', days: again })}>
                       Done
                     </Button>
                   </span>

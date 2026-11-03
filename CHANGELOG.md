@@ -4,6 +4,18 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.5.0 - 2026-11-03
+
+- **Creator app** (creator → Performance → Reports): one page for the creator that looks like an app on a phone and on a PC. It has four tabs: **Home** (views, CTR and watch time of the last 28 days against the 28 days before, a chart, the Kleos score), **Alerts** (CTR alerts and each change that you published, for example "We changed: Description", with its result), **Changes** (the text before and after, with CTR and views before and after) and **Videos**. It follows the agreement: an alert outside the agreement stays inside the agency. Open it, or use **Download the creator app to send** and send the file with Viber or e-mail. This is a file, so it does not update itself and it sends no phone notifications.
+- **Old videos to revive** (Needs attention → Old videos): videos at least 60 days old, with at least 500 impressions in 28 days and a CTR at most 85% of the channel's usual CTR. The largest possible win comes first, with an estimate of the extra clicks. The action follows the agreement: **New title and thumbnail**, or a ready message for the creator. A video with a new title or thumbnail in the last 28 days is skipped, because that change is still measured.
+- **Monthly results report** (creator → Performance → Reports): what you changed, with CTR and views before and after each change, the verdict, the most viewed videos and what comes next. Greek for Greek channels. It shows bad results too, and it says that CTR and views also depend on other things.
+- **Media kit for sponsors** (creator → Performance → Reports, Greek or English): subscribers, views, average views per video and per Short, CTR, average view, engagement, and the age, gender and country of the viewers, all from the channel's own data. Give it to a sponsor only with the creator's OK.
+- **Where viewers leave** (video page, connected channels): the retention curve, the opening, and the moments where viewers leave or rewatch, each with a link to that second of the video.
+- **Retention review with AI**: Kleos reads the captions at those moments and says what probably happens there and what to change in the next video. **Copy for the creator** gives a ready text. AI Hub → Routing: choose its model.
+  - This review sends the retention facts of that one video and the words at those moments to your AI, so tell your creators. The privacy page now says this. A channel that does not want it: do not start the review.
+- **PDF export** with Edge or Chrome of your computer. Without one, the print dialog opens.
+- **Make Shorts** (video page): opens the Shorts form with that video selected.
+
 ## 1.4.0 - 2026-10-31
 
 - **Needs attention** (new page, at the top of the sidebar, with a counter): all CTR alerts and A/B test ideas of your connected channels in one list, with one-click actions.

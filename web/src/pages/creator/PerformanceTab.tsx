@@ -7,15 +7,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   CheckCircle2,
+  ChevronDown,
   Clock3,
   Eye,
+  FileText,
   Gauge,
   Hourglass,
   LineChart as LineChartIcon,
   MinusCircle,
+  Download,
+  Megaphone,
   MousePointerClick,
   PlugZap,
   RefreshCw,
+  Smartphone,
   ScanEye,
   Timer,
   UserPlus,
@@ -25,7 +30,7 @@ import { api } from '@/lib/api'
 import { ago, cn, compact, date, num, pct, truncate } from '@/lib/format'
 import { trackJob } from '@/lib/live'
 import type { PerfChangeResult, PerfComparison, PerfSummary, PerfVideo } from '@/lib/types'
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Segmented, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Menu, Segmented, Skeleton } from '@/components/ui'
 import { ScorePill } from '@/components/score'
 import { ScatterPlot, TrendChart } from '@/components/charts'
 import { MetricTile } from '@/components/creator/shared'
@@ -175,6 +180,19 @@ function NotConnected({ connected, channel }: { connected: boolean; channel: str
   )
 }
 
+/** The months of the results report: the newest with data first. */
+function reportMonths(lastDay: string): { value: string; label: string }[] {
+  const last = new Date(`${lastDay}T00:00:00Z`)
+  const monthEnds = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0)).getUTCDate() === last.getUTCDate()
+  return [0, 1, 2].map((back) => {
+    const d = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() - back, 1))
+    return {
+      value: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
+      label: d.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }) + (back === 0 && !monthEnds ? ' (so far)' : ''),
+    }
+  })
+}
+
 export function PerformanceTab({ creator: c }: TabProps) {
   const [days, setDays] = useState<(typeof WINDOWS)[number]>('28')
   const qc = useQueryClient()
@@ -215,6 +233,24 @@ export function PerformanceTab({ creator: c }: TabProps) {
       </div>
       <div className="flex items-center gap-2">
         <Segmented size="sm" value={days} onChange={setDays} options={WINDOWS.map((w) => ({ value: w, label: `${w} days` }))} />
+        {d.lastDay && (
+          <Menu
+            trigger={
+              <Button size="sm" variant="secondary" icon={<FileText className="size-3.5" />} iconRight={<ChevronDown className="size-3.5" />}>
+                Reports
+              </Button>
+            }
+            items={[
+              { label: 'Creator app (phone + PC)', icon: <Smartphone />, href: api.creatorAppUrl(c.id) },
+              { label: 'Download the creator app to send', icon: <Download />, href: api.creatorAppUrl(c.id, true) },
+              { separator: true, label: '' },
+              ...reportMonths(d.lastDay).map((m) => ({ label: `Results report · ${m.label}`, icon: <FileText />, href: api.resultsReportUrl(c.id, m.value) })),
+              { separator: true, label: '' },
+              { label: 'Media kit for sponsors (Greek)', icon: <Megaphone />, href: api.mediaKitUrl(c.id, 'el') },
+              { label: 'Media kit for sponsors (English)', icon: <Megaphone />, href: api.mediaKitUrl(c.id, 'en') },
+            ]}
+          />
+        )}
         <Button size="sm" variant="secondary" icon={<RefreshCw className="size-3.5" />} loading={sync.isPending} onClick={() => sync.mutate()}>
           Sync now
         </Button>

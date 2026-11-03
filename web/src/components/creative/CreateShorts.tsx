@@ -1,6 +1,7 @@
 // "Create Shorts" form: long-form source (creator video or any URL) + clip
 // engine options -> POST /api/clips/jobs.
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Check, Link2, MonitorPlay, Scissors, Search, Sparkles } from 'lucide-react'
@@ -38,6 +39,19 @@ export function CreateShortsCard({ status, onCreated }: { status?: ClipsStatusEx
   const [fast, setFast] = useLocalState<boolean>('clips:fast', false)
   const [autoMeta, setAutoMeta] = useLocalState<boolean>('clips:auto-meta', true)
   const [targets, setTargets] = useState<AITarget[]>([])
+
+  // "Make Shorts" on a video page opens this form with that video.
+  const [params] = useSearchParams()
+  useEffect(() => {
+    const v = params.get('video')
+    if (!v) return
+    const c = Number(params.get('creator'))
+    setSource('video')
+    if (c) setCreatorId(c)
+    setVideoId(v)
+    // Only the link that opened the page counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const presets = presetsOf(status)
   const layouts = layoutsOf(status)

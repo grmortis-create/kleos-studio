@@ -274,7 +274,10 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := s.migrateInvites(ctx); err != nil { // YouTube creator invites (invites.go)
 		return err
 	}
-	return s.migrateAlerts(ctx) // alert decisions and tag ranks (alerts.go)
+	if err := s.migrateAlerts(ctx); err != nil { // alert decisions and tag ranks (alerts.go)
+		return err
+	}
+	return s.migrateRetention(ctx) // AI retention reviews (retention.go)
 }
 
 // ---------------------------------------------------------------------------

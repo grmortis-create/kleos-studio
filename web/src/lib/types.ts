@@ -169,7 +169,7 @@ export type AgreementField = 'title' | 'description' | 'tags' | 'thumbnail'
 /** Something that needs attention, from the real YouTube data of one channel. */
 export interface Alert {
   id: string
-  kind: 'low_ctr' | 'ctr_drop' | 'ab_test'
+  kind: 'low_ctr' | 'ctr_drop' | 'ab_test' | 'revival'
   severity: 'high' | 'medium' | 'low'
   creatorId: number
   creatorName: string
@@ -185,6 +185,9 @@ export interface Alert {
   action: 'fix_thumbnail' | 'tell_creator' | 'report'
   message?: string
   status: 'open' | 'done' | 'dismissed'
+  /** Old video revival only. */
+  ageDays?: number
+  extraClicks?: number
 }
 
 export interface AlertChannel {
@@ -307,7 +310,7 @@ export interface KeywordStat {
 
 export type Task =
   | 'titles' | 'description' | 'tags' | 'thumbnail' | 'thumbnail_image' | 'links' | 'full' | 'quick'
-  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips'
+  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips' | 'retention'
 
 export interface TitleIdea { text: string; angle?: string; why?: string; score: number }
 
@@ -1173,6 +1176,56 @@ export interface VideoPerformance {
   changes?: PerfChangeResult[]
   retention?: { at: number; watching: number; relative: number }[]
   retentionError?: string
+}
+
+/** A part of a video where the audience changes quickly (from YouTube). */
+export interface RetentionMoment {
+  id: string
+  kind: 'drop' | 'peak'
+  fromSec: number
+  toSec: number
+  before: number
+  after: number
+}
+
+export interface RetentionFacts {
+  durationSec: number
+  average: number
+  hookSec: number
+  atHook: number
+  hookVsPeers: number
+  moments: RetentionMoment[]
+}
+
+export interface RetentionFinding extends RetentionMoment {
+  what: string
+  why: string
+  fix: string
+}
+
+/** The AI review of a retention curve. */
+export interface RetentionReview {
+  videoId: string
+  at: string
+  provider: string
+  model: string
+  hasCaptions: boolean
+  summary: string
+  hookVerdict: 'good' | 'ok' | 'weak'
+  hookWhy: string
+  hookFix: string
+  findings: RetentionFinding[]
+  nextVideo: string[]
+  facts: RetentionFacts
+}
+
+export interface VideoRetention {
+  account: PerfAccount
+  points?: { at: number; watching: number; relative: number }[]
+  facts?: RetentionFacts
+  review?: RetentionReview
+  fewViews?: boolean
+  error?: string
 }
 
 // ---- Shorts viral-potential rating (internal/shorts) ---------------------
