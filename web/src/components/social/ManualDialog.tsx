@@ -192,7 +192,7 @@ export function PostEditDialog({
     mutationFn: () => socialApi.patch(creatorId, platform, { deletePosts: [post!.id] }),
     onSuccess: (p) => {
       qc.setQueryData(['creator-social', creatorId], p)
-      toast.success('Post removed from Kleos')
+      toast.success('Post removed from ViewForge')
       onOpenChange(false)
     },
     onError: (e: Error) => toast.error('Could not remove the post', { description: e.message }),
@@ -203,11 +203,11 @@ export function PostEditDialog({
       onOpenChange={onOpenChange}
       size="lg"
       title="Edit post"
-      description="Changes stay in Kleos (nothing is posted to the app). A later refresh replaces them with the app's data."
+      description="Changes stay in ViewForge (nothing is posted to the app). A later refresh replaces them with the app's data."
       footer={
         <>
           <Button variant="ghost" className="mr-auto text-critical-text" loading={del.isPending} onClick={() => del.mutate()}>
-            Remove from Kleos
+            Remove from ViewForge
           </Button>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel

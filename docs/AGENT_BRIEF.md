@@ -1,6 +1,6 @@
-# Kleos Studio - brief for contributors (human or AI agent)
+# ViewForge - brief for contributors (human or AI agent)
 
-Kleos Studio is a local-first YouTube optimization studio for an agency that
+ViewForge is a local-first YouTube optimization studio for an agency that
 works with **Greek YouTubers**. It audits channels and videos (titles,
 thumbnails, descriptions, tags, social links), rates each element 1-10 with
 research-based rules, finds under-optimized Greek creators (lead generation),

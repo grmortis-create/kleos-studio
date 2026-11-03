@@ -22,7 +22,7 @@ const (
 // Elements is the display order.
 var Elements = []string{ElProfile, ElBio, ElLinks, ElCaption, ElHashtags, ElFormat, ElCadence, ElEngagement, ElConsistency}
 
-// Weights of the elements in the overall score (Kleos defaults, sum = 1):
+// Weights of the elements in the overall score (ViewForge defaults, sum = 1):
 // what people see first (profile, bio, captions) and what the apps say they
 // rank on (format, cadence, engagement) weigh most.
 var Weights = map[string]float64{
@@ -109,7 +109,7 @@ var ruleDefs = []Rule{
 		"Add a profile photo (face or logo, centred, no small text).", srcIGPhoto),
 	rule(Instagram, "ig.bio.length", ElBio, "Bio length", med, 6,
 		"The bio holds up to 150 characters (spaces, emoji and line breaks count). A very short bio cannot say what the account is about and where to go next.",
-		"40-150 characters (150 is Instagram's limit; the 40 floor is a Kleos heuristic).",
+		"40-150 characters (150 is Instagram's limit; the 40 floor is a ViewForge heuristic).",
 		"Use the bio's 150 characters: who you are, the topic, and where to watch more.", srcIGBio),
 	rule(Instagram, "ig.bio.value_cta", ElBio, "Bio: topic keyword and call to action", high, 10,
 		"Instagram recommends relevant keywords (and the location for local accounts) in the bio for Search. A call to action that points at the link turns profile visits into views elsewhere (heuristic).",
@@ -117,7 +117,7 @@ var ruleDefs = []Rule{
 		"Put the main topic word in the bio and end with a call to action that points at the link (e.g. “New video every Friday 👇”).", srcIGSearch),
 	rule(Instagram, "ig.links.count", ElLinks, "Link in bio", high, 10,
 		"A profile can show up to 5 links; without one, profile visitors have no way to the creator's YouTube channel or site.",
-		"At least one link in the profile (Kleos sees the first link only), at most 5.",
+		"At least one link in the profile (ViewForge sees the first link only), at most 5.",
 		"Add a link to the profile (Edit profile → Links → Add external link).", srcIGLinksHelp, srcIGLinks),
 	rule(Instagram, "ig.links.own_hub", ElLinks, "First link goes to the creator's own channel or site", med, 7,
 		"The first link is the one shown; it should lead to the creator's own YouTube channel or website rather than a third-party page.",
@@ -145,7 +145,7 @@ var ruleDefs = []Rule{
 		"Use 3-5 topical hashtags (what the post is about) and drop #explore / #reels style tags.", srcIGHashtags, srcIGHashtagCap),
 	rule(Instagram, "ig.reel.length_reach", ElFormat, "Reel short enough to be recommended", high, 10,
 		"Reels can be up to 20 minutes, but Reels over 3 minutes are not recommended to new audiences.",
-		"Reels and videos up to 180 seconds (when Kleos knows the duration).",
+		"Reels and videos up to 180 seconds (when ViewForge knows the duration).",
 		"Keep Reels at 3 minutes or less; split longer videos into parts.", srcIGReelsLen, srcIGGrid),
 	rule(Instagram, "ig.reel.length_sweet", ElFormat, "Reel length sweet spot", med, 6,
 		"In 9.77M Reels (Jan-Jun 2026) 45-60 s had the highest engagement (0.35%) and median views (10,374); over 3 minutes dropped to 0.15%.",
@@ -198,7 +198,7 @@ var ruleDefs = []Rule{
 		"The link is the creator's YouTube channel or own site (a link hub counts half; shorteners and redirects fail).",
 		"Link straight to youtube.com/@handle (or the own site), not through a shortener.", srcTTLinks),
 	rule(TikTok, "tt.caption.keywords", ElCaption, "Searched term in the caption", high, 10,
-		"TikTok search matches the searched term in the caption, the voiceover and the on-screen text; the term match weighs most. Kleos can only read the caption.",
+		"TikTok search matches the searched term in the caption, the voiceover and the on-screen text; the term match weighs most. ViewForge can only read the caption.",
 		"A topic keyword appears in the caption text (not only inside a hashtag).",
 		"Write the main search term in the caption (and say it in the video).", srcTTSearch, srcTTRecommend),
 	rule(TikTok, "tt.caption.length", ElCaption, "Caption within the limit", low, 3,
@@ -236,7 +236,7 @@ var ruleDefs = []Rule{
 		"Identical to the YouTube handle and the other platform's handle; equal apart from . _ - warns.",
 		"Use the same handle on YouTube, Instagram and TikTok (3-24 characters, letters, numbers, . and _).", srcYTHandles, srcTTUsername, srcIGSearch),
 	rule(both, "cross.links.mesh", ElConsistency, "Linked both ways with YouTube", med, 8,
-		"Each profile should send viewers to the others: the Instagram bio links to YouTube (and TikTok), the TikTok website to YouTube, and the YouTube channel links back (the creator's official socials in Kleos).",
+		"Each profile should send viewers to the others: the Instagram bio links to YouTube (and TikTok), the TikTok website to YouTube, and the YouTube channel links back (the creator's official socials in ViewForge).",
 		"Every applicable link exists: this app → YouTube, Instagram → TikTok, YouTube → this account.",
 		"Link the profile to the YouTube channel and add this account to the official socials of the creator.", srcIGLinks, srcTTLinks),
 }

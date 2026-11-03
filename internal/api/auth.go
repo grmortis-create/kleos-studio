@@ -11,7 +11,7 @@ import (
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	// pid lets a second start find out that this studio already runs.
-	res := map[string]any{"ok": true, "app": "Kleos Studio", "version": s.Version, "time": time.Now().UTC(), "pid": os.Getpid()}
+	res := map[string]any{"ok": true, "app": "ViewForge", "version": s.Version, "time": time.Now().UTC(), "pid": os.Getpid()}
 	if s.PreviousVersion != "" {
 		res["previous"] = s.PreviousVersion
 	}

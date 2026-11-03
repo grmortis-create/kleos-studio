@@ -29,7 +29,7 @@ import (
 
 var clipIDRe = regexp.MustCompile(`^[0-9]{1,18}$`)
 
-// engineProject is the part of the engine's /project that Kleos reads.
+// engineProject is the part of the engine's /project that ViewForge reads.
 type engineProject struct {
 	Clip struct {
 		ID             json.Number `json:"id"`

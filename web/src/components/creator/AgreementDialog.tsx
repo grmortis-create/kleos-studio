@@ -97,7 +97,7 @@ export function AgreementDialog({ creator, open, onOpenChange }: { creator: Crea
       onOpenChange={onOpenChange}
       size="lg"
       title={`Agreement with ${creator.title}`}
-      description="What your agency may change on this channel. Kleos publishes only these fields, and the CTR alerts follow the agreement."
+      description="What your agency may change on this channel. ViewForge publishes only these fields, and the CTR alerts follow the agreement."
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -152,7 +152,7 @@ export function AgreementDialog({ creator, open, onOpenChange }: { creator: Crea
             checked={thumbAlerts}
             onChange={setThumbAlerts}
             label="Send thumbnail CTR information to the creator"
-            hint="When a thumbnail's click-through rate is low, Kleos writes a message with the numbers for the creator, who changes the thumbnail."
+            hint="When a thumbnail's click-through rate is low, ViewForge writes a message with the numbers for the creator, who changes the thumbnail."
           />
         )}
         <Field label="Note" hint="Optional: what you agreed, in your words.">

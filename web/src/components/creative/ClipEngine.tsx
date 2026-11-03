@@ -1,4 +1,4 @@
-// The clip engine inside Kleos: one-click install, status, start/stop, log.
+// The clip engine inside ViewForge: one-click install, status, start/stop, log.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -62,7 +62,7 @@ function InstallDialog({ open, onOpenChange, status }: { open: boolean; onOpenCh
       open={open}
       onOpenChange={onOpenChange}
       title={status.installed ? 'Repair the clip engine' : 'Install the clip engine'}
-      description="One time. Kleos downloads what the engine needs into its data folder. Later Kleos updates also update the engine."
+      description="One time. ViewForge downloads what the engine needs into its data folder. Later ViewForge updates also update the engine."
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -161,8 +161,8 @@ export function ClipEnginePanel({ compact = false }: { compact?: boolean }) {
             {s.version && <span className="text-[12px] text-fg-3 tabular">v{s.version}</span>}
           </div>
           <p className="text-[13px] text-fg-2">
-            Cuts long videos into captioned vertical Shorts inside Kleos: it transcribes the video, lets your AI from the AI hub pick the strongest moments,
-            frames the faces for 9:16 and burns in the captions. It comes with every Kleos update, on every PC.
+            Cuts long videos into captioned vertical Shorts inside ViewForge: it transcribes the video, lets your AI from the AI hub pick the strongest moments,
+            frames the faces for 9:16 and burns in the captions. It comes with every ViewForge update, on every PC.
           </p>
 
           {busy && (

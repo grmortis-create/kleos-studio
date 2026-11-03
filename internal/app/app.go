@@ -219,7 +219,7 @@ func Run(ctx context.Context, cfg Config) error {
 	pidFile := filepath.Join(filepath.Dir(svc.Store.Path()), "kleos.pid")
 	if os.Getenv("KLEOS_RESTART") != "1" {
 		if url := runningInstance(pidFile); url != "" {
-			log.Printf("Kleos Studio already runs with this data folder: %s - opening it", url)
+			log.Printf("ViewForge already runs with this data folder: %s - opening it", url)
 			if cfg.OpenBrowser {
 				openBrowser(url)
 			}
@@ -334,7 +334,7 @@ func Run(ctx context.Context, cfg Config) error {
 	errCh := make(chan error, 1)
 	go func() { errCh <- httpSrv.Serve(ln) }()
 
-	log.Printf("Kleos Studio %s", cfg.Version)
+	log.Printf("ViewForge %s", cfg.Version)
 	log.Printf("data: %s", cfg.DataDir)
 	log.Printf("open: %s", base)
 	if exposed {
@@ -537,8 +537,8 @@ func updateLoop(ctx context.Context, svc *Services, upd *update.Updater, repoOf 
 			continue
 		}
 		log.Printf("updated to %s", v)
-		if a, err := svc.Store.AddActivity(ctx, model.Activity{User: "Kleos Studio", Kind: "system.update",
-			Message: fmt.Sprintf("Updated Kleos Studio automatically from %s to %s", upd.Current, v)}); err == nil {
+		if a, err := svc.Store.AddActivity(ctx, model.Activity{User: "ViewForge", Kind: "system.update",
+			Message: fmt.Sprintf("Updated ViewForge automatically from %s to %s", upd.Current, v)}); err == nil {
 			svc.Hub.Publish(jobs.Event{Type: "activity", Data: a})
 		}
 		restart()

@@ -75,7 +75,7 @@ func TestRenderResults(t *testing.T) {
 	html, err := RenderResults(ResultsData{Creator: c, Month: "2026-10", From: "2026-10-01", To: last, Current: cur,
 		Previous: insights.Summary{Views: 10000, Days: 31, HasReach: true, CTR: 0.04, Impressions: 100},
 		Rows:     []ResultRow{row}, Top: []ResultVideo{{Title: "Κορυφαίο", Views: 12345, CTR: 0.05, HasCTR: true}},
-		Next: []model.Alert{{Kind: model.AlertRevival, Title: "Παλιό βίντεο"}}, Agency: "Kleos", Lang: "el"})
+		Next: []model.Alert{{Kind: model.AlertRevival, Title: "Παλιό βίντεο"}}, Agency: "ViewForge", Lang: "el"})
 	if err != nil {
 		t.Fatal(err)
 	}

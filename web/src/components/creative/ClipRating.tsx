@@ -19,7 +19,7 @@ export function RatingBadge({ rating, className }: { rating: ClipRating; classNa
   return (
     <span
       className={cn('inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold text-white tabular backdrop-blur', className)}
-      title={`Kleos viral score ${rating.score.toFixed(1)} / 10${rating.ai !== undefined ? ' (with AI review)' : ' (measured signals only)'}`}
+      title={`ViewForge viral score ${rating.score.toFixed(1)} / 10${rating.ai !== undefined ? ' (with AI review)' : ' (measured signals only)'}`}
     >
       <Flame className="size-3" style={{ color: bandColor(rating.score) }} />
       {rating.score.toFixed(1)}

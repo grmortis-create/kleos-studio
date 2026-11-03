@@ -1,4 +1,4 @@
-# Kleos Studio - scoring methodology
+# ViewForge - scoring methodology
 
 Engine: `internal/scoring` (version `scoring.Version = 1`) and `internal/socials`.
 Every rule below is also returned by `scoring.Methodology()` (one `model.Rule`

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kleos Studio - one-command setup for macOS / Linux.
+# ViewForge - one-command setup for macOS / Linux.
 #   ./scripts/setup.sh
 # Needs Go 1.25+ and Node.js 20+. On macOS it can install them with Homebrew.
 set -euo pipefail

@@ -55,7 +55,7 @@ export function RewriteDialog({
       onOpenChange={close}
       size="lg"
       title={`AI ${what} · ${PLATFORM_META[platform].label}`}
-      description={`The AI writes ${what === 'bio' ? 'bios and names' : 'captions with hashtags'} that fix the failed rules; Kleos re-scores every option with the same rubric. Copy the one you like into the app.`}
+      description={`The AI writes ${what === 'bio' ? 'bios and names' : 'captions with hashtags'} that fix the failed rules; ViewForge re-scores every option with the same rubric. Copy the one you like into the app.`}
       footer={
         <>
           <Button variant="ghost" onClick={() => close(false)}>

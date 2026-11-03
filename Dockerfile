@@ -1,4 +1,4 @@
-# Kleos Studio - container image (for a shared team server / VPS).
+# ViewForge - container image (for a shared team server / VPS).
 #   docker compose up -d      then open http://<server>:7654
 FROM node:22-alpine AS web
 WORKDIR /src/web

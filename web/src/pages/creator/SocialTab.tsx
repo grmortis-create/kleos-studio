@@ -48,7 +48,7 @@ function Banner() {
         </IconButton>
       }
     >
-      {connected ? 'Kleos is reading the profile, the latest posts and their insights in the background; the scores update when it is done.' : error}
+      {connected ? 'ViewForge is reading the profile, the latest posts and their insights in the background; the scores update when it is done.' : error}
     </Callout>
   )
 }
@@ -244,7 +244,7 @@ export function SocialTab({ creator }: TabProps) {
                   }
                   items={[
                     ...(account.connected ? [{ label: 'Disconnect (keep the data)', icon: <Unplug className="size-4" />, onSelect: () => setConfirm('disconnect') }] : []),
-                    { label: 'Remove the data from Kleos', icon: <Trash2 className="size-4" />, danger: true, onSelect: () => setConfirm('purge') },
+                    { label: 'Remove the data from ViewForge', icon: <Trash2 className="size-4" />, danger: true, onSelect: () => setConfirm('purge') },
                   ]}
                 />
               )}
@@ -265,7 +265,7 @@ export function SocialTab({ creator }: TabProps) {
             <EmptyState
               icon={<PlatformIcon platform={platform} className="size-6" />}
               title={`No ${meta.label} data for ${creator.title} yet`}
-              description={`Pick one of the four ways below. Kleos then rates the profile, bio, links, captions, hashtags, format, cadence, engagement and consistency with YouTube on the same 1-10 scale.`}
+              description={`Pick one of the four ways below. ViewForge then rates the profile, bio, links, captions, hashtags, format, cadence, engagement and consistency with YouTube on the same 1-10 scale.`}
             />
           </Card>
           <DataPanel creatorId={creator.id} platform={platform} status={status} connected={false} onManual={() => setManual(true)} />
@@ -360,7 +360,7 @@ export function SocialTab({ creator }: TabProps) {
         title={confirm === 'purge' ? `Remove the ${meta.label} data?` : `Disconnect ${meta.label}?`}
         description={
           confirm === 'purge'
-            ? 'The profile, posts and any stored token of this account are deleted from Kleos. Nothing changes on the app.'
+            ? 'The profile, posts and any stored token of this account are deleted from ViewForge. Nothing changes on the app.'
             : 'The stored token is deleted (TikTok also revokes it). The profile and posts stay; connect again any time.'
         }
         footer={

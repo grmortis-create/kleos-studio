@@ -172,7 +172,7 @@ function ExternalOffline({ st, error, fetching, onRetry }: { st?: ClipsStatusEx;
           <h3 className="mt-2 text-[16px] font-semibold text-fg">Or use your own YouTube Automation Studio</h3>
           <p className="mt-1 text-[13px] text-fg-2">
             Shorts are cut by your own <span className="font-medium text-fg">YouTube Automation Studio</span>: it transcribes the video, finds the strongest moments,
-            reframes them to vertical and burns in captions. Kleos sends it the video and brings the clips back here.
+            reframes them to vertical and burns in captions. ViewForge sends it the video and brings the clips back here.
           </p>
         </div>
         <div className="space-y-2">

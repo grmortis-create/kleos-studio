@@ -143,7 +143,7 @@ func (s *Server) internalLLM(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	targets := s.bridgeTargets(ctx)
 	if len(targets) == 0 {
-		writeErr(w, http.StatusServiceUnavailable, "no AI provider is ready: set up one in Kleos → AI hub")
+		writeErr(w, http.StatusServiceUnavailable, "no AI provider is ready: set up one in ViewForge → AI hub")
 		return
 	}
 	task := "clips"

@@ -75,7 +75,7 @@ var (
 	srcMosseri    = src("Mosseri 2025-01-22: watch time, likes per reach, sends per reach", "https://www.socialmediatoday.com/news/instagram-shares-algorithm-insights-2025/738034/")
 )
 
-// rules is the measured rubric. Thresholds that are Kleos's own design are
+// rules is the measured rubric. Thresholds that are ViewForge's own design are
 // marked in Pass; the rest follow the sources.
 var rules = []Rule{
 	{ID: "shorts.hook.speech_start", Element: "hook", Label: "Speech starts at once", Impact: "high",
@@ -87,7 +87,7 @@ var rules = []Rule{
 		Fix:     "Start on the sentence that opens a gap (\"Αυτό που έγινε μετά…\", \"Ο λόγος που…\") or on the strongest claim of the clip; move the context after it.",
 		Sources: []model.Source{srcKuiken, srcRobertson, srcBerger, srcTTLong}},
 	{ID: "shorts.hook.pace_first3", Element: "hook", Label: "The opening is not slower than the rest", Impact: "medium",
-		Pass: "Speech rate in the first 3 s at least the clip's average (Kleos threshold).",
+		Pass: "Speech rate in the first 3 s at least the clip's average (ViewForge threshold).",
 		Fix:  "Start on a lively sentence; slow intros lose the swipe.", Sources: []model.Source{srcGuo}},
 	{ID: "shorts.hook.face_first3", Element: "hook", Label: "A face in the first 3 seconds", Impact: "medium",
 		Pass: "A face is visible in the opening (when the clip has a speaker).",
@@ -108,7 +108,7 @@ var rules = []Rule{
 		Pass: "About 2.6-4.0 words per second (156-240 wpm; partial from 2.0). Greek has longer words, so the Greek band is 15% lower.",
 		Fix:  "Remove fillers and pauses, or speed the clip to 1.1x.", Sources: []model.Source{srcGuo, srcRodero}},
 	{ID: "shorts.pacing.silence", Element: "pacing", Label: "No dead air", Impact: "medium",
-		Pass: "Silence at most 10% and no pause over 0.8 s (partial 20% / 1.5 s; Kleos threshold).",
+		Pass: "Silence at most 10% and no pause over 0.8 s (partial 20% / 1.5 s; ViewForge threshold).",
 		Fix:  "Use \"Tighten silences\" in the editor.", Sources: []model.Source{srcCHI2024}},
 	{ID: "shorts.pacing.cuts", Element: "pacing", Label: "Visual change", Impact: "medium",
 		Pass: "2-5 cuts, reframes or zooms per 10 s (partial 1-2 or 5-8).",
@@ -117,7 +117,7 @@ var rules = []Rule{
 		Pass: "A face in at least 60% of the frames (partial 30%). Skipped for screen or b-roll clips.",
 		Fix:  "Move the frame to keep the speaker in view.", Sources: []model.Source{srcBakhshi, srcGuo}},
 	{ID: "shorts.visual.face_size", Element: "visual", Label: "Close enough", Impact: "medium",
-		Pass: "The face is at least 20% of the frame height (partial 10%; Kleos threshold).",
+		Pass: "The face is at least 20% of the frame height (partial 10%; ViewForge threshold).",
 		Fix:  "Zoom the frame in (close-up or medium shot).", Sources: []model.Source{srcLing}},
 	{ID: "shorts.visual.quality", Element: "visual", Label: "Full HD vertical", Impact: "medium",
 		Pass: "1080x1920 (partial 720p).",
@@ -132,7 +132,7 @@ var rules = []Rule{
 		Pass: "-16 to -13 LUFS integrated (partial -20 to -16); under -23 LUFS fails.",
 		Fix:  "Normalize the voice to about -14 LUFS.", Sources: []model.Source{srcAES}},
 	{ID: "shorts.audio.energy", Element: "audio", Label: "Moderate vocal energy", Impact: "low",
-		Pass: "The loudest moments are clearly above the median but not constant shouting (Kleos threshold).",
+		Pass: "The loudest moments are clearly above the median but not constant shouting (ViewForge threshold).",
 		Fix:  "Pick a moment with real emotion; avoid flat or constantly shouted parts.", Sources: []model.Source{srcYang}},
 	{ID: "shorts.story.ends_sentence", Element: "story", Label: "Ends on a full sentence", Impact: "high",
 		Pass: "The last word closes a sentence with a short pause. Cutting mid-sentence caps the score at 6.9.",
@@ -144,7 +144,7 @@ var rules = []Rule{
 		Pass: "The end connects to the beginning (bonus).",
 		Fix:  "End on a line that leads back into the first sentence.", Sources: []model.Source{srcYTViews, srcEmplifi}},
 	{ID: "shorts.metadata.title", Element: "metadata", Label: "Strong title", Impact: "low",
-		Pass: "The Kleos title rubric gives at least 7 (partial 5).",
+		Pass: "The ViewForge title rubric gives at least 7 (partial 5).",
 		Fix:  "Rewrite the title with the main keyword and the hook.", Sources: []model.Source{srcYTRanking}},
 }
 

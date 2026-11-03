@@ -1,6 +1,6 @@
 // Real performance from the channel owner's YouTube Analytics: impressions,
 // click-through rate, views, watch time, and the measured result of every
-// applied change. The numbers are YouTube's; the scores next to them are Kleos's.
+// applied change. The numbers are YouTube's; the scores next to them are ViewForge's.
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -116,7 +116,7 @@ function ChangesCard({ changes, videos }: { changes: PerfChangeResult[]; videos:
             className="py-8"
             icon={<ScanEye />}
             title="No changes to measure yet"
-            description="When you apply or publish a new title, thumbnail, description or tags, Kleos measures the result here after 7 and 28 days."
+            description="When you apply or publish a new title, thumbnail, description or tags, ViewForge measures the result here after 7 and 28 days."
           />
         ) : (
           <ul className="divide-y divide-[var(--line)]">
@@ -162,13 +162,13 @@ function NotConnected({ connected, channel }: { connected: boolean; channel: str
         </h3>
         <p className="text-[13.5px] text-fg-2">
           {connected
-            ? 'This channel was connected before Kleos asked for the analytics permission. Sign in again once; publishing keeps working.'
-            : 'The channel owner signs in with Google one time. Kleos then reads impressions, click-through rate, views, watch time and retention for every video, and measures the result of every change you apply.'}
+            ? 'This channel was connected before ViewForge asked for the analytics permission. Sign in again once; publishing keeps working.'
+            : 'The channel owner signs in with Google one time. ViewForge then reads impressions, click-through rate, views, watch time and retention for every video, and measures the result of every change you apply.'}
         </p>
         <ul className="space-y-1 text-[12.5px] text-fg-3">
           <li>• Only the owner of the channel can connect it (YouTube rule).</li>
           <li>• Impressions and click-through rate appear about 2 days after the first connection, with the 30 days before.</li>
-          <li>• Kleos keeps each channel's data apart and never mixes clients.</li>
+          <li>• ViewForge keeps each channel's data apart and never mixes clients.</li>
         </ul>
         <Link to="/settings?tab=publishing">
           <Button variant="brand" icon={<PlugZap className="size-4" />}>
@@ -228,7 +228,7 @@ export function PerformanceTab({ creator: c }: TabProps) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="text-[12.5px] text-fg-3">
         Data from YouTube Analytics{d.lastDay ? ` through ${date(d.lastDay)}` : ''}
-        {d.account.syncedAt ? ` · synced ${ago(d.account.syncedAt)}` : ''}. Kleos scores are Kleos's own, not YouTube metrics.
+        {d.account.syncedAt ? ` · synced ${ago(d.account.syncedAt)}` : ''}. ViewForge scores are ViewForge's own, not YouTube metrics.
         {d.account.syncError && <span className="ml-1 text-critical-text">Last sync: {d.account.syncError}</span>}
       </div>
       <div className="flex items-center gap-2">
@@ -388,7 +388,7 @@ export function PerformanceTab({ creator: c }: TabProps) {
             {scatter.length >= 3 ? (
               <ScatterPlot
                 points={scatter}
-                xLabel="Kleos thumbnail score"
+                xLabel="ViewForge thumbnail score"
                 yLabel="Click-through rate"
                 formatY={(v) => pct(v, 1)}
                 xDomain={[1, 10]}
@@ -411,7 +411,7 @@ export function PerformanceTab({ creator: c }: TabProps) {
                     <th className="px-2 py-2 text-right font-medium">Impr.</th>
                     <th className="px-2 py-2 text-right font-medium">CTR</th>
                     <th className="px-2 py-2 text-right font-medium">Avg view</th>
-                    <th className="px-4 py-2 text-right font-medium">Kleos</th>
+                    <th className="px-4 py-2 text-right font-medium">ViewForge</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">

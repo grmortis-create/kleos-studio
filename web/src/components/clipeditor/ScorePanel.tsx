@@ -1,7 +1,7 @@
-// Viral-potential score of the CURRENT rendered version (Kleos internal/shorts):
+// Viral-potential score of the CURRENT rendered version (ViewForge internal/shorts):
 // YouTube Shorts score with its band, Reels and TikTok, measured vs AI, the
 // top fixes with a one-click "Fix it" where the editor can do it, and the
-// AI review (a Kleos job).
+// AI review (a ViewForge job).
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'

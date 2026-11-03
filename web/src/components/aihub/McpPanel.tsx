@@ -73,7 +73,7 @@ export function McpPanel() {
       <Card className="col-span-12 xl:col-span-7">
         <CardHeader
           title="Connect an AI agent"
-          subtitle="Kleos Studio speaks MCP (Model Context Protocol). Plug it into your agent once and it can read audits, score drafts with the rubric and save suggestions for review."
+          subtitle="ViewForge speaks MCP (Model Context Protocol). Plug it into your agent once and it can read audits, score drafts with the rubric and save suggestions for review."
           icon={<Plug className="size-4" />}
         />
         <CardBody className="space-y-4">

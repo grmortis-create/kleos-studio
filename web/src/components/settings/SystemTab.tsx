@@ -131,7 +131,7 @@ export function SystemTab() {
               </>,
               <>
                 On the new PC put it next to <Code>kleos.exe</Code> as <Code>data</Code>, or point the studio to it:
-                <CodeBlock className="mt-2" code={`kleos --data "D:\\Kleos\\data"`} />
+                <CodeBlock className="mt-2" code={`kleos --data "D:\\ViewForge\\data"`} />
               </>,
               <>Start the studio - creators, history, suggestions, AI keys and accounts are all there. Re-run “Re-detect” in AI Hub for the CLIs.</>,
             ]}

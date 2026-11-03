@@ -45,7 +45,7 @@ func TestRevalidateReplacesChangedPicture(t *testing.T) {
 	}
 }
 
-// After an upload from Kleos, YouTube can still serve the old picture: the
+// After an upload from ViewForge, YouTube can still serve the old picture: the
 // uploaded image stays (pinned) and Revalidate does not overwrite it.
 func TestReplacePinsUploadedPicture(t *testing.T) {
 	_, srv := newFakeYT(t)

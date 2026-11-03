@@ -39,7 +39,7 @@ const (
 	maxDownloadBytes   = 8 << 20
 	defaultCacheTTL    = 24 * time.Hour
 	missTTL            = 12 * time.Hour
-	thumbUserAgent     = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 KleosStudio/1.0"
+	thumbUserAgent     = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 ViewForge/1.0"
 	defaultFrameMatchD = 10
 )
 
@@ -294,7 +294,7 @@ func (a *ThumbAnalyzer) Invalidate(videoID string) error {
 	return errors.Join(errs...)
 }
 
-// pinTTL: after an upload from Kleos, YouTube can deliver the old picture for
+// pinTTL: after an upload from ViewForge, YouTube can deliver the old picture for
 // this long; Revalidate keeps the uploaded image meanwhile.
 const pinTTL = 2 * time.Hour
 
@@ -316,7 +316,7 @@ func (a *ThumbAnalyzer) Replace(videoID string, b []byte) error {
 // Revalidate downloads the thumbnail again, past YouTube's image cache (an
 // extra query parameter), and replaces the cached copy when the picture
 // changed, for example a new thumbnail set in YouTube Studio. It reports
-// whether a cached picture was replaced. A picture uploaded from Kleos in the
+// whether a cached picture was replaced. A picture uploaded from ViewForge in the
 // last pinTTL is kept.
 func (a *ThumbAnalyzer) Revalidate(ctx context.Context, videoID string) (bool, error) {
 	videoID = strings.TrimSpace(videoID)

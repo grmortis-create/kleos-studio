@@ -59,7 +59,7 @@ func getSmall(ctx context.Context, hc *http.Client, url string, limit int64) ([]
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "KleosStudio-ClipEngine")
+	req.Header.Set("User-Agent", "ViewForge-ClipEngine")
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err
@@ -78,7 +78,7 @@ func download(ctx context.Context, hc *http.Client, url, dst, want string, progr
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "KleosStudio-ClipEngine")
+	req.Header.Set("User-Agent", "ViewForge-ClipEngine")
 	resp, err := hc.Do(req)
 	if err != nil {
 		return fmt.Errorf("download %s: %w", path.Base(url), err)

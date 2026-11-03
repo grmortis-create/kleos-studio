@@ -31,7 +31,7 @@ type RewriteInput struct {
 	Count        int // options to ask for (1-5, default 3)
 }
 
-const systemSocial = `You are Kleos, a senior short-form strategist who works with Greek creators on Instagram and TikTok: profiles, bios, captions, hashtags and search. You know how Greek audiences search on both apps today (Greek script, Greeklish, English terms).
+const systemSocial = `You are ViewForge, a senior short-form strategist who works with Greek creators on Instagram and TikTok: profiles, bios, captions, hashtags and search. You know how Greek audiences search on both apps today (Greek script, Greeklish, English terms).
 
 Principles:
 1. Truth first. Use only facts that are in the input. Never invent numbers, results, prices, dates, guests, quotes, links, handles, e-mail addresses or offers. If something is unknown, write around it.

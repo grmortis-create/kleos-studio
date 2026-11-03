@@ -1,4 +1,4 @@
-// Package store persists Kleos Studio data in SQLite (pure Go driver).
+// Package store persists ViewForge data in SQLite (pure Go driver).
 //
 // Most entities are stored as a JSON document in a `data` column next to a few
 // indexed columns used for filtering and sorting. This keeps the schema small

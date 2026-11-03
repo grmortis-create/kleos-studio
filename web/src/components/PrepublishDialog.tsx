@@ -60,7 +60,7 @@ export function PrepublishDialog({ open, onOpenChange }: { open: boolean; onOpen
       onOpenChange={onOpenChange}
       size="lg"
       title="Fix a video before it goes public"
-      description="Kleos scores the title, thumbnail, description, tags and links, and the AI writes better versions. Publish the fixes while the video is still unlisted or private, then make it public."
+      description="ViewForge scores the title, thumbnail, description, tags and links, and the AI writes better versions. Publish the fixes while the video is still unlisted or private, then make it public."
     >
       <div className="space-y-4">
         <Segmented
@@ -82,7 +82,7 @@ export function PrepublishDialog({ open, onOpenChange }: { open: boolean; onOpen
             <Input autoFocus inputSize="lg" icon={<Link2 />} placeholder="https://youtu.be/…  (the unlisted link works)" value={url} onChange={(e) => setUrl(e.target.value)} />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-lg text-[12px] text-fg-3">
-                Unlisted videos open from their link. A private video opens only when its channel is connected. To publish fixes and change the visibility from Kleos, connect the channel in{' '}
+                Unlisted videos open from their link. A private video opens only when its channel is connected. To publish fixes and change the visibility from ViewForge, connect the channel in{' '}
                 <Link to="/settings?tab=publishing" className="text-accent hover:underline" onClick={() => onOpenChange(false)}>
                   Settings → Publishing
                 </Link>

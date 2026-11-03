@@ -281,7 +281,7 @@ export default function AIHub() {
             <div className="space-y-4">
               <HubSectionHeader
                 title="Connect AI agents to the studio"
-                description="Claude Code, Codex, Claude Desktop and Gemini CLI can work inside Kleos Studio through MCP - with your rubric, your data and your review step."
+                description="Claude Code, Codex, Claude Desktop and Gemini CLI can work inside ViewForge through MCP - with your rubric, your data and your review step."
               />
               <McpPanel />
             </div>

@@ -81,8 +81,8 @@ export default function Attention() {
                 title={all.length ? 'Nothing open' : 'All good for now'}
                 description={
                   view === 'old'
-                    ? "Kleos looks for videos that are at least 60 days old, with at least 500 impressions in 28 days and a CTR at most 85% of the channel's usual CTR. YouTube already shows these videos, so a new title and thumbnail have the most to win. A video with a new title or thumbnail in the last 28 days is skipped, because that change is still measured."
-                    : "Kleos checks every day: a thumbnail CTR at most 70% of the channel's usual CTR, a CTR that fell against its previous 4 weeks, or many impressions with a CTR below usual (A/B test idea). It needs at least 300 impressions in 7 days, so small numbers do not give false alarms."
+                    ? "ViewForge looks for videos that are at least 60 days old, with at least 500 impressions in 28 days and a CTR at most 85% of the channel's usual CTR. YouTube already shows these videos, so a new title and thumbnail have the most to win. A video with a new title or thumbnail in the last 28 days is skipped, because that change is still measured."
+                    : "ViewForge checks every day: a thumbnail CTR at most 70% of the channel's usual CTR, a CTR that fell against its previous 4 weeks, or many impressions with a CTR below usual (A/B test idea). It needs at least 300 impressions in 7 days, so small numbers do not give false alarms."
                 }
               />
             </Card>
@@ -115,7 +115,7 @@ function ChannelStrip({ channels }: { channels: AlertChannel[] }) {
         <Link to="/settings?tab=publishing" className="font-medium text-accent hover:underline">
           Settings → Publishing
         </Link>{' '}
-        or send an invite: Kleos needs the real YouTube data for these alerts.
+        or send an invite: ViewForge needs the real YouTube data for these alerts.
       </Card>
     )
   }
@@ -149,7 +149,7 @@ function AlertCard({ a }: { a: Alert }) {
     mutationFn: (s: { status: Alert['status']; days?: number }) => api.alertStatus(a.id, s.status, s.days),
     onSuccess: (_, s) => {
       qc.invalidateQueries({ queryKey: ['alerts'] })
-      toast.success(s.status === 'open' ? 'Opened again' : s.status === 'done' ? `Marked as done - Kleos checks it again in ${s.days ?? 14} days` : 'Hidden for 30 days')
+      toast.success(s.status === 'open' ? 'Opened again' : s.status === 'done' ? `Marked as done - ViewForge checks it again in ${s.days ?? 14} days` : 'Hidden for 30 days')
     },
   })
   const closed = a.status !== 'open'
@@ -223,7 +223,7 @@ function AlertCard({ a }: { a: Alert }) {
               </Button>
             ) : (
               <>
-                <Tooltip content={`Done: Kleos checks this video again in ${again} days`}>
+                <Tooltip content={`Done: ViewForge checks this video again in ${again} days`}>
                   <span>
                     <Button size="sm" variant="secondary" icon={<Check className="size-3.5" />} loading={status.isPending} onClick={() => status.mutate({ status: 'done', days: again })}>
                       Done

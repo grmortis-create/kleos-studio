@@ -1,4 +1,4 @@
-// Package update keeps Kleos Studio up to date from GitHub Releases.
+// Package update keeps ViewForge up to date from GitHub Releases.
 //
 // Releases are built by .github/workflows/release.yml when a version tag
 // (v1.2.3) is pushed. Each release carries one binary per platform
@@ -263,7 +263,7 @@ func swap(ctx context.Context, exe, tmp string) error {
 		old = fmt.Sprintf("%s.old-%s", exe, time.Now().Format("20060102-150405"))
 	}
 	if err := retryRename(ctx, exe, old); err != nil {
-		return fmt.Errorf("cannot replace the program: %w. Close every other copy of Kleos Studio (Task Manager → %s) and try again", err, filepath.Base(exe))
+		return fmt.Errorf("cannot replace the program: %w. Close every other copy of ViewForge (Task Manager → %s) and try again", err, filepath.Base(exe))
 	}
 	if err := retryRename(ctx, tmp, exe); err != nil {
 		_ = os.Rename(old, exe)

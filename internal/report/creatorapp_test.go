@@ -26,7 +26,7 @@ func TestRenderCreatorApp(t *testing.T) {
 	new1.Result = insights.Comparison{Window: 7, Metric: "views", AfterDays: 0}
 	alert := model.Alert{Kind: model.AlertLowCTR, Severity: "high", To: last, Title: "Χαμηλό βίντεο", Message: "Γεια σου Μαρία! CTR 0,5%"}
 
-	html, err := RenderCreatorApp(AppData{Creator: c, Videos: videos, Rows: rows, LastDay: last, Results: []ResultRow{new1, done}, Alerts: []model.Alert{alert}, Agency: "Kleos", Lang: "el", Now: now})
+	html, err := RenderCreatorApp(AppData{Creator: c, Videos: videos, Rows: rows, LastDay: last, Results: []ResultRow{new1, done}, Alerts: []model.Alert{alert}, Agency: "ViewForge", Lang: "el", Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,13 +34,13 @@ func TestRenderCreatorApp(t *testing.T) {
 	for _, want := range []string{
 		`name="viewport"`, "Μαρία", "Δεδομένα μέχρι 31 Οκτ", // an app on a phone
 		"Αρχική", "Ειδοποιήσεις", "Αλλαγές", "Βίντεο", // the four tabs
-		"Προβολές", "14.000", "&#43;100%", "CTR thumbnail", "Βαθμός Kleos", "7,1", "Περιγραφή", // home
+		"Προβολές", "14.000", "&#43;100%", "CTR thumbnail", "Βαθμός ViewForge", "7,1", "Περιγραφή", // home
 		`<svg class="chart"`, "31 Οκτ",
 		"Χαμηλό CTR", "Γεια σου Μαρία! CTR 0,5%", `class="badge">1<`, // alerts
 		"Αλλάξαμε: Περιγραφή, Thumbnail", "Βελτιώθηκε: CTR 3,0% → 6,0%", "Αλλάξαμε: Tags", "Μετράμε ακόμα", // the feed
 		"Παλιά περιγραφή", "Νέα περιγραφή", "Νέο thumbnail", "0 από 7 ημέρες", // changes
 		"https://youtu.be/v1", "14.000 προβολές σε 28 ημέρες", "CTR 5,0%", "8,2", // videos
-		"Το &lt;βίντεο&gt;", "Kleos · Ενημέρωση 3 Νοε 2026",
+		"Το &lt;βίντεο&gt;", "ViewForge · Ενημέρωση 3 Νοε 2026",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %q in the creator app", want)

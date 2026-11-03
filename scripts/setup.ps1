@@ -1,11 +1,11 @@
-# Kleos Studio - one-command setup for Windows.
+# ViewForge - one-command setup for Windows.
 #
 # Installs what is missing (Go, Node.js) with winget, installs the UI
 # packages, builds the UI and the single-file program dist\kleos.exe.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 #
-# Then start the studio with "Start Kleos Studio.bat" (or dist\kleos.exe).
+# Then start the studio with "Start ViewForge.bat" (or dist\kleos.exe).
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -64,7 +64,7 @@ Optional AI command-line tools (they use your existing subscriptions):
   npm install -g @google/gemini-cli          (Gemini CLI)    then: gemini
 
 Done. Start the studio:
-  double-click "Start Kleos Studio.bat"   or   dist\kleos.exe
+  double-click "Start ViewForge.bat"   or   dist\kleos.exe
 Share it with your team on the network:
   dist\kleos.exe --host 0.0.0.0
 "@ -ForegroundColor Green

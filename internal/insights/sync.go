@@ -14,7 +14,7 @@ import (
 	"kleos/internal/youtube"
 )
 
-// ErrNoAnalytics: the channel was connected before Kleos asked for the
+// ErrNoAnalytics: the channel was connected before ViewForge asked for the
 // analytics permission, or the owner did not grant it.
 var ErrNoAnalytics = errors.New("this channel is connected without the analytics permission - connect it again in Settings → Publishing")
 
@@ -89,7 +89,7 @@ func (s *Syncer) SyncChannel(ctx context.Context, channelID string, progress fun
 		return res, err
 	}
 
-	// Videos: those Kleos knows for this channel plus the channel's most viewed.
+	// Videos: those ViewForge knows for this channel plus the channel's most viewed.
 	progress(0.05, "Finding the channel's videos")
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	end := today.AddDate(0, 0, -1)

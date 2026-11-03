@@ -165,7 +165,7 @@ export function DataPanel({
           ) : (
             <p>
               TikTok has <b className="text-fg-2">no official way</b> to read an account that did not sign in (its Research API is for academic research only,
-              and Kleos does not scrape). For a prospect, ask for the data export or enter the profile by hand.
+              and ViewForge does not scrape). For a prospect, ask for the data export or enter the profile by hand.
             </p>
           )}
         </Way>

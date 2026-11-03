@@ -21,7 +21,7 @@ export default function Login() {
           <LogoMark size={44} />
           <h1 className="text-xl font-semibold text-fg">This studio needs accounts first</h1>
           <p className="text-[13.5px] text-fg-2">
-            It is shared over the internet, so sign-in is required. On the studio computer, open Kleos Studio and create the first
+            It is shared over the internet, so sign-in is required. On the studio computer, open ViewForge and create the first
             admin account in Settings → Team &amp; API (or run <code className="font-mono">scripts\share.ps1</code>, which does it for you).
           </p>
         </div>
@@ -51,7 +51,7 @@ export default function Login() {
           <LogoMark size={44} />
           <div>
             <h1 className="text-xl font-semibold text-fg">
-              Kleos <span className="brand-text">Studio</span>
+              View<span className="brand-text">Forge</span>
             </h1>
             <p className="mt-1 text-[13px] text-fg-3">Sign in to your team workspace</p>
           </div>

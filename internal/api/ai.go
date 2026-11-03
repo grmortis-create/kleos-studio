@@ -722,7 +722,7 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var sys strings.Builder
-	sys.WriteString("You are the AI copilot inside Kleos Studio, a YouTube optimization studio for an agency that works with Greek creators. ")
+	sys.WriteString("You are the AI copilot inside ViewForge, a YouTube optimization studio for an agency that works with Greek creators. ")
 	sys.WriteString("Answer concisely and concretely, with actionable advice. Use the language of the question (Greek or English). Use Markdown.\n")
 	if tc.creator != nil {
 		c := tc.creator

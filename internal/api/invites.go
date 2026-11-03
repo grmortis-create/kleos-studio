@@ -113,7 +113,7 @@ func inviteMessage(lang, name, link string) string {
 			hello = "Hi " + name + "!"
 		}
 		return hello + "\n" +
-			"To improve your videos (titles, thumbnails, descriptions) and see the real statistics, please connect your channel to Kleos Studio. It takes 1 minute:\n\n" +
+			"To improve your videos (titles, thumbnails, descriptions) and see the real statistics, please connect your channel to ViewForge. It takes 1 minute:\n\n" +
 			"1. Open this link: " + link + "\n" +
 			"2. Click \"Continue with Google\" and sign in with the account of the channel.\n" +
 			"3. If you see \"Google hasn't verified this app\", click \"Continue\".\n" +
@@ -126,7 +126,7 @@ func inviteMessage(lang, name, link string) string {
 		hello = "Γεια σου " + name + "!"
 	}
 	return hello + "\n" +
-		"Για να βελτιώνουμε τα βίντεό σου (τίτλους, μικρογραφίες, περιγραφές) και να βλέπουμε τα πραγματικά στατιστικά, σύνδεσε το κανάλι σου με το Kleos Studio. Θέλει 1 λεπτό:\n\n" +
+		"Για να βελτιώνουμε τα βίντεό σου (τίτλους, μικρογραφίες, περιγραφές) και να βλέπουμε τα πραγματικά στατιστικά, σύνδεσε το κανάλι σου με το ViewForge. Θέλει 1 λεπτό:\n\n" +
 		"1. Άνοιξε αυτό το link: " + link + "\n" +
 		"2. Πάτα «Συνέχεια με Google» και συνδέσου με τον λογαριασμό του καναλιού.\n" +
 		"3. Αν δεις «Η Google δεν έχει επαληθεύσει αυτή την εφαρμογή», πάτα «Συνέχεια».\n" +

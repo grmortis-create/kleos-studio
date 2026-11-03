@@ -33,11 +33,11 @@ import (
 //
 // Clip engines.
 const (
-	EngineBuiltin  = "builtin"  // the clip engine inside Kleos (package clipengine)
+	EngineBuiltin  = "builtin"  // the clip engine inside ViewForge (package clipengine)
 	EngineExternal = "external" // YouTube Automation Studio at ClipsURL
 )
 
-// BuiltinEngine is the clip engine that ships inside Kleos.
+// BuiltinEngine is the clip engine that ships inside ViewForge.
 type BuiltinEngine interface {
 	Installed() bool
 	URL() string // "" when it does not run

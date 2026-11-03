@@ -1,6 +1,6 @@
 // Package clipengine installs, updates and runs the built-in clip engine: a
 // small Python service that cuts long videos into captioned Shorts. Its
-// source ships inside the Kleos program, so every studio update also updates
+// source ships inside the ViewForge program, so every studio update also updates
 // the engine. Python, its packages, ffmpeg, deno and the speech model are
 // downloaded one time into <data>/clipengine.
 package clipengine
@@ -49,7 +49,7 @@ type Status struct {
 	Phase            string  `json:"phase"` // "" | installing | updating | starting | running | stopped | error
 	Running          bool    `json:"running"`
 	URL              string  `json:"url,omitempty"`
-	Version          string  `json:"version"`                    // engine version inside this Kleos program
+	Version          string  `json:"version"`                    // engine version inside this ViewForge program
 	InstalledVersion string  `json:"installedVersion,omitempty"` // engine version on disk
 	Message          string  `json:"message,omitempty"`
 	Progress         float64 `json:"progress,omitempty"`

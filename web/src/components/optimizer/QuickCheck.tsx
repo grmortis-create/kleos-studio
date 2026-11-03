@@ -1,5 +1,5 @@
 // 1-click check: one AI run gives 3 titles and 3 complete descriptions (with
-// the official links) and a tag set, each scored with the rubric. Kleos
+// the official links) and a tag set, each scored with the rubric. ViewForge
 // pre-selects the option most like what the agency picked before, so most of
 // the time "Use selected" is the only other click.
 import { useEffect, useMemo, useState } from 'react'
@@ -136,7 +136,7 @@ export function QuickCheck({ targets }: { targets: AITarget[] }) {
                 {taste.data && taste.data.ownPicks < picks ? ' (some on other channels)' : ''}.
               </span>
             ) : (
-              'Kleos learns from what you publish.'
+              'ViewForge learns from what you publish.'
             )}
           </p>
         </div>

@@ -12,7 +12,7 @@ import (
 
 // Creator invites: the channel owner signs in on their own phone or PC.
 // Google sends the code to a public page (RedirectURL, for example the
-// Kleos site on GitHub Pages), the owner sends the code to the agency, and
+// ViewForge site on GitHub Pages), the owner sends the code to the agency, and
 // the agency's studio exchanges it. PKCE ties the code to the studio that
 // made the invite: without the verifier (and the client secret) the code is
 // useless to anyone who sees it on the way.

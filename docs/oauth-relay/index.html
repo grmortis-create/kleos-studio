@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>Kleos Studio · sign-in relay</title>
+<title>ViewForge · sign-in relay</title>
 <style>
   :root { color-scheme: light dark; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #0c0c0e; color: #e8e8ea; }
@@ -18,13 +18,13 @@
 </head>
 <body>
 <main>
-  <h1 id="title">Returning to Kleos Studio…</h1>
+  <h1 id="title">Returning to ViewForge…</h1>
   <p id="msg">You signed in with Instagram or Facebook. This page hands the result back to the studio running on your computer.</p>
 </main>
 <script>
-// Kleos Studio OAuth relay (docs/SOCIAL.md).
+// ViewForge OAuth relay (docs/SOCIAL.md).
 //
-// Meta only redirects to HTTPS pages; Kleos Studio listens on plain
+// Meta only redirects to HTTPS pages; ViewForge listens on plain
 // http://127.0.0.1:<port>. This static page receives ?code=&state= (or
 // ?error=), reads the studio's local callback URL from the signed state
 // (base64url JSON, field "r") and forwards the parameters there - ONLY when
@@ -44,7 +44,7 @@
   var state = q.get("state") || "";
   var payload = state.split(".")[0];
   if (!payload) {
-    return fail("The link has no Kleos sign-in state. Start the connection again from Kleos Studio.");
+    return fail("The link has no ViewForge sign-in state. Start the connection again from ViewForge.");
   }
   var data;
   try {
@@ -55,18 +55,18 @@
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     data = JSON.parse(new TextDecoder().decode(bytes));
   } catch (e) {
-    return fail("The sign-in state is damaged. Start the connection again from Kleos Studio.");
+    return fail("The sign-in state is damaged. Start the connection again from ViewForge.");
   }
   var target;
   try {
     target = new URL(String(data && data.r));
   } catch (e) {
-    return fail("The sign-in state has no return address. Start the connection again from Kleos Studio.");
+    return fail("The sign-in state has no return address. Start the connection again from ViewForge.");
   }
   var host = target.hostname.toLowerCase();
   var local = host === "127.0.0.1" || host === "localhost";
   if (!local || (target.protocol !== "http:" && target.protocol !== "https:")) {
-    return fail("Refused: this relay only returns to Kleos Studio on this computer (127.0.0.1 or localhost), not to " + target.host + ".");
+    return fail("Refused: this relay only returns to ViewForge on this computer (127.0.0.1 or localhost), not to " + target.host + ".");
   }
   var out = new URL(target.origin + target.pathname);
   ["code", "state", "error", "error_reason", "error_description", "error_code", "error_message", "scopes"].forEach(function (k) {
@@ -76,6 +76,6 @@
   window.location.replace(out.toString());
 })();
 </script>
-<noscript><p>This page needs JavaScript to hand the sign-in back to Kleos Studio.</p></noscript>
+<noscript><p>This page needs JavaScript to hand the sign-in back to ViewForge.</p></noscript>
 </body>
 </html>

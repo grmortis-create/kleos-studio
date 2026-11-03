@@ -368,7 +368,7 @@ func (s *Server) backup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="kleos-backup-%s.db"`, time.Now().Format("2006-01-02")))
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="viewforge-backup-%s.db"`, time.Now().Format("2006-01-02")))
 	http.ServeFile(w, r, tmp)
 }
 
@@ -476,7 +476,7 @@ func (s *Server) installUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.activity(r, "system.update", "Updated Kleos Studio to "+v, 0, "")
+	s.activity(r, "system.update", "Updated ViewForge to "+v, 0, "")
 	ok(w, map[string]any{"installed": v, "restarting": true})
 	go func() {
 		time.Sleep(700 * time.Millisecond) // let the response reach the browser

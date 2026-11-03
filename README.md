@@ -1,8 +1,8 @@
-# Kleos Studio
+# ViewForge
 
 **YouTube optimization studio for agencies that work with Greek creators.**
 
-Kleos Studio audits every video of a channel and rates each element from **1 to 10**
+ViewForge audits every video of a channel and rates each element from **1 to 10**
 with research-based rules: **titles, thumbnails, descriptions, tags and social
 links**. It shows what to fix and why. It lets your AI models (Claude, OpenAI / Codex,
 DeepSeek, Gemini, local models, by API key or through their CLIs) write the fixes,
@@ -21,7 +21,7 @@ interface. Nothing else needs to be installed to use it.
 | **Dashboard** | Portfolio score, trend, element balance radar, score distribution, biggest recurring problems, creators that need attention, best lead opportunities, pipeline, AI usage, activity feed. |
 | **Creators** | Workspace of creators with "what we must fix" goals, live audit progress, cards or table, bulk actions. |
 | **Creator profile** | Scores per element, history charts, top issues with fixes, score-vs-views scatter, video table, **social links audit** (canonical socials, wrong / outdated / broken links per video, one-click corrected descriptions with diff), thumbnail gallery with face / text overlays and colour consistency, keywords and tag gaps, fix plan, AI channel strategy, CRM notes, audit report (Greek / English, printable to PDF). |
-| **Real performance** | For channels the owner connects: impressions, click-through rate, views, watch time and retention from YouTube Analytics, Kleos score vs real CTR, and measured 7- and 28-day results of every applied change. |
+| **Real performance** | For channels the owner connects: impressions, click-through rate, views, watch time and retention from YouTube Analytics, ViewForge score vs real CTR, and measured 7- and 28-day results of every applied change. |
 | **Instagram & TikTok** | Researched 1-10 rubric for profile, bio, links, captions, hashtags, format, cadence, engagement and cross-platform consistency; data from Instagram Login, TikTok Login Kit, Instagram Business Discovery, the creator's data export or manual entry; AI bio and caption rewrites re-scored by the rubric. See docs/SOCIAL.md. |
 | **Video optimizer** | Live editor for title, description, tags and thumbnail; every keystroke is re-scored. AI panel compares several models side by side, each answer re-scored by the rubric, with an optional judge model. YouTube previews (search, home, mobile, suggested). Apply: copy, record, or **publish to YouTube** (OAuth). |
 | **Client briefs** | One click rewrites a creator's weakest videos as a sample, scores them before and after, explains every fixed check and projects the channel score. Send it as a Greek or English page (print to PDF). Nothing is published. |
@@ -41,7 +41,7 @@ interface. Nothing else needs to be installed to use it.
 
 1. Double-click **`Setup (first time).bat`**. It installs Go and Node.js if they are
    missing, installs the UI packages and builds `dist\kleos.exe`.
-2. Double-click **`Start Kleos Studio.bat`**. The studio opens at
+2. Double-click **`Start ViewForge.bat`**. The studio opens at
    <http://127.0.0.1:7654>.
 
 macOS / Linux: `./scripts/setup.sh`, then `./dist/kleos`.
@@ -75,7 +75,7 @@ keys, caches, generated images). Copy that folder to move the studio to another 
 1. Write what changed in `CHANGELOG.md` (a `## 1.1.0 - <date>` section). Every studio
    shows this section in **What's new** after the update.
 2. Publish the version: `scripts\release.ps1 1.1.0`. It tags the code and pushes.
-3. GitHub Actions builds Kleos Studio for Windows, macOS and Linux and publishes a
+3. GitHub Actions builds ViewForge for Windows, macOS and Linux and publishes a
    **GitHub Release** (about 3-5 minutes).
 4. Every running studio checks GitHub every hour and shows **"Update available"**.
    One click (or *Install updates automatically* in **Settings → Data & system →

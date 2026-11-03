@@ -52,7 +52,7 @@ export function GoLive({ video, unpublished }: { video: Video; unpublished: numb
           ]}
         />
       ) : (
-        <Tooltip content="Connect this channel in Settings → Publishing to publish fixes and change the visibility from Kleos.">
+        <Tooltip content="Connect this channel in Settings → Publishing to publish fixes and change the visibility from ViewForge.">
           <span>
             <Link to="/settings?tab=publishing">{trigger}</Link>
           </span>

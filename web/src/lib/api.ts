@@ -1,4 +1,4 @@
-// Typed client for the Kleos Studio REST API. Every endpoint of
+// Typed client for the ViewForge REST API. Every endpoint of
 // internal/api/routes.go has one function here.
 import type * as T from './types'
 
@@ -132,7 +132,7 @@ export interface ImagesInput {
   model?: string
   prompt: string
   negativePrompt?: string
-  /** Exact text the image must show (Kleos adds the instruction). */
+  /** Exact text the image must show (ViewForge adds the instruction). */
   text?: string
   textStyle?: string
   /** With a reference image: keep the picture (colors, contrast, text) or redesign it. */

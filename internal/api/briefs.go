@@ -103,7 +103,7 @@ func (s *Server) viewBrief(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.URL.Query().Get("download") == "1" {
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="kleos-brief-%d.html"`, b.ID))
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="viewforge-brief-%d.html"`, b.ID))
 	}
 	_, _ = w.Write(html)
 }

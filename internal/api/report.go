@@ -43,7 +43,7 @@ func (s *Server) creatorReport(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.sendReport(w, r, html, "kleos-audit-"+c.ChannelID)
+	s.sendReport(w, r, html, "viewforge-audit-"+c.ChannelID)
 }
 
 // sendReport answers with a report page. format=pdf prints it with the browser
@@ -180,7 +180,7 @@ func (s *Server) creatorResults(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.sendReport(w, r, html, "kleos-results-"+c.ChannelID+"-"+month)
+	s.sendReport(w, r, html, "viewforge-results-"+c.ChannelID+"-"+month)
 }
 
 // creatorAppDays is how far back the creator app shows changes.
@@ -228,7 +228,7 @@ func (s *Server) creatorApp(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.sendReport(w, r, html, "kleos-app-"+c.ChannelID)
+	s.sendReport(w, r, html, "viewforge-app-"+c.ChannelID)
 }
 
 // GET /api/creators/{id}/media-kit?days=90&lang=el&format=pdf

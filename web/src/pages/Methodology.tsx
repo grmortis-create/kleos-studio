@@ -465,7 +465,7 @@ export default function Methodology() {
       <PageHeader
         eyebrow="Studio"
         title="Methodology"
-        subtitle="How Kleos rates every title, thumbnail, description, tag and link from 1 to 10 - every rule, its threshold, why it matters and the research behind it."
+        subtitle="How ViewForge rates every title, thumbnail, description, tag and link from 1 to 10 - every rule, its threshold, why it matters and the research behind it."
         actions={<Badge icon={<BookOpenText />}>Scoring v{d.version}</Badge>}
       />
 

@@ -6,12 +6,12 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
 ## 1.5.0 - 2026-11-03
 
-- **Creator app** (creator → Performance → Reports): one page for the creator that looks like an app on a phone and on a PC. It has four tabs: **Home** (views, CTR and watch time of the last 28 days against the 28 days before, a chart, the Kleos score), **Alerts** (CTR alerts and each change that you published, for example "We changed: Description", with its result), **Changes** (the text before and after, with CTR and views before and after) and **Videos**. It follows the agreement: an alert outside the agreement stays inside the agency. Open it, or use **Download the creator app to send** and send the file with Viber or e-mail. This is a file, so it does not update itself and it sends no phone notifications.
+- **Creator app** (creator → Performance → Reports): one page for the creator that looks like an app on a phone and on a PC. It has four tabs: **Home** (views, CTR and watch time of the last 28 days against the 28 days before, a chart, the ViewForge score), **Alerts** (CTR alerts and each change that you published, for example "We changed: Description", with its result), **Changes** (the text before and after, with CTR and views before and after) and **Videos**. It follows the agreement: an alert outside the agreement stays inside the agency. Open it, or use **Download the creator app to send** and send the file with Viber or e-mail. This is a file, so it does not update itself and it sends no phone notifications.
 - **Old videos to revive** (Needs attention → Old videos): videos at least 60 days old, with at least 500 impressions in 28 days and a CTR at most 85% of the channel's usual CTR. The largest possible win comes first, with an estimate of the extra clicks. The action follows the agreement: **New title and thumbnail**, or a ready message for the creator. A video with a new title or thumbnail in the last 28 days is skipped, because that change is still measured.
 - **Monthly results report** (creator → Performance → Reports): what you changed, with CTR and views before and after each change, the verdict, the most viewed videos and what comes next. Greek for Greek channels. It shows bad results too, and it says that CTR and views also depend on other things.
 - **Media kit for sponsors** (creator → Performance → Reports, Greek or English): subscribers, views, average views per video and per Short, CTR, average view, engagement, and the age, gender and country of the viewers, all from the channel's own data. Give it to a sponsor only with the creator's OK.
 - **Where viewers leave** (video page, connected channels): the retention curve, the opening, and the moments where viewers leave or rewatch, each with a link to that second of the video.
-- **Retention review with AI**: Kleos reads the captions at those moments and says what probably happens there and what to change in the next video. **Copy for the creator** gives a ready text. AI Hub → Routing: choose its model.
+- **Retention review with AI**: ViewForge reads the captions at those moments and says what probably happens there and what to change in the next video. **Copy for the creator** gives a ready text. AI Hub → Routing: choose its model.
   - This review sends the retention facts of that one video and the words at those moments to your AI, so tell your creators. The privacy page now says this. A channel that does not want it: do not start the review.
 - **PDF export** with Edge or Chrome of your computer. Without one, the print dialog opens.
 - **Make Shorts** (video page): opens the Shorts form with that video selected.
@@ -25,15 +25,15 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
   - Alerts need at least 300 impressions in 7 days, so small numbers give no false alarms. Each channel is compared only with itself. Shorts are skipped.
   - **Done** checks the video again after 14 days; **Dismiss** hides it for 30 days.
 - **Agreement per creator** (creator page → the agreement button): what your agency may change. Presets: tags only; tags + description; tags + description + thumbnail CTR info; tags + description + thumbnail; everything. Or choose the fields yourself.
-  - Kleos refuses to publish a field outside the agreement, and the 1-click check moves only the allowed fields.
+  - ViewForge refuses to publish a field outside the agreement, and the 1-click check moves only the allowed fields.
   - The alert action follows it: **Improve the thumbnail** and **Prepare an A/B test** when you may change thumbnails, or a ready **message for the creator** with the CTR numbers (Greek or English) when the creator changes them.
 - **Tag search ranks** (video → Tags): the position of the video in the YouTube search for each of its first 5 tags, with the change since the last check. Connected channels are checked every day (the 10 newest videos); **Check now** checks one video at once.
 
 ## 1.3.8 - 2026-10-31
 
 - **1-click check** (video page → AI co-pilot, at the top): one click gives 3 titles and 3 complete descriptions (with the correct links) and a tag set, each scored with the rubric. Select one title and one description, then click **Use selected**, and publish with the bar at the bottom.
-- **Kleos learns your taste**: every title and description that you publish or mark as applied from an AI answer is a pick, and the other options are what you passed over. Kleos adds your picks to the AI prompts (titles, description, full, 1-click check), and it pre-selects the option most like your usual pick ("Your usual pick"). With few picks for a channel, it also uses your picks on other channels.
-- **Select the starting image** in **Improve with AI**: your uploads of this session, the live thumbnail or a generated image. Before, Kleos could start from the last generated image instead of your upload.
+- **ViewForge learns your taste**: every title and description that you publish or mark as applied from an AI answer is a pick, and the other options are what you passed over. ViewForge adds your picks to the AI prompts (titles, description, full, 1-click check), and it pre-selects the option most like your usual pick ("Your usual pick"). With few picks for a channel, it also uses your picks on other channels.
+- **Select the starting image** in **Improve with AI**: your uploads of this session, the live thumbnail or a generated image. Before, ViewForge could start from the last generated image instead of your upload.
 - An old saved image model that no longer exists (GPT Image 1, DALL-E) now uses the current default, GPT Image 2.5.
 - AI Hub → Routing: choose the default model of the 1-click check.
 
@@ -41,7 +41,7 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
 - **Improve with AI keeps your picture** (new default mode **Keep my image (colors + text)**):
   - The generator keeps every person, face, object, the layout and the background exactly as they are. It only corrects the colors, contrast, brightness and sharpness where it helps, and adds your text over a calm area, never over a face.
-  - Kleos reads what the video is from its title and fills in the text: for example **HIGHLIGHTS** for a highlights video. Other labels: BEST MOMENTS, TOP 10, REVIEW, HOW TO, REACTION, CHALLENGE, FINAL.
+  - ViewForge reads what the video is from its title and fills in the text: for example **HIGHLIGHTS** for a highlights video. Other labels: BEST MOMENTS, TOP 10, REVIEW, HOW TO, REACTION, CHALLENGE, FINAL.
   - **Ask the AI what to change** suggests only light color fixes in this mode, and a bold label that says what the video is.
   - GPT Image 1 keeps faces and details closer with high input fidelity. Codex edits the image instead of creating a new one.
 - **Redesign from my image** is the old behavior, for a new design based on your picture.
@@ -53,30 +53,30 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
   - **Ask the AI what to change**: a vision model reviews *your* image, not the live thumbnail, and fills in the edit, the text and the text style.
   - Add 1-4 words of text with the AI suggestions as one-click chips.
 - **The thumbnail is always the current one:**
-  - After you publish a thumbnail, Kleos shows it, measures it and scores it again at once. Before, it kept the old picture, because YouTube delivers the old image for up to 2 hours.
-  - When you change a thumbnail in YouTube Studio, a re-audit, "Refresh from YouTube" or an AI request now detects it and uses the new picture. Before, Kleos kept the old picture for up to 24 hours.
+  - After you publish a thumbnail, ViewForge shows it, measures it and scores it again at once. Before, it kept the old picture, because YouTube delivers the old image for up to 2 hours.
+  - When you change a thumbnail in YouTube Studio, a re-audit, "Refresh from YouTube" or an AI request now detects it and uses the new picture. Before, ViewForge kept the old picture for up to 24 hours.
   - The thumbnail on the video page changes at once. You do not need to open the video again.
 - After you publish a new title, description or tags, the video page shows them and the new score at once. This also works for unlisted and private videos.
 
 ## 1.3.5 - 2026-10-30
 
 - **Invite a creator** (Settings → Publishing): creators connect their channel from their own phone or PC.
-  - Kleos writes a short message with a link, in Greek or English. Send it with Viber, WhatsApp or e-mail.
+  - ViewForge writes a short message with a link, in Greek or English. Send it with Viber, WhatsApp or e-mail.
   - The creator opens the link, signs in with Google, selects the channel and allows access. The page shows a code, and the creator sends it back. Paste it with **Paste a code**.
-  - The code is safe to send by chat: it works only together with a secret that stays in your Kleos.
+  - The code is safe to send by chat: it works only together with a secret that stays in your ViewForge.
   - Open invites show under the connected channels. You can cancel them there.
 - New public pages for the Google app: a home page and a privacy policy (grmortis-create.github.io/kleos-studio-site). Settings → Publishing shows what to fill in on the Google Branding page so that you can publish the app.
 
 ## 1.3.4 - 2026-10-30
 
-- **Update fix**: an update no longer fails with "cannot replace the program … Access is denied". When an old copy of Kleos still uses the old program file, the update moves the program to a free name, and Kleos deletes the old files later.
+- **Update fix**: an update no longer fails with "cannot replace the program … Access is denied". When an old copy of ViewForge still uses the old program file, the update moves the program to a free name, and ViewForge deletes the old files later.
 - **One studio per data folder**: a second start (for example a second double-click) now opens the running studio in the browser. Before, it started a second copy that kept the old program file in use.
-- **Automatic updates no longer wait for hours**: when a job runs (for example a scheduled audit), Kleos tries again after 3 minutes, not after one hour. After a failed install, it tries again after 15 minutes.
+- **Automatic updates no longer wait for hours**: when a job runs (for example a scheduled audit), ViewForge tries again after 3 minutes, not after one hour. After a failed install, it tries again after 15 minutes.
 
 ## 1.3.3 - 2026-10-30
 
 - **Text in the image** (Thumbnail lab → Generate candidates):
-  - Type 1-4 words. The generator writes them into the thumbnail, big and bold, in the style that you select. Kleos gives the exact text and style to GPT Image, Codex or Nano Banana.
+  - Type 1-4 words. The generator writes them into the thumbnail, big and bold, in the style that you select. ViewForge gives the exact text and style to GPT Image, Codex or Nano Banana.
   - **AI art direction** now finds the type of video (highlights, tutorial, review, reaction ...) and designs for it. It suggests 4 texts from the title, the description and the current thumbnail, with a reason for each, and a text style. For example, highlights get heavy bold italic text with a thick outline and a glow.
   - One click puts a suggested text into the generator. "Use this prompt and text" fills in both.
 - Every image request now asks for a thumbnail that viewers want to click: one clear subject, strong emotion or result, bold contrast, true to the video.
@@ -87,14 +87,14 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
 - **Codex image generator**: make thumbnails with the image tool of the Codex CLI and your ChatGPT plan. No API key and no cost per image.
   - Install the Codex CLI (`npm i -g @openai/codex`) and run `codex login` one time on the PC. Then select **Codex image (ChatGPT plan)** in the Thumbnail lab.
   - Codex makes one image at a time, about 1-2 minutes each. It can use the current thumbnail as a reference.
-  - AI Hub → Image & video shows its status. Kleos tells you when Codex is not installed or not signed in.
+  - AI Hub → Image & video shows its status. ViewForge tells you when Codex is not installed or not signed in.
 
 ## 1.3.1 - 2026-10-30
 
 - **Fix a video before it goes public** (Creators → **Fix before publishing**, or Ctrl+K):
-  - Paste the link of an unlisted video. Kleos opens it in the optimizer and scores the title, thumbnail, description, tags and links. No sign-in is needed for this.
+  - Paste the link of an unlisted video. ViewForge opens it in the optimizer and scores the title, thumbnail, description, tags and links. No sign-in is needed for this.
   - With a connected channel, the **From my connected channels** tab lists its unlisted, private and scheduled uploads.
-  - Publish the fixes while the video is still unlisted, then use **Make public**: public now, or schedule a date and time. Kleos keeps the other settings of the video (embedding, license, made for kids).
+  - Publish the fixes while the video is still unlisted, then use **Make public**: public now, or schedule a date and time. ViewForge keeps the other settings of the video (embedding, license, made for kids).
 - The optimizer shows an **Unlisted**, **Private** or **Scheduled** badge on videos that are not public yet.
 
 ## 1.3.0 - 2026-10-29
@@ -118,7 +118,7 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
 ## 1.2.2 - 2026-10-29
 
-- **Groq fix**: Kleos tasks now fit Groq's free plan (8,000 tokens per minute per model). Before, long tasks such as the full rewrite were refused.
+- **Groq fix**: ViewForge tasks now fit Groq's free plan (8,000 tokens per minute per model). Before, long tasks such as the full rewrite were refused.
 - GPT-OSS on Groq thinks at "low" effort by default, so the answer is not cut off. Set another level with the `effort` setting of the Groq card.
 
 ## 1.2.1 - 2026-10-28
@@ -132,8 +132,8 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
 ## 1.2.0 - 2026-10-28
 
-- **Real YouTube data**: for a channel that its owner connects in **Settings → Publishing**, Kleos reads impressions, click-through rate, views, watch time, average view % and subscribers every day (YouTube Analytics and Reporting APIs).
-- New **Performance** tab on each creator page: the real numbers with charts, Kleos thumbnail score against real click-through rate, and a table per video.
+- **Real YouTube data**: for a channel that its owner connects in **Settings → Publishing**, ViewForge reads impressions, click-through rate, views, watch time, average view % and subscribers every day (YouTube Analytics and Reporting APIs).
+- New **Performance** tab on each creator page: the real numbers with charts, ViewForge thumbnail score against real click-through rate, and a table per video.
 - **Results of applied changes**: every new title, thumbnail, description or tags is measured after 7 and 28 days against the days before it. The verdict is "Improved", "Worse" or "No clear change", and it needs a 95% significant difference.
 - A **Real performance** card in the video optimizer.
 - **Instagram & TikTok** tab on each creator page: a researched 1-10 rubric for the profile, bio, links, captions, hashtags, format, posting rhythm, engagement and cross-platform consistency. Each fix shows its official source.
@@ -144,11 +144,11 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
 ## 1.1.0 - 2026-10-28
 
-- **Built-in clip engine**: Kleos now makes Shorts by itself. Open **Shorts clips** (or **Settings → Services**) and click **Install the clip engine**. The install is one time, about 1.5–2 GB, and takes a few minutes.
+- **Built-in clip engine**: ViewForge now makes Shorts by itself. Open **Shorts clips** (or **Settings → Services**) and click **Install the clip engine**. The install is one time, about 1.5–2 GB, and takes a few minutes.
 - The engine downloads a long video, writes a transcript, lets your AI from the AI hub pick the strongest moments, frames faces for 9:16 and burns in captions.
 - No extra AI keys: the engine uses the providers of the AI hub (also the Claude, Codex and Gemini CLIs). Set the model in **AI hub → Routing → Clip planner**.
 - Optional NVIDIA GPU support for faster speech recognition.
-- The engine comes with every Kleos update and starts and stops with Kleos.
+- The engine comes with every ViewForge update and starts and stops with ViewForge.
 - **Settings → Services → Which clip engine makes the Shorts**: Auto, Built-in or External. Clips you made with YouTube Automation Studio stay available.
 - Clips from long videos now show their real start time in the video.
 
@@ -157,7 +157,7 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
 - **What's new**: after an update, the studio shows this list of changes one time.
 - **Version in the sidebar**: click it to open "What's new" again.
 - **Reload prompt**: an open browser tab shows "Reload" when the studio was updated in the background.
-- **Activity log**: automatic updates are written to the activity feed ("Updated Kleos Studio automatically").
+- **Activity log**: automatic updates are written to the activity feed ("Updated ViewForge automatically").
 - The studio checks for updates every hour (before: every 6 hours).
 - Release notes on GitHub now come from this changelog.
 
@@ -179,5 +179,5 @@ its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
 ## 1.0.0 - 2026-10-27
 
-- First release of Kleos Studio: audits with 1-10 scores for titles, thumbnails, descriptions, tags and links.
+- First release of ViewForge: audits with 1-10 scores for titles, thumbnails, descriptions, tags and links.
 - Creator profiles, Greek Radar, leads, AI hub (API and CLI), arena, client briefs, creative lab and Shorts clips.

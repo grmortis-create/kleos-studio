@@ -198,7 +198,7 @@ export function RetentionPanel() {
           open={ask}
           onOpenChange={setAsk}
           title="Send this to your AI?"
-          description="Kleos sends the title, the retention facts above and the words spoken at those moments to the AI that you selected for this task. It sends no other Analytics data and no tokens. Do this only with the creator's OK."
+          description="ViewForge sends the title, the retention facts above and the words spoken at those moments to the AI that you selected for this task. It sends no other Analytics data and no tokens. Do this only with the creator's OK."
           confirmLabel="Start the review"
           loading={review.isPending}
           onConfirm={() => review.mutate()}

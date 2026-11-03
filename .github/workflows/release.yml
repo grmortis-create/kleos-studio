@@ -1,5 +1,5 @@
 # Push a version tag (scripts/release.ps1 does it) and this workflow builds
-# Kleos Studio for every platform and publishes a GitHub Release. Running
+# ViewForge for every platform and publishes a GitHub Release. Running
 # studios find the release and update themselves (Settings -> Updates).
 name: Release
 on:
@@ -50,7 +50,7 @@ jobs:
           # Notes = the "## <version>" section of CHANGELOG.md (else GitHub's generated notes).
           awk -v v="${GITHUB_REF_NAME#v}" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md || true
           if [ -s notes.md ]; then
-            gh release create "$GITHUB_REF_NAME" out/* --title "Kleos Studio $GITHUB_REF_NAME" --notes-file notes.md
+            gh release create "$GITHUB_REF_NAME" out/* --title "ViewForge $GITHUB_REF_NAME" --notes-file notes.md
           else
-            gh release create "$GITHUB_REF_NAME" out/* --title "Kleos Studio $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" out/* --title "ViewForge $GITHUB_REF_NAME" --generate-notes
           fi

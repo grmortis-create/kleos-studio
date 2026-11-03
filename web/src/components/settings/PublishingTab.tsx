@@ -14,7 +14,7 @@ import { PrepublishDialog } from '@/components/PrepublishDialog'
 import { InviteDialog } from './InviteDialog'
 import { Callout, Code, ExtLink, FormCard, SaveBar, SettingsSection, Steps, useIsAdmin, useSettingsForm } from './shared'
 
-/** Public pages of Kleos Studio (GitHub Pages, site/ in the repository). */
+/** Public pages of ViewForge (GitHub Pages, site/ in the repository). */
 const SITE = 'https://grmortis-create.github.io/kleos-studio-site'
 
 function Banner() {
@@ -77,7 +77,7 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
         <div>
           <div className="text-[14px] font-semibold text-fg">Connected channels</div>
           <div className="text-[12.5px] text-fg-3">
-            The channel owner signs in with Google once. Kleos can then publish fixes, change the visibility (unlisted → public, schedule), and it reads
+            The channel owner signs in with Google once. ViewForge can then publish fixes, change the visibility (unlisted → public, schedule), and it reads
             the channel's real data (impressions, click-through rate, views, watch time) every day.
           </div>
         </div>
@@ -130,7 +130,7 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
                   </span>
                 </Tooltip>
               ) : (
-                <Tooltip content="Connected before Kleos asked for analytics. Connect it again (same button) to read impressions, click-through rate and watch time.">
+                <Tooltip content="Connected before ViewForge asked for analytics. Connect it again (same button) to read impressions, click-through rate and watch time.">
                   <span>
                     <Button size="xs" variant="secondary" disabled={!canConnect} onClick={() => (window.location.href = api.ytConnectUrl())}>
                       Add real data
@@ -300,7 +300,7 @@ export function PublishingTab() {
                 </>,
                 <>
                   On the <ExtLink href="https://console.cloud.google.com/auth/branding">Branding</ExtLink> page fill in the two public pages of
-                  Kleos Studio, add the authorized domain and save (do not upload a logo: a logo needs a full Google review):
+                  ViewForge, add the authorized domain and save (do not upload a logo: a logo needs a full Google review):
                   <div className="mt-2 space-y-1.5">
                     {[
                       ['Application home page', SITE + '/'],

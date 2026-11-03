@@ -49,7 +49,7 @@ function Banner() {
         </IconButton>
       }
     >
-      {connected ? 'Kleos can now read public Instagram Business and Creator accounts by username (Social tab → Look up).' : error}
+      {connected ? 'ViewForge can now read public Instagram Business and Creator accounts by username (Social tab → Look up).' : error}
     </Callout>
   )
 }
@@ -201,7 +201,7 @@ export function SocialSettingsCard() {
       <Card>
         <CardHeader
           title="Instagram & TikTok apps"
-          subtitle="Your own developer apps let creators connect their accounts. Imports and manual entry work without them. Full guide: docs/SOCIAL.md in the Kleos folder."
+          subtitle="Your own developer apps let creators connect their accounts. Imports and manual entry work without them. Full guide: docs/SOCIAL.md in the ViewForge folder."
           icon={<Plug className="size-4" />}
           actions={
             <Button variant="primary" size="sm" disabled={!dirty || !admin || relayInvalid} loading={save.isPending} onClick={() => save.mutate()}>
@@ -228,7 +228,7 @@ export function SocialSettingsCard() {
             </Field>
             <p className="text-[12px] text-fg-3">
               The relay is a static page with no dependencies: it only forwards the sign-in to <Code>127.0.0.1</Code> or <Code>localhost</Code> on this
-              computer, and Kleos checks the signed state.
+              computer, and ViewForge checks the signed state.
             </p>
           </section>
 

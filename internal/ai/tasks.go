@@ -671,7 +671,7 @@ func guardDescription(in TaskInput, desc, rationale string, allowed map[string]b
 	}
 	text = collapseBlankLines(strings.TrimSpace(text))
 	if len(notes) > 0 {
-		rationale = strings.TrimSpace(rationale + " [Kleos: " + strings.Join(notes, "; ") + "]")
+		rationale = strings.TrimSpace(rationale + " [ViewForge: " + strings.Join(notes, "; ") + "]")
 	}
 	return text, rationale
 }

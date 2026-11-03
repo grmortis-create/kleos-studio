@@ -70,7 +70,7 @@ function Workspace() {
   const nav = useNavigate()
 
   useEffect(() => {
-    document.title = `${video.title || 'Video'} · Optimizer · Kleos Studio`
+    document.title = `${video.title || 'Video'} · Optimizer · ViewForge`
   }, [video.title])
 
   // [ / ] = previous / next video, 1-5 = element tabs (not while typing)

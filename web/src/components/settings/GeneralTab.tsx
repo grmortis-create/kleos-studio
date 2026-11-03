@@ -62,7 +62,7 @@ export function GeneralTab() {
         <FormCard>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Agency name">
-              <Input icon={<Building2 />} value={d.agencyName} onChange={(e) => f.set({ agencyName: e.target.value })} placeholder="Kleos Studio" disabled={!admin} />
+              <Input icon={<Building2 />} value={d.agencyName} onChange={(e) => f.set({ agencyName: e.target.value })} placeholder="ViewForge" disabled={!admin} />
             </Field>
             <Field label="Sender" hint="The person who signs outreach.">
               <Input icon={<User />} value={d.agencySender} onChange={(e) => f.set({ agencySender: e.target.value })} placeholder="Μαρία Παπαδοπούλου" disabled={!admin} />

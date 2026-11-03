@@ -13,7 +13,7 @@ import (
 
 // Context is what the rubric knows beyond the account itself.
 type Context struct {
-	Creator *model.Creator      // the Kleos creator (YouTube channel); may be nil
+	Creator *model.Creator      // the ViewForge creator (YouTube channel); may be nil
 	Topics  []string            // topic keywords: YouTube channel keywords, category, top title terms
 	Others  map[string]*Account // the creator's accounts on the other platforms
 	Now     time.Time

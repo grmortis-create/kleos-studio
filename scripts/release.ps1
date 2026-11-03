@@ -1,4 +1,4 @@
-# Publishes a new version of Kleos Studio.
+# Publishes a new version of ViewForge.
 #
 #   scripts\release.ps1 1.1.0
 #
@@ -23,7 +23,7 @@ if (-not (Select-String -Path CHANGELOG.md -Pattern "^## v?$([regex]::Escape($Ve
 Set-Content -Path VERSION -Value $Version -NoNewline -Encoding ascii
 git add VERSION
 git commit -m "Release v$Version"
-git tag -a "v$Version" -m "Kleos Studio v$Version"
+git tag -a "v$Version" -m "ViewForge v$Version"
 git push
 git push origin "v$Version"
 

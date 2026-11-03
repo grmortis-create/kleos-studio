@@ -32,4 +32,4 @@ if [ "${1:-}" = "--all" ]; then
   build darwin amd64 dist/kleos-macos-amd64
   build linux amd64 dist/kleos-linux-amd64
 fi
-echo "==> Built Kleos Studio $VERSION into dist/"
+echo "==> Built ViewForge $VERSION into dist/"

@@ -155,7 +155,7 @@ func (s *Server) exportCreators(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="kleos-creators.csv"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="viewforge-creators.csv"`)
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
 	cw := csv.NewWriter(w)
 	_ = cw.Write([]string{"Name", "Handle", "Channel URL", "Subscribers", "Videos", "Niche", "Status", "Greek %", "Opportunity",

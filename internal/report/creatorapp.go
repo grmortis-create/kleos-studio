@@ -37,7 +37,7 @@ var appLabels = map[string]map[string]string{
 		"home": "Home", "alerts": "Alerts", "changes": "Changes", "videos": "Videos",
 		"until": "Data until %s", "period": "Last 28 days, against the 28 days before",
 		"views": "Views", "impressions": "Impressions", "ctr": "Thumbnail CTR", "watch": "Watch hours", "avg": "Average view", "subs": "Net new subscribers",
-		"chart": "Views per day", "score": "Kleos score", "score_hint": "How well the titles, thumbnails, descriptions, tags and links are optimized (1-10).",
+		"chart": "Views per day", "score": "ViewForge score", "score_hint": "How well the titles, thumbnails, descriptions, tags and links are optimized (1-10).",
 		"title": "Title", "description": "Description", "tags": "Tags", "thumbnail": "Thumbnail", "links": "Links",
 		"latest": "Latest", "seeAll": "See all", "noAlerts": "Nothing new. We let you know here when something needs attention.",
 		"noChanges": "No changes yet. Each change that we publish on your channel appears here, with its result.",
@@ -53,7 +53,7 @@ var appLabels = map[string]map[string]string{
 		"home": "Αρχική", "alerts": "Ειδοποιήσεις", "changes": "Αλλαγές", "videos": "Βίντεο",
 		"until": "Δεδομένα μέχρι %s", "period": "Τελευταίες 28 ημέρες, σε σχέση με τις 28 προηγούμενες",
 		"views": "Προβολές", "impressions": "Εμφανίσεις", "ctr": "CTR thumbnail", "watch": "Ώρες προβολής", "avg": "Μέση προβολή", "subs": "Καθαροί νέοι συνδρομητές",
-		"chart": "Προβολές ανά ημέρα", "score": "Βαθμός Kleos", "score_hint": "Πόσο καλά είναι οι τίτλοι, τα thumbnails, οι περιγραφές, τα tags και τα links (1-10).",
+		"chart": "Προβολές ανά ημέρα", "score": "Βαθμός ViewForge", "score_hint": "Πόσο καλά είναι οι τίτλοι, τα thumbnails, οι περιγραφές, τα tags και τα links (1-10).",
 		"title": "Τίτλος", "description": "Περιγραφή", "tags": "Tags", "thumbnail": "Thumbnail", "links": "Links",
 		"latest": "Τελευταία", "seeAll": "Όλα", "noAlerts": "Τίποτα νέο. Θα το δεις εδώ όταν κάτι θέλει προσοχή.",
 		"noChanges": "Καμία αλλαγή ακόμα. Κάθε αλλαγή που δημοσιεύουμε στο κανάλι σου εμφανίζεται εδώ, με το αποτέλεσμά της.",
@@ -413,7 +413,7 @@ footer{max-width:860px;margin:6px auto 0;padding:0 16px 14px;font-size:11.5px;co
 var appTpl = template.Must(template.New("app").Parse(`<!doctype html>
 <html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#7c5cff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="referrer" content="no-referrer">
-<title>{{.C.Title}} · Kleos</title><style>` + appCSS + `</style></head><body>
+<title>{{.C.Title}} · ViewForge</title><style>` + appCSS + `</style></head><body>
 <input class="tab" type="radio" name="tab" id="t-home" checked><input class="tab" type="radio" name="tab" id="t-alerts"><input class="tab" type="radio" name="tab" id="t-changes"><input class="tab" type="radio" name="tab" id="t-videos">
 <header class="top">{{if .C.AvatarURL}}<img src="{{.C.AvatarURL}}" alt="">{{end}}<div><h1>{{.C.Title}}</h1><div class="sub">{{.Until}}</div></div></header>
 <nav class="tabs">

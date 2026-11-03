@@ -12,7 +12,7 @@ import (
 func TestRunningInstance(t *testing.T) {
 	const otherPID = 999999
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "app": "Kleos Studio", "pid": otherPID})
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "app": "ViewForge", "pid": otherPID})
 	}))
 	defer srv.Close()
 	path := filepath.Join(t.TempDir(), "kleos.pid")

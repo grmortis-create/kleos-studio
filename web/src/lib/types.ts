@@ -606,7 +606,7 @@ export interface Clip {
   file?: string
   url?: string
   thumbUrl?: string
-  /** Kleos viral-potential rating (built-in engine clips). */
+  /** ViewForge viral-potential rating (built-in engine clips). */
   rating?: ClipRating
 }
 
@@ -640,7 +640,7 @@ export interface ClipsStatus {
   engineVersion?: string
 }
 
-/** The clip engine inside Kleos (internal/clipengine.Status). */
+/** The clip engine inside ViewForge (internal/clipengine.Status). */
 export interface ClipEngineStatus {
   supported: boolean
   installed: boolean

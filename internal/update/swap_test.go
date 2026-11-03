@@ -98,7 +98,7 @@ func TestSwapFailsWithClearMessage(t *testing.T) {
 	exe := filepath.Join(dir, "missing.exe") // nothing to rename
 	write(t, exe+".new", "v2")
 	err := swap(context.Background(), exe, exe+".new")
-	if err == nil || !strings.Contains(err.Error(), "Close every other copy of Kleos Studio") {
+	if err == nil || !strings.Contains(err.Error(), "Close every other copy of ViewForge") {
 		t.Fatalf("err = %v", err)
 	}
 }

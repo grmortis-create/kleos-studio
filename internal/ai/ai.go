@@ -1,4 +1,4 @@
-// Package ai connects Kleos Studio to text LLMs - through their HTTP APIs
+// Package ai connects ViewForge to text LLMs - through their HTTP APIs
 // (Anthropic Claude, OpenAI, DeepSeek, Google Gemini, OpenRouter, Ollama,
 // any OpenAI-compatible server) and through their local CLIs (Claude Code,
 // OpenAI Codex, Gemini CLI) - and runs the optimization tasks.
@@ -783,7 +783,7 @@ func (m *Manager) oai(id string, cfg providerConfig) *oaiClient {
 		maxRetries: 3, baseBackoff: time.Second, timeout: 120 * time.Second,
 	}
 	if id == ProviderOpenRouter {
-		c.headers = map[string]string{"X-Title": "Kleos Studio", "HTTP-Referer": "https://github.com/kleos-studio"}
+		c.headers = map[string]string{"X-Title": "ViewForge", "HTTP-Referer": "https://github.com/kleos-studio"}
 	}
 	if id == ProviderOllama {
 		c.timeout = 300 * time.Second // local models can be slow on CPU

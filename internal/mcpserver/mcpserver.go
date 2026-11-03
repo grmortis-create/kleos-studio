@@ -1,4 +1,4 @@
-// Package mcpserver exposes Kleos Studio to AI agents (Claude Code, Codex,
+// Package mcpserver exposes ViewForge to AI agents (Claude Code, Codex,
 // Claude Desktop, Gemini CLI, ...) through the Model Context Protocol over
 // stdio. Every tool calls the running studio's REST API, so the agent sees the
 // same data as the team and its suggestions appear in the UI for review.
@@ -44,7 +44,7 @@ func (c *client) do(ctx context.Context, method, path string, body any) (json.Ra
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("cannot reach Kleos Studio at %s (is it running?): %w", c.base, err)
+		return nil, fmt.Errorf("cannot reach ViewForge at %s (is it running?): %w", c.base, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
@@ -108,15 +108,15 @@ type (
 		Limit   int    `json:"limit,omitempty" jsonschema:"max results (default 30)"`
 	}
 	creatorID struct {
-		CreatorID int64 `json:"creatorId" jsonschema:"Kleos creator id (from list_creators)"`
+		CreatorID int64 `json:"creatorId" jsonschema:"ViewForge creator id (from list_creators)"`
 	}
 	auditArgs struct {
-		CreatorID int64  `json:"creatorId" jsonschema:"Kleos creator id (from list_creators)"`
+		CreatorID int64  `json:"creatorId" jsonschema:"ViewForge creator id (from list_creators)"`
 		MaxVideos int    `json:"maxVideos,omitempty" jsonschema:"uploads to read (default: the creator's last choice, else the studio setting)"`
 		Content   string `json:"content,omitempty" jsonschema:"videos (long-form only), shorts (Shorts only) or both; default: the creator's last choice"`
 	}
 	listVideos struct {
-		CreatorID int64  `json:"creatorId" jsonschema:"Kleos creator id"`
+		CreatorID int64  `json:"creatorId" jsonschema:"ViewForge creator id"`
 		Sort      string `json:"sort,omitempty" jsonschema:"newest (default), score (worst first), -score, -views"`
 		Limit     int    `json:"limit,omitempty" jsonschema:"max videos (default 30)"`
 	}
@@ -175,7 +175,7 @@ type (
 	}
 )
 
-const instructions = `Kleos Studio is a YouTube optimization studio for an agency that works with Greek creators.
+const instructions = `ViewForge is a YouTube optimization studio for an agency that works with Greek creators.
 Every video element (title, thumbnail, description, tags, links) is rated 1-10 by a research-based rubric.
 Typical flow: list_creators -> get_creator (top issues) -> list_videos sort=score -> get_video_audit (failing checks with fixes)
 -> draft improvements -> score_draft to measure them against the rubric (iterate until the score is clearly higher)
@@ -185,7 +185,7 @@ Never invent facts, links or timestamps that are not in the data.`
 // Run serves MCP over stdio until ctx is done.
 func Run(ctx context.Context, baseURL, token, version string) error {
 	c := &client{base: strings.TrimRight(baseURL, "/"), token: token, http: &http.Client{Timeout: 120 * time.Second}}
-	s := mcp.NewServer(&mcp.Implementation{Name: "kleos-studio", Title: "Kleos Studio", Version: version},
+	s := mcp.NewServer(&mcp.Implementation{Name: "kleos-studio", Title: "ViewForge", Version: version},
 		&mcp.ServerOptions{Instructions: instructions})
 
 	get := func(path string) func(ctx context.Context) (*mcp.CallToolResult, any, error) {

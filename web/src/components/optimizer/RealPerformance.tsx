@@ -38,7 +38,7 @@ export function RealPerformance() {
     <Card>
       <CardHeader
         title="Real performance"
-        subtitle={`YouTube Analytics through ${date(d.lastDay)}. These are YouTube's numbers; the scores above are Kleos's.`}
+        subtitle={`YouTube Analytics through ${date(d.lastDay)}. These are YouTube's numbers; the scores above are ViewForge's.`}
         icon={<LineChartIcon className="size-4" />}
       />
       <CardBody className="space-y-4">

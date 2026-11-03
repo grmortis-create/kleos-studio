@@ -344,7 +344,7 @@ export function GeneratorCard({
               )}
             </span>
           }
-          hint="Describe the picture only. Put the words in “Text in the image” below: Kleos adds them with an exact instruction."
+          hint="Describe the picture only. Put the words in “Text in the image” below: ViewForge adds them with an exact instruction."
         >
           <Textarea
             rows={6}

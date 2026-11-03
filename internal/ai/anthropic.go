@@ -24,7 +24,7 @@ var ErrRefused = errors.New("ai: the model declined the request")
 const anthropicTimeout = 180 * time.Second
 
 // anthropicClient builds an SDK client that ignores environment credentials
-// (ANTHROPIC_API_KEY, profiles ...) so only the key stored in Kleos is used.
+// (ANTHROPIC_API_KEY, profiles ...) so only the key stored in ViewForge is used.
 func (m *Manager) anthropicClient(key, baseURL string) anthropic.Client {
 	if baseURL == "" {
 		baseURL = specs[ProviderAnthropic].BaseURL

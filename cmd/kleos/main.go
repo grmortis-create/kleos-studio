@@ -1,4 +1,4 @@
-// Command kleos runs Kleos Studio.
+// Command kleos runs ViewForge.
 //
 //	kleos                      start the studio (opens the browser)
 //	kleos serve [flags]        start the studio
@@ -52,7 +52,7 @@ func main() {
 	case "user":
 		err = user(ctx, args)
 	case "version", "--version", "-v":
-		fmt.Println("Kleos Studio", version)
+		fmt.Println("ViewForge", version)
 	case "help", "--help", "-h":
 		usage()
 	default:
@@ -67,7 +67,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Print(`Kleos Studio - YouTube optimization studio
+	fmt.Print(`ViewForge - YouTube optimization studio
 
 Usage:
   kleos [serve] [--port 7654] [--host 127.0.0.1] [--data DIR] [--no-browser]

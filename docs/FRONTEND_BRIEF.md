@@ -1,4 +1,4 @@
-# Frontend brief - Kleos Studio UI
+# Frontend brief - ViewForge UI
 
 Read `docs/AGENT_BRIEF.md` first (rules for parallel work). Several agents build
 pages at the same time. **Edit only the files you own.** Shared files are

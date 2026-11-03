@@ -1,4 +1,4 @@
-// Package api is the REST + SSE API of Kleos Studio and serves the web UI.
+// Package api is the REST + SSE API of ViewForge and serves the web UI.
 package api
 
 import (
@@ -322,9 +322,9 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request) {
 func (s *Server) serveWeb(w http.ResponseWriter, r *http.Request) {
 	if s.Web == nil {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>Kleos Studio</title>
+		fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>ViewForge</title>
 <body style="font-family:system-ui;background:#0c0c0e;color:#eee;padding:40px">
-<h1>Kleos Studio API is running</h1><p>The web UI is not built into this binary. Run <code>npm run dev</code> in <code>web/</code> (development) or build with <code>scripts/build</code>.</p></body>`)
+<h1>ViewForge API is running</h1><p>The web UI is not built into this binary. Run <code>npm run dev</code> in <code>web/</code> (development) or build with <code>scripts/build</code>.</p></body>`)
 		return
 	}
 	p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")

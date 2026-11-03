@@ -13,8 +13,8 @@ import (
 	"kleos/internal/youtube"
 )
 
-// Real performance data from the owner's YouTube Analytics. Kleos scores are
-// Kleos's own; the numbers below are YouTube's, for one channel at a time.
+// Real performance data from the owner's YouTube Analytics. ViewForge scores are
+// ViewForge's own; the numbers below are YouTube's, for one channel at a time.
 
 func (s *Server) syncer() *insights.Syncer {
 	return &insights.Syncer{Store: s.Store, Settings: s.Settings}

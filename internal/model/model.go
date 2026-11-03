@@ -1,4 +1,4 @@
-// Package model holds the shared data shapes of Kleos Studio.
+// Package model holds the shared data shapes of ViewForge.
 //
 // Every package (store, api, scoring, youtube, analysis, ai, creative) speaks
 // these types, and the web UI mirrors them in web/src/lib/types.ts. Treat this
@@ -847,7 +847,7 @@ type TagRank struct {
 }
 
 // VideoDay is the real performance of one video on one day, read from the
-// owner's YouTube Analytics (nil = not reported). Kleos never mixes the data
+// owner's YouTube Analytics (nil = not reported). ViewForge never mixes the data
 // of different channels.
 type VideoDay struct {
 	VideoID           string   `json:"videoId"`
@@ -925,7 +925,7 @@ type Clip struct {
 	File        string   `json:"file,omitempty"`
 	URL         string   `json:"url,omitempty"`
 	ThumbURL    string   `json:"thumbUrl,omitempty"`
-	// Rating is the Kleos viral-potential rating (internal/shorts).
+	// Rating is the ViewForge viral-potential rating (internal/shorts).
 	Rating *ClipRating `json:"rating,omitempty"`
 }
 

@@ -163,7 +163,7 @@ function onHello(data: string) {
   }
   if (v !== pageVersion && !reloadShown) {
     reloadShown = true
-    toast.success(`Kleos Studio was updated to ${v}`, {
+    toast.success(`ViewForge was updated to ${v}`, {
       description: 'Reload the page to use the new version.',
       duration: Infinity,
       action: { label: 'Reload', onClick: () => window.location.reload() },

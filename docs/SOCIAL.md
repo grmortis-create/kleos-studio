@@ -1,4 +1,4 @@
-# Instagram + TikTok in Kleos Studio
+# Instagram + TikTok in ViewForge
 
 The **Social** tab of a creator rates their Instagram and TikTok presence on the
 same 1-10 scale as the YouTube rubric: profile, bio, links, captions, hashtags,
@@ -27,29 +27,29 @@ Be honest with clients about the gaps:
   (the Research API is for academic research; scraping breaks the developer
   terms). Prospects on TikTok: ask for the export or enter the data by hand.
 * Meta's reference marks `caption` and `media_product_type` of the media list
-  as *Facebook Login only*. Kleos asks for them and falls back when Instagram
+  as *Facebook Login only*. ViewForge asks for them and falls back when Instagram
   refuses; captions then come from Business Discovery (when the agency account
   is connected) or from an import.
 
 ## 2. The OAuth relay (needed for Instagram and Facebook)
 
-Meta only redirects to **HTTPS** addresses. Kleos runs on plain
+Meta only redirects to **HTTPS** addresses. ViewForge runs on plain
 `http://127.0.0.1:7654`. The relay is a single static page
 (`docs/oauth-relay/index.html`, no dependencies, no cookies, no tracking)
 that you host on any free HTTPS static host:
 
-1. Kleos sends `redirect_uri=<relay URL>` and puts its local callback
+1. ViewForge sends `redirect_uri=<relay URL>` and puts its local callback
    (`http://127.0.0.1:<port>/api/social/oauth/instagram/callback`, taken from
    the address you opened the studio with) inside the signed `state`.
 2. Instagram / Facebook redirect to the relay with `?code=…&state=…`.
 3. The relay decodes the state, and redirects **only** if the return address
    is `127.0.0.1` or `localhost` (any port); otherwise it shows an error.
-4. Kleos verifies the state's HMAC signature and its one-time nonce, then
+4. ViewForge verifies the state's HMAC signature and its one-time nonce, then
    exchanges the code using the same relay URL as `redirect_uri`.
 
-The code is useless without your app secret, which never leaves Kleos.
+The code is useless without your app secret, which never leaves ViewForge.
 
-**Host it for free (pick one; Kleos does not create anything for you):**
+**Host it for free (pick one; ViewForge does not create anything for you):**
 
 * *GitHub Pages*: create a small **public** repository (e.g. `kleos-relay`),
   add `index.html` from `docs/oauth-relay/` at the root, then Settings →
@@ -62,12 +62,12 @@ Put the URL in **Settings → Social → OAuth relay URL** and register exactly 
 same string as the redirect URI in the Meta apps (Meta compares it exactly; the
 dashboard may add a trailing slash).
 
-Without a relay Kleos uses its own callback URL directly. Whether Meta accepts
+Without a relay ViewForge uses its own callback URL directly. Whether Meta accepts
 `http://localhost` depends on the app and its mode (the dashboard says local
 redirects are allowed in development mode only; Instagram Login is not
 documented) - the UI says so.
 
-If the studio itself is served over HTTPS (a reverse proxy or tunnel), Kleos
+If the studio itself is served over HTTPS (a reverse proxy or tunnel), ViewForge
 uses its own HTTPS callback and no relay is needed.
 
 ## 3. Instagram app (Instagram API with Instagram Login)
@@ -77,7 +77,7 @@ uses its own HTTPS callback and no relay is needed.
 2. Instagram → *API setup with Instagram login*: copy the **Instagram app ID**
    and **Instagram app secret** (not the Facebook app id) into Settings → Social.
 3. *Set up Instagram business login* → Business login settings → OAuth
-   redirect URIs: the relay URL (or the callback Kleos shows).
+   redirect URIs: the relay URL (or the callback ViewForge shows).
 4. Permissions: `instagram_business_basic`, `instagram_business_manage_insights`.
 5. App roles → Roles → **Instagram testers**: add each creator's username.
    The creator accepts in the Instagram app (Settings → Website permissions →
@@ -85,11 +85,11 @@ uses its own HTTPS callback and no relay is needed.
    business) while the app is in development mode.
 6. Creators who are not testers need **Advanced Access**: App Review +
    Business Verification, a privacy policy URL and a Data Deletion Request URL
-   (a page that explains how to ask the agency to delete the data; in Kleos:
+   (a page that explains how to ask the agency to delete the data; in ViewForge:
    Disconnect → "Remove the data").
 7. The creator's account must be a Business or Creator account.
 
-Tokens: the code becomes a 1-hour token, then a 60-day token. Kleos renews it
+Tokens: the code becomes a 1-hour token, then a 60-day token. ViewForge renews it
 (it must be at least 24 hours old) on every refresh, in the background when the
 tab is opened and a week has passed, and through `Server.SocialMaintenance`
 (see the wiring notes). A token that was not renewed for 60 days expires; the
@@ -109,7 +109,7 @@ through the agency's own Instagram professional account:
    your own account; Pages owned through a Business portfolio may also need
    `business_management`).
 4. Settings → Social: Facebook app id + secret, then **Connect the look-up
-   account** (admins only). Kleos stores the long-lived user token (60 days,
+   account** (admins only). ViewForge stores the long-lived user token (60 days,
    then connect again) and the Page token, encrypted.
 
 Rate limit: 200 calls per hour × daily active users of the app. Personal,
@@ -130,9 +130,9 @@ private and age-restricted accounts cannot be looked up.
    with) - no review needed. Production needs a verified website, a demo video
    and TikTok's rule that apps "must not be for private or personal use".
 
-Kleos uses PKCE with the **hex**-encoded SHA-256 challenge TikTok's desktop
+ViewForge uses PKCE with the **hex**-encoded SHA-256 challenge TikTok's desktop
 flow requires. Access tokens last 24 hours and are renewed on use; the refresh
-token lasts 365 days and may rotate (Kleos stores the new one). Cover image URLs
+token lasts 365 days and may rotate (ViewForge stores the new one). Cover image URLs
 expire after 6 hours. Rate limit 600 requests per minute per endpoint.
 
 ## 6. Data exports (no developer app)
@@ -147,7 +147,7 @@ within minutes to a few days; the download link expires after a few days.
 data* tab when it is ready, usually within a few days, available for about 4
 days).
 
-Upload the ZIP (up to 200 MB) or one JSON file in the Social tab. Kleos reads
+Upload the ZIP (up to 200 MB) or one JSON file in the Social tab. ViewForge reads
 only:
 
 * Instagram: `personal_information.json` (username, name, bio, website, whether
@@ -163,7 +163,7 @@ only:
 Messages, comments, searches, watch history, likes, contacts, login and device
 data, ads, shop and payment data are never decoded, and e-mail, phone, birth
 date and gender fields are ignored. Exports carry no post ids: imported posts
-get `t<unix time>` ids and are matched to posts Kleos already has by publish
+get `t<unix time>` ids and are matched to posts ViewForge already has by publish
 time (±2 minutes). HTML / TXT exports are refused with a clear message.
 
 ## 7. The rubric
@@ -174,7 +174,7 @@ weight, rationale, pass criteria, fix, sources). Scores use the YouTube curve:
 two. Post elements (caption, hashtags, format) are scored per post and averaged
 over the latest 24 posts. Element weights in the overall score: profile 0.14,
 bio 0.12, links 0.10, caption 0.14, hashtags 0.08, format 0.12, cadence 0.10,
-engagement 0.12, consistency 0.08 (Kleos defaults).
+engagement 0.12, consistency 0.08 (ViewForge defaults).
 
 Highlights (sources in the methodology):
 

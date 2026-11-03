@@ -56,7 +56,7 @@ function Onboarding({ onAdd }: { onAdd: () => void }) {
     <Card className="relative overflow-hidden p-8">
       <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full opacity-25 blur-3xl brand-bg" />
       <div className="relative max-w-2xl">
-        <Badge tone="accent" icon={<Rocket />}>Welcome to Kleos Studio</Badge>
+        <Badge tone="accent" icon={<Rocket />}>Welcome to ViewForge</Badge>
         <h2 className="mt-3 text-[24px] font-semibold tracking-tight text-fg">Make every Greek creator's packaging world-class.</h2>
         <p className="mt-2 text-[14px] text-fg-2">
           Rate every title, thumbnail, description, tag and social link from 1 to 10 with research-based rules, then let your AI models fix

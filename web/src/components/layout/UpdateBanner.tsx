@@ -14,7 +14,7 @@ export function UpdateBanner() {
     <div className="flex items-center gap-3 border-b border-line bg-accent-soft px-5 py-2 text-[13px] text-fg">
       <Sparkles className="size-4 text-accent" />
       <span>
-        Kleos Studio <b>{u.latest}</b> is available (you run {u.current}).
+        ViewForge <b>{u.latest}</b> is available (you run {u.current}).
       </span>
       <Link to="/settings?tab=system" className="font-semibold text-accent hover:underline">
         What's new & install

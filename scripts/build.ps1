@@ -64,4 +64,4 @@ if ($All) {
     Build-One 'linux' 'amd64' 'dist/kleos-linux-amd64'
 }
 Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED -ErrorAction SilentlyContinue
-Write-Host "==> Built Kleos Studio $Version into dist\" -ForegroundColor Green
+Write-Host "==> Built ViewForge $Version into dist\" -ForegroundColor Green

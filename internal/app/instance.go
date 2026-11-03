@@ -65,7 +65,7 @@ func runningInstance(path string) string {
 		App string `json:"app"`
 		PID int    `json:"pid"`
 	}
-	if json.NewDecoder(resp.Body).Decode(&h) != nil || h.App != "Kleos Studio" || h.PID != f.PID {
+	if json.NewDecoder(resp.Body).Decode(&h) != nil || h.App != "ViewForge" || h.PID != f.PID {
 		return ""
 	}
 	return f.URL

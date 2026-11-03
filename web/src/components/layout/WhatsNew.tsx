@@ -56,8 +56,8 @@ function WhatsNewDialog({
         <span className="inline-flex items-center gap-2">
           <Sparkles className="size-[18px] text-accent" />
           {updated
-            ? `Kleos Studio was updated${from ? ` from ${baseVersion(from)}` : ''} to ${baseVersion(version)}`
-            : `What's new in Kleos Studio ${baseVersion(version)}`}
+            ? `ViewForge was updated${from ? ` from ${baseVersion(from)}` : ''} to ${baseVersion(version)}`
+            : `What's new in ViewForge ${baseVersion(version)}`}
         </span>
       }
       description={updated ? 'Your data stayed as it was. The studio made a backup of the database before the update.' : `You run version ${version}.`}

@@ -40,7 +40,7 @@ func (c *Client) apiGet(ctx context.Context, method, resource string, q url.Valu
 	q.Set("key", c.cfg.APIKey)
 	h := http.Header{}
 	h.Set("Accept", "application/json")
-	h.Set("User-Agent", "KleosStudio/1.0 (+youtube data api)")
+	h.Set("User-Agent", "ViewForge/1.0 (+youtube data api)")
 	res, err := c.send(ctx, http.MethodGet, apiBase+"/"+resource+"?"+q.Encode(), nil, h, sendOpts{retries: 2})
 	if err != nil {
 		c.noteError(err)

@@ -101,7 +101,7 @@ func Defaults() Settings {
 		ClipsURL:         "http://127.0.0.1:8099",
 		AssetStudioURL:   "http://127.0.0.1:8777",
 		YouTubeInviteURL: DefaultYouTubeInviteURL,
-		AgencyName:       "Kleos Studio",
+		AgencyName:       "ViewForge",
 	}
 }
 
@@ -186,6 +186,9 @@ func fill(s *Settings) {
 	}
 	if s.YouTubeInviteURL = strings.TrimSpace(s.YouTubeInviteURL); !strings.HasPrefix(s.YouTubeInviteURL, "https://") {
 		s.YouTubeInviteURL = d.YouTubeInviteURL // Google accepts only HTTPS pages here
+	}
+	if s.AgencyName == "Kleos Studio" {
+		s.AgencyName = d.AgencyName // the old default name of the product
 	}
 	if s.ThumbReviewShare < 0 || s.ThumbReviewShare > 1 {
 		s.ThumbReviewShare = 0.5

@@ -69,7 +69,7 @@ func nameKeyword(e *elem, id string, acc *Account, topics []string, maxLen int) 
 	case len(fresh) > 0:
 		e.add(id, 1, model.CheckPass, "“"+name+"” has the keyword "+quote(fresh, 3), "")
 	case len(topics) == 0:
-		e.add(id, 0.6, model.CheckWarn, "“"+name+"” - Kleos knows no topic keywords for this creator yet (audit the YouTube channel)", "")
+		e.add(id, 0.6, model.CheckWarn, "“"+name+"” - ViewForge knows no topic keywords for this creator yet (audit the YouTube channel)", "")
 	default:
 		e.add(id, 0.5, model.CheckWarn, "“"+name+"” has no topic keyword (e.g. "+quote(topics, 3)+")", "")
 	}
@@ -240,7 +240,7 @@ func scoreLinks(acc *Account, ctx *Context) model.ElementScore {
 		e.add("ig.links.count", 0, model.CheckFail, "No link in the profile", "")
 		return e.result("")
 	}
-	e.add("ig.links.count", 1, model.CheckPass, trimRunes(links[0], 60)+" (Kleos sees the first link only)", "")
+	e.add("ig.links.count", 1, model.CheckPass, trimRunes(links[0], 60)+" (ViewForge sees the first link only)", "")
 	kind, d := linkKind(links[0], ctx.Creator)
 	switch kind {
 	case "own":
