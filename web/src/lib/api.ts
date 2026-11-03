@@ -87,6 +87,7 @@ export interface AddCreatorInput {
 }
 
 export interface PatchCreatorInput {
+  sponsorOk?: boolean
   tracked?: boolean
   status?: T.PipelineStatus
   labels?: string[]
@@ -309,6 +310,10 @@ export const api = {
   retentionReview: (id: string) => post<T.Job>(`/api/videos/${encodeURIComponent(id)}/retention-review`, {}),
   resultsReportUrl: (id: number, month: string, lang?: 'el' | 'en') => `/api/creators/${id}/results${qs({ month, lang, format: 'pdf' })}`,
   mediaKitUrl: (id: number, lang?: 'el' | 'en') => `/api/creators/${id}/media-kit${qs({ lang, format: 'pdf' })}`,
+  sponsorChannels: () => get<T.SponsorChannel[]>('/api/sponsors'),
+  sponsorPitches: (id: number) => get<T.SponsorPitch[]>(`/api/creators/${id}/sponsor-pitches`),
+  createSponsorPitch: (id: number, b: { brand: string; product: string; website?: string; goal?: string; lang: 'el' | 'en'; cpm?: number }) => post<T.Job>(`/api/creators/${id}/sponsor-pitch`, b),
+  deleteSponsorPitch: (id: number) => del<{ ok: boolean }>(`/api/sponsor-pitches/${id}`),
   channelLinks: () => get<T.ChannelLink[]>('/api/links'),
   creatorLink: (id: number) => get<T.CreatorLinkInfo>(`/api/creators/${id}/link`),
   publishCreatorLink: (id: number) => post<T.CreatorLinkInfo>(`/api/creators/${id}/link`, {}),

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
+  BadgeEuro,
   BellRing,
   BookOpenText,
   Bot,
@@ -50,6 +51,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/creators', label: 'Creators', icon: <Users /> },
       { to: '/radar', label: 'Greek Radar', icon: <Radar /> },
       { to: '/leads', label: 'Leads pipeline', icon: <Kanban /> },
+      { to: '/sponsors', label: 'Sponsors', icon: <BadgeEuro /> },
     ],
   },
   {

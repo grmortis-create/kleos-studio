@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui'
 
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Attention = lazy(() => import('@/pages/Attention'))
+const Sponsors = lazy(() => import('@/pages/Sponsors'))
 const Creators = lazy(() => import('@/pages/Creators'))
 const CreatorPage = lazy(() => import('@/pages/creator/CreatorPage'))
 const VideoOptimizer = lazy(() => import('@/pages/VideoOptimizer'))
@@ -61,6 +62,7 @@ export default function App() {
         >
           <Route index element={page(<Dashboard />)} />
           <Route path="attention" element={page(<Attention />)} />
+          <Route path="sponsors" element={page(<Sponsors />)} />
           <Route path="creators" element={page(<Creators />)} />
           <Route path="creators/:id" element={page(<CreatorPage />)} />
           <Route path="videos/:id" element={page(<VideoOptimizer />)} />

@@ -296,7 +296,9 @@ type Creator struct {
 	AuditContent   string        `json:"auditContent,omitempty"` // videos | shorts | both ("" = studio default)
 	AuditVideos    int           `json:"auditVideos,omitempty"`  // uploads per audit (0 = studio default)
 	// Agreement: what the agency may change on this channel (nil = everything).
-	Agreement   *Agreement `json:"agreement,omitempty"`
+	Agreement *Agreement `json:"agreement,omitempty"`
+	// SponsorOK: the creator agreed that the agency sends their numbers to sponsors.
+	SponsorOK   bool       `json:"sponsorOk,omitempty"`
 	LastAuditAt *time.Time `json:"lastAuditAt,omitempty"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	UpdatedAt   time.Time  `json:"updatedAt"`
@@ -384,6 +386,7 @@ const (
 	TaskClips           = "clips"            // the built-in clip engine plans clips and checks cuts
 	TaskShortsReview    = "shorts_review"    // AI review of a Short's viral potential (vision)
 	TaskRetention       = "retention"        // AI review of where the viewers of a video leave
+	TaskSponsor         = "sponsor"          // AI pitch of one channel to one brand
 	TaskJudge           = "judge"            // pick the best among candidates
 )
 
@@ -800,6 +803,100 @@ type CreatorLink struct {
 	CreatedAt   time.Time  `json:"createdAt"`
 	PublishedAt *time.Time `json:"publishedAt,omitempty"`
 	Error       string     `json:"error,omitempty"`
+}
+
+// NamedShare is a share of the viewers or views, 0-1.
+type NamedShare struct {
+	Name  string  `json:"name"`
+	Share float64 `json:"share"`
+}
+
+// SponsorVideo is one of the latest videos of a channel.
+type SponsorVideo struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Views   int64  `json:"views"`
+	AgeDays int    `json:"ageDays"`
+	Thumb   string `json:"thumb,omitempty"`
+}
+
+// SponsorSlot is a moment of a video, with the audience of the latest videos.
+type SponsorSlot struct {
+	ID       string  `json:"id"`
+	Share    float64 `json:"share"`    // the moment, 0-1 of the video
+	AtSec    int     `json:"atSec"`    // about this second in a video of average length
+	Audience float64 `json:"audience"` // the share of viewers still watching
+	Viewers  int64   `json:"viewers"`  // about this many viewers at that moment
+}
+
+// SponsorFacts are the real numbers of ONE channel for a sponsor.
+type SponsorFacts struct {
+	Channel         string         `json:"channel"`
+	Handle          string         `json:"handle"`
+	Category        string         `json:"category"`
+	Country         string         `json:"country"`
+	Language        string         `json:"language"`
+	Subscribers     int64          `json:"subscribers"`
+	TotalViews      int64          `json:"totalViews"`
+	VideoCount      int64          `json:"videoCount"`
+	LastDay         string         `json:"lastDay"`
+	UploadsPerMonth float64        `json:"uploadsPerMonth"`
+	LatestVideos    []SponsorVideo `json:"latestVideos"`
+	LatestShorts    []SponsorVideo `json:"latestShorts"`
+	AvgViews        int64          `json:"avgViews"`
+	MedianViews     int64          `json:"medianViews"`
+	MinViews        int64          `json:"minViews"`
+	MaxViews        int64          `json:"maxViews"`
+	ViewsTrend      float64        `json:"viewsTrend"` // the newer latest videos against the older
+	AvgShortViews   int64          `json:"avgShortViews"`
+	Views28         int64          `json:"views28"`
+	Views90         int64          `json:"views90"`
+	WatchHours90    float64        `json:"watchHours90"`
+	AvgViewSec      float64        `json:"avgViewSec"`
+	AvgViewPct      float64        `json:"avgViewPct"`
+	CTR             float64        `json:"ctr"`
+	Impressions90   int64          `json:"impressions90"`
+	Engagement      float64        `json:"engagement"`
+	SubsGained90    int64          `json:"subsGained90"`
+	AdShare         float64        `json:"adShare"` // the share of views from paid ads, 90 days
+	Ages            []NamedShare   `json:"ages"`
+	Genders         []NamedShare   `json:"genders"`
+	Countries       []NamedShare   `json:"countries"`
+	Traffic         []NamedShare   `json:"traffic"`
+	Devices         []NamedShare   `json:"devices"`
+	Content         []NamedShare   `json:"content"`
+	Slots           []SponsorSlot  `json:"slots"`
+}
+
+// SponsorPlacement is where a sponsorship goes in a video.
+type SponsorPlacement struct {
+	SponsorSlot
+	Name   string `json:"name"`
+	Why    string `json:"why"`
+	Script string `json:"script"`
+}
+
+// SponsorPitch is the AI's pitch of one channel to one brand.
+type SponsorPitch struct {
+	ID            int64              `json:"id"`
+	CreatorID     int64              `json:"creatorId"`
+	At            time.Time          `json:"at"`
+	Brand         string             `json:"brand"`
+	Product       string             `json:"product"`
+	Website       string             `json:"website,omitempty"`
+	Goal          string             `json:"goal,omitempty"`
+	Lang          string             `json:"lang"`
+	CPM           float64            `json:"cpm,omitempty"`
+	Quote         float64            `json:"quote,omitempty"` // average views × CPM / 1000
+	Provider      string             `json:"provider"`
+	Model         string             `json:"model"`
+	Subject       string             `json:"subject"`
+	Email         string             `json:"email"`
+	WhyFit        []string           `json:"whyFit"`
+	Placements    []SponsorPlacement `json:"placements"`
+	TalkingPoints []string           `json:"talkingPoints"`
+	Caveats       []string           `json:"caveats"`
+	Facts         SponsorFacts       `json:"facts"`
 }
 
 // RetentionMoment is a part of a video where the audience changes quickly.

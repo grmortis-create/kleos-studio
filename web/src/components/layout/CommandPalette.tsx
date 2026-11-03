@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Command } from 'cmdk'
 import * as RDialog from '@radix-ui/react-dialog'
-import {
+import { BadgeEuro,
   BookOpenText,
   Bot,
   Clapperboard,
@@ -29,6 +29,7 @@ const pages = [
   { to: '/creators', label: 'Creators', icon: Users },
   { to: '/radar', label: 'Greek Radar - find creators', icon: Radar },
   { to: '/leads', label: 'Leads pipeline', icon: Kanban },
+  { to: '/sponsors', label: 'Sponsors', icon: BadgeEuro },
   { to: '/ai', label: 'AI Hub - connections', icon: Bot },
   { to: '/arena', label: 'Model arena', icon: Swords },
   { to: '/creative', label: 'Thumbnail lab', icon: Palette },

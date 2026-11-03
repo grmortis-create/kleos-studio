@@ -4,6 +4,15 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.8.0 - 2026-11-03
+
+- **Sponsors** (new page in the sidebar): each connected channel with its real numbers, the latest views first: average and median views of the latest 10 videos, the trend, subscribers, views, CTR, average view, engagement, age, gender and country. Each channel stays on its own, because YouTube's rules forbid combining channels.
+- **AI sponsor pitch**: write the brand and what it sells, and the AI writes the e-mail, the reasons that it fits, what the creator should say and what you must check. It uses only the real numbers. With your price for 1,000 views, it calculates the price from the average views. Without a price, it writes [PRICE].
+- **Where the sponsorship goes in the video**: ViewForge measures the audience at each moment of the latest videos, at minutes 1 and 2 and from 5% to 90% of the video, for example "at 25% of the video, 62% still watch, about 3,000 viewers". The AI chooses the moment from these numbers and writes the read for the creator.
+- **The creator's OK first**: a pitch starts only after you turn on **The creator agreed**. The privacy page explains it.
+- **Paid views are clear**: if many views came from ads, the page warns you, and the pitch does not sell them as organic views.
+- Choose the model of the pitch in AI Hub → Routing.
+
 ## 1.7.0 - 2026-11-03
 
 The creator page is much richer, on the private link and in the file.

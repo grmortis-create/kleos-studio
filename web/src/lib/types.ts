@@ -197,6 +197,7 @@ export interface AlertChannel {
   lastDay: string
   hasReach: boolean
   agreement?: Agreement
+  sponsorOk?: boolean
 }
 
 export interface TagRankRow {
@@ -310,7 +311,7 @@ export interface KeywordStat {
 
 export type Task =
   | 'titles' | 'description' | 'tags' | 'thumbnail' | 'thumbnail_image' | 'links' | 'full' | 'quick'
-  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips' | 'retention'
+  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips' | 'retention' | 'sponsor'
 
 export interface TitleIdea { text: string; angle?: string; why?: string; score: number }
 
@@ -1190,6 +1191,85 @@ export interface CreatorLinkInfo {
   url?: string
   publishedAt?: string
   error?: string
+}
+
+export interface NamedShare { name: string; share: number }
+
+export interface SponsorVideo { id: string; title: string; views: number; ageDays: number; thumb?: string }
+
+/** A moment of a video, with the audience of the latest videos. */
+export interface SponsorSlot { id: string; share: number; atSec: number; audience: number; viewers: number }
+
+/** The real numbers of one channel for a sponsor. */
+export interface SponsorFacts {
+  channel: string
+  handle: string
+  category: string
+  subscribers: number
+  totalViews: number
+  videoCount: number
+  lastDay: string
+  uploadsPerMonth: number
+  latestVideos: SponsorVideo[]
+  latestShorts: SponsorVideo[]
+  avgViews: number
+  medianViews: number
+  minViews: number
+  maxViews: number
+  viewsTrend: number
+  avgShortViews: number
+  views28: number
+  views90: number
+  watchHours90: number
+  avgViewSec: number
+  avgViewPct: number
+  ctr: number
+  impressions90: number
+  engagement: number
+  subsGained90: number
+  adShare: number
+  ages: NamedShare[] | null
+  genders: NamedShare[] | null
+  countries: NamedShare[] | null
+  traffic: NamedShare[] | null
+  devices: NamedShare[] | null
+  content: NamedShare[] | null
+  slots: SponsorSlot[] | null
+}
+
+export interface SponsorChannel {
+  creatorId: number
+  title: string
+  avatarUrl?: string
+  channelName: string
+  sponsorOk: boolean
+  facts?: SponsorFacts
+  problem?: string
+}
+
+export interface SponsorPlacement extends SponsorSlot { name: string; why: string; script: string }
+
+/** The AI's pitch of one channel to one brand. */
+export interface SponsorPitch {
+  id: number
+  creatorId: number
+  at: string
+  brand: string
+  product: string
+  website?: string
+  goal?: string
+  lang: 'el' | 'en'
+  cpm?: number
+  quote?: number
+  provider: string
+  model: string
+  subject: string
+  email: string
+  whyFit: string[]
+  placements: SponsorPlacement[]
+  talkingPoints: string[]
+  caveats: string[]
+  facts: SponsorFacts
 }
 
 /** A connected channel with its own private link. */

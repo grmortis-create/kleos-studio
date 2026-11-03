@@ -174,6 +174,8 @@ type patchCreatorReq struct {
 	AuditContent *string `json:"auditContent"`
 	// Agreement: what the agency may change (all = everything).
 	Agreement *agreementPatch `json:"agreement"`
+	// The creator agreed that the agency sends their numbers to sponsors.
+	SponsorOK *bool `json:"sponsorOk"`
 }
 
 type agreementPatch struct {
@@ -204,6 +206,14 @@ func (s *Server) patchCreator(w http.ResponseWriter, r *http.Request) {
 	rescore := false
 	if in.Tracked != nil {
 		c.Tracked = *in.Tracked
+	}
+	if in.SponsorOK != nil && *in.SponsorOK != c.SponsorOK {
+		c.SponsorOK = *in.SponsorOK
+		what := "withdrew"
+		if c.SponsorOK {
+			what = "gave"
+		}
+		s.activity(r, "sponsor.consent", c.Title+" "+what+" the OK for sponsors", c.ID, "")
 	}
 	if in.Status != nil && *in.Status != c.Status {
 		old := c.Status

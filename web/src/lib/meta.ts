@@ -98,6 +98,7 @@ export const TASKS: Record<Task, { label: string; description: string; needsVide
   clips: { label: 'Clip planner', description: 'The built-in clip engine: picks the best moments and checks the cuts', needsVideo: false },
   judge: { label: 'Judge', description: 'A model ranks the answers', needsVideo: false },
   retention: { label: 'Retention review', description: 'Where viewers leave, and what to change in the next video', needsVideo: true },
+  sponsor: { label: 'Sponsor pitch', description: 'A pitch to one brand from the real numbers, with the best place in the video', needsVideo: false },
 }
 
 export const AUDIT_CONTENT: Record<AuditContent, { label: string; noun: string; hint: string }> = {

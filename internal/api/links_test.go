@@ -300,3 +300,78 @@ func TestLinkRoundUploadsAfterACheck(t *testing.T) {
 		t.Fatalf("the page is fresh again: %d uploads", n)
 	}
 }
+
+// Sponsors: each channel on its own, and no pitch without the creator's OK.
+func TestSponsorsNeedConsent(t *testing.T) {
+	t.Cleanup(youtube.OverrideEndpoints(newFakeAnalytics(t)))
+	ts, svc := newServer(t)
+	c := ts.Client()
+	ctx := t.Context()
+	const ch = "UCaaaaaaaaaaaaaaaaaaaaaa"
+	last := "2026-10-31"
+	cr := &model.Creator{ChannelID: ch, Title: "Maria", Tracked: true, Language: "el", Subscribers: 1000}
+	if err := svc.Store.SaveCreator(ctx, cr); err != nil {
+		t.Fatal(err)
+	}
+	end, _ := time.Parse("2006-01-02", last)
+	if err := svc.Store.SaveVideo(ctx, &model.Video{ID: "Video000001", CreatorID: cr.ID, ChannelID: ch, Title: "One", Views: 500, PublishedAt: end.AddDate(0, 0, -20), Privacy: "public"}); err != nil {
+		t.Fatal(err)
+	}
+	v := int64(5)
+	if err := svc.Store.UpsertVideoDays(ctx, []model.VideoDay{{VideoID: "Video000001", Day: last, Views: &v}}); err != nil {
+		t.Fatal(err)
+	}
+	acc := &model.YouTubeAccount{ChannelID: ch, ChannelName: "Maria TV", Analytics: true, SyncedThrough: last, Scopes: "https://www.googleapis.com/auth/yt-analytics.readonly"}
+	if err := svc.Store.SaveYouTubeAccount(ctx, acc, `{"accessToken":"x"}`); err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.FormatInt(cr.ID, 10)
+
+	code, body := call(t, c, "GET", ts.URL+"/api/sponsors", nil)
+	var rows []struct {
+		CreatorID int64 `json:"creatorId"`
+		SponsorOK bool  `json:"sponsorOk"`
+		Facts     struct {
+			AvgViews     int64 `json:"avgViews"`
+			Subscribers  int64 `json:"subscribers"`
+			LatestVideos []struct {
+				Views int64 `json:"views"`
+			} `json:"latestVideos"`
+		} `json:"facts"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil || code != 200 || len(rows) != 1 {
+		t.Fatalf("sponsors = %d %s", code, body)
+	}
+	if rows[0].SponsorOK || rows[0].Facts.AvgViews != 500 || rows[0].Facts.Subscribers != 1000 || len(rows[0].Facts.LatestVideos) != 1 {
+		t.Fatalf("row %+v", rows[0])
+	}
+
+	// A pitch needs the brand, and the creator's OK.
+	code, body = call(t, c, "POST", ts.URL+"/api/creators/"+id+"/sponsor-pitch", map[string]any{"brand": "X", "product": "Y"})
+	if code != 400 || !strings.Contains(string(body), "has not agreed") {
+		t.Fatalf("no consent = %d %s", code, body)
+	}
+	call(t, c, "PATCH", ts.URL+"/api/creators/"+id, map[string]any{"sponsorOk": true})
+	code, body = call(t, c, "POST", ts.URL+"/api/creators/"+id+"/sponsor-pitch", map[string]any{"brand": "", "product": "Y"})
+	if code != 400 || !strings.Contains(string(body), "name of the brand") {
+		t.Fatalf("no brand = %d %s", code, body)
+	}
+	if got, _ := svc.Store.GetCreator(ctx, cr.ID); !got.SponsorOK {
+		t.Fatal("the OK was not saved")
+	}
+	// The store keeps pitches, the newest first.
+	for _, b := range []string{"A", "B"} {
+		if err := svc.Store.SaveSponsorPitch(ctx, &model.SponsorPitch{CreatorID: cr.ID, Brand: b, Email: "x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, body = call(t, c, "GET", ts.URL+"/api/creators/"+id+"/sponsor-pitches", nil)
+	var list []model.SponsorPitch
+	_ = json.Unmarshal(body, &list)
+	if len(list) != 2 || list[0].Brand != "B" {
+		t.Fatalf("pitches %s", body)
+	}
+	if code, _ := call(t, c, "DELETE", ts.URL+"/api/sponsor-pitches/"+strconv.FormatInt(list[0].ID, 10), nil); code != 200 {
+		t.Fatalf("delete = %d", code)
+	}
+}
