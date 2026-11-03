@@ -310,7 +310,7 @@ func (s *Server) afterAudit(c *model.Creator, user string) {
 // refreshCreatorLink uploads the page of one creator again, after a publish,
 // so that the creator sees the change at once. No link: nothing to do.
 func (s *Server) refreshCreatorLink(creatorID int64) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	l, err := s.Store.CreatorLink(ctx, creatorID)
 	if err != nil || l == nil || !s.cloudClient().Configured() {

@@ -4,6 +4,10 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.8.1 - 2026-11-03
+
+- A failed call to YouTube no longer hides data on the creator page for an hour. The page reads the live streams and the audience again at the next update.
+
 ## 1.8.0 - 2026-11-03
 
 - **Sponsors** (new page in the sidebar): each connected channel with its real numbers, the latest views first: average and median views of the latest 10 videos, the trend, subscribers, views, CTR, average view, engagement, age, gender and country. Each channel stays on its own, because YouTube's rules forbid combining channels.

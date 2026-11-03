@@ -275,10 +275,11 @@ type channelCacheEntry struct {
 	rows     []model.VideoDay
 	audience report.AppAudience
 	lives    []model.Video
+	failed   bool
 }
 
 // channelExtraTimeout limits the YouTube calls of one page.
-const channelExtraTimeout = 45 * time.Second
+const channelExtraTimeout = 2 * time.Minute
 
 func (s *Server) cachedChannel(channelID, kind string, load func() channelCacheEntry) channelCacheEntry {
 	key := kind + ":" + channelID
@@ -289,7 +290,10 @@ func (s *Server) cachedChannel(channelID, kind string, load func() channelCacheE
 	}
 	e := load()
 	e.at = time.Now()
-	s.channelCache.Store(key, e)
+	// A failed call must not hide the data for a whole hour.
+	if !e.failed {
+		s.channelCache.Store(key, e)
+	}
 	return e
 }
 
@@ -300,12 +304,12 @@ func (s *Server) channelRows(ctx context.Context, channelID string, end time.Tim
 		defer cancel()
 		tok, err := s.syncer().Token(ctx, channelID)
 		if err != nil {
-			return channelCacheEntry{}
+			return channelCacheEntry{failed: true}
 		}
 		rows, err := youtube.ChannelDaily(ctx, tok, end.AddDate(0, 0, -200), end)
 		if err != nil {
 			log.Printf("channel totals: %v", err)
-			return channelCacheEntry{}
+			return channelCacheEntry{failed: true}
 		}
 		return channelCacheEntry{rows: rows}
 	}).rows
@@ -318,9 +322,10 @@ func (s *Server) channelAudience(ctx context.Context, channelID string, end time
 		defer cancel()
 		tok, err := s.syncer().Token(ctx, channelID)
 		if err != nil {
-			return channelCacheEntry{}
+			return channelCacheEntry{failed: true}
 		}
 		start90, start28 := end.AddDate(0, 0, -89), end.AddDate(0, 0, -27)
+		failed := false
 		var a report.AppAudience
 		var mu sync.Mutex
 		var wg sync.WaitGroup
@@ -330,6 +335,9 @@ func (s *Server) channelAudience(ctx context.Context, channelID string, end time
 				defer wg.Done()
 				if err := fn(); err != nil {
 					log.Printf("channel audience: %v", err)
+					mu.Lock()
+					failed = true
+					mu.Unlock()
 				}
 			}()
 		}
@@ -361,7 +369,7 @@ func (s *Server) channelAudience(ctx context.Context, channelID string, end time
 			return err
 		})
 		wg.Wait()
-		return channelCacheEntry{audience: a}
+		return channelCacheEntry{audience: a, failed: failed}
 	}).audience
 }
 
@@ -373,7 +381,7 @@ func (s *Server) channelLives(ctx context.Context, channelID string) []model.Vid
 		list, err := s.Audit.YouTube().ListVideos(ctx, channelID, youtube.ListOptions{Max: settings.MaxVideosPerAudit, IncludeLive: true, SkipComments: true})
 		if err != nil {
 			log.Printf("channel live streams: %v", err)
-			return channelCacheEntry{}
+			return channelCacheEntry{failed: true}
 		}
 		var live []model.Video
 		for _, v := range list {
