@@ -34,7 +34,8 @@ func pitchSample() PitchData {
 func TestRenderPitch(t *testing.T) {
 	d := pitchSample()
 	d.Examples = &PitchExamples{Patterns: []string{"Οι εμπειρίες φέρνουν τις περισσότερες προβολές."}, Titles: []PitchTitle{{Old: "ΠΗΓΑ ΣΤΟ ΜΕΡΟΣ 1", New: "Πήγα στο ΠΙΟ περίεργο μέρος", Why: "Πιο ευανάγνωστο"}},
-		Video: "ΠΗΓΑ ΣΤΟ ΜΕΡΟΣ 0", Description: "Πήγα <script>x</script>", Tags: []string{"vlog αθήνα"}, About: "Το κανάλι"}
+		Video: "ΠΗΓΑ ΣΤΟ ΜΕΡΟΣ 0", Description: "Πήγα <script>x</script>", Tags: []string{"vlog αθήνα"}, About: "Το κανάλι",
+		FromTranscript: true, Length: 30 * time.Minute, Moments: []PitchMoment{{From: 0, To: 90 * time.Second, What: "Μεγάλη εισαγωγή", Why: "Ο θεατής δεν βλέπει το θέμα", Fix: "Ξεκίνα με το πρώτο μαγαζί"}}}
 	html, err := RenderPitch(d)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +45,7 @@ func TestRenderPitch(t *testing.T) {
 		"Ανάλυση καναλιού", "Cholidou", "5,9", "8,7", "63.800 συνδρομητές", "10,1M προβολές", "120.900", "<svg", "μέσος όρος",
 		"Πολύ μικρές περιγραφές", "Κανένα βίντεο δεν έχει κεφάλαια", "Σε 70 από τα 77 βίντεο", "εικονίδιο του Instagram", "κάρτα προφίλ",
 		"TikTok: https://www.tiktok.com/@cholidouu", "Instagram: https://www.instagram.com/cholidou_maria", "e-mail για συνεργασίες", "μόνο 11 λέξεις",
-		"Πήγα στο ΠΙΟ περίεργο μέρος", "Myprotein", "About You", "Ο πρώτος μήνας είναι δωρεάν.", "hi@agency.gr", "5 Νοε 2026",
+		"Πήγα στο ΠΙΟ περίεργο μέρος", "Myprotein", "About You", "Πού μπορεί να χάνει θεατές", "0:00–1:30", "Μεγάλη εισαγωγή", "Ξεκίνα με το πρώτο μαγαζί", "πραγματικούς χρόνους", "Ο πρώτος μήνας είναι δωρεάν.", "hi@agency.gr", "5 Νοε 2026",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the page has no %q", want)

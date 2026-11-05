@@ -4,6 +4,12 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.11.0 - 2026-11-05
+
+- **Examples from the real video**: the channel analysis page now reads the public captions of the newest video. The example description names what the creator really does in the video, in the creator's own style, and its chapters have the real times of the video. ViewForge removes every chapter time that the video does not have. If a video has no captions, the example has no chapters.
+- **Where the video can lose viewers** (new section on the page): 2 to 4 moments of the newest video, on a timeline, each with the time, what happens there, why viewers can leave, and what to change in the next video. It comes from the words of the video and from facts that ViewForge measures, for example a long part without speech. The exact points come after the creator connects the channel.
+- The brands section is no longer on the page.
+
 ## 1.10.0 - 2026-11-05
 
 - **Channel analysis page** (new): a page with charts for a lead, made from public data, to send with the pitch. It shows the numbers, a chart of the views of the latest videos, the score, what we found (each point with its number), the best and the weakest videos, examples of better titles, a description and tags written by the AI, the correct channel links, the brands that fit, what connecting adds, and your offer. Greek or English. It works on a phone and as a PDF.

@@ -54,6 +54,21 @@ type PitchExamples struct {
 	Description string       `json:"description"`
 	Tags        []string     `json:"tags"`
 	About       string       `json:"about"`
+	// Set by ViewForge, not by the AI:
+	FromTranscript bool          `json:"-"` // the description and its chapters come from the captions
+	Moments        []PitchMoment `json:"-"` // where viewers can leave the example video
+	Length         time.Duration `json:"-"` // the length of the example video
+}
+
+// PitchMoment is a part of a video where viewers can leave, from its transcript.
+type PitchMoment struct {
+	From, To       time.Duration
+	What, Why, Fix string
+}
+
+type pitchMomentView struct {
+	N                     int
+	Range, What, Why, Fix string
 }
 
 // PitchBrand is a brand that fits the channel.
@@ -88,6 +103,8 @@ type pitchView struct {
 	Findings                      []pitchFinding
 	Patterns                      []string
 	Top, Weak                     []pitchVideo
+	Timeline                      template.HTML
+	Moments                       []pitchMomentView
 	Ex                            *PitchExamples
 	LinkFixes                     []string
 	Rules                         []string
@@ -108,7 +125,9 @@ var pitchText = map[string]map[string]string{
 		"about": "Πρόταση για την περιγραφή του καναλιού", "rules": "Και σε κάθε νέο βίντεο", "old": "Παλιά βίντεο",
 		"brands": "Brands που ταιριάζουν στο κανάλι σου", "brandsNote": "Brands που δουλεύουν ήδη με Έλληνες δημιουργούς. Δεν είναι υπόσχεση χορηγίας.",
 		"own": "Ήδη στα βίντεό σου", "more": "Μόλις συνδέσεις το κανάλι, βλέπουμε επίσης",
-		"ctr": "Το CTR κάθε βίντεο", "ret": "Πού φεύγουν οι θεατές", "gender": "Φύλο του κοινού", "age": "Ηλικία του κοινού", "country": "Χώρα του κοινού",
+		"ctr": "Το CTR κάθε βίντεο", "ret": "Ακριβώς πού φεύγουν οι θεατές", "gender": "Φύλο του κοινού", "age": "Ηλικία του κοινού", "country": "Χώρα του κοινού",
+		"leave": "Πού μπορεί να χάνει θεατές το βίντεο", "leaveNote": "Βασίζεται στο κείμενο του βίντεο, από τους υπότιτλούς του. Τα ακριβή σημεία που φεύγουν οι θεατές φαίνονται μόλις συνδέσεις το κανάλι.",
+		"fixIt": "Τι να αλλάξεις", "fromCaptions": "Τα κεφάλαια έχουν τους πραγματικούς χρόνους του βίντεο, από τους υπότιτλούς του.",
 		"monthly": "Τι αναλαμβάνουμε κάθε μήνα", "offer": "Η πρόταση", "footer": "Η ανάλυση βασίζεται σε δημόσια στοιχεία του YouTube στις",
 		"by": "Από", "noPromise": "Δεν σου υποσχόμαστε νούμερα. Σου δείχνουμε κάθε μήνα τι αλλάξαμε και τι έφερε.",
 		"s1": "Τίτλοι, περιγραφές και tags για κάθε νέο βίντεο", "s2": "Thumbnails με σταθερό στυλ, από αυτά που φέρνουν τα περισσότερα κλικ",
@@ -124,7 +143,9 @@ var pitchText = map[string]map[string]string{
 		"about": "A proposal for the channel description", "rules": "And in every new video", "old": "Old videos",
 		"brands": "Brands that fit your channel", "brandsNote": "Brands that already work with creators. This is not a promise of a sponsorship.",
 		"own": "Already in your videos", "more": "When you connect the channel, we also see",
-		"ctr": "The CTR of each video", "ret": "Where viewers leave", "gender": "Gender of the audience", "age": "Age of the audience", "country": "Country of the audience",
+		"ctr": "The CTR of each video", "ret": "Exactly where viewers leave", "gender": "Gender of the audience", "age": "Age of the audience", "country": "Country of the audience",
+		"leave": "Where the video can lose viewers", "leaveNote": "This comes from the words of the video, from its captions. The exact points where viewers leave show after you connect the channel.",
+		"fixIt": "What to change", "fromCaptions": "The chapters have the real times of the video, from its captions.",
 		"monthly": "What we do each month", "offer": "The offer", "footer": "This analysis uses public YouTube data of",
 		"by": "By", "noPromise": "We do not promise numbers. Each month we show you what we changed and what it brought.",
 		"s1": "Titles, descriptions and tags for each new video", "s2": "Thumbnails in one style, from the ones that get the most clicks",
@@ -196,6 +217,37 @@ func pitchRing(score float64, color, lang string) template.HTML {
 <circle cx="70" cy="70" r="%.0f" fill="none" stroke="#ececea" stroke-width="12"/>
 <circle cx="70" cy="70" r="%.0f" fill="none" stroke="%s" stroke-width="12" stroke-linecap="round" stroke-dasharray="%.2f %.2f" transform="rotate(-90 70 70)"/>
 <text x="70" y="78" text-anchor="middle" font-size="34" font-weight="700" fill="#0b0b0b">%s</text></svg>`, dec(score, lang), r, r, color, c*frac, c, dec(score, lang)))
+}
+
+// clockText writes a time as 1:34, or 1:02:03 for a long video.
+func clockText(d time.Duration) string {
+	s := int(d.Round(time.Second) / time.Second)
+	if s >= 3600 {
+		return fmt.Sprintf("%d:%02d:%02d", s/3600, s%3600/60, s%60)
+	}
+	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
+// timeline draws the video as a bar, with the moments where viewers can leave.
+func timeline(moments []PitchMoment, length time.Duration) template.HTML {
+	if length <= 0 || len(moments) == 0 {
+		return ""
+	}
+	const w, left, right = 720.0, 14.0, 14.0
+	span := w - left - right
+	x := func(d time.Duration) float64 { return left + span*math.Min(1, float64(d)/float64(length)) }
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg viewBox="0 0 %.0f 74" width="100%%" role="img" aria-label="timeline">`, w)
+	fmt.Fprintf(&b, `<rect x="%.0f" y="30" width="%.0f" height="14" rx="7" fill="#eeebf5"/>`, left, span)
+	for i, m := range moments {
+		x1, x2 := x(m.From), x(m.To)
+		width := math.Max(6, x2-x1)
+		fmt.Fprintf(&b, `<rect x="%.1f" y="30" width="%.1f" height="14" rx="5" fill="#ff5c8a"/>`, x1, width)
+		cx := x1 + width/2
+		fmt.Fprintf(&b, `<circle cx="%.1f" cy="15" r="10" fill="#ff5c8a"/><text x="%.1f" y="19.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">%d</text>`, cx, cx, i+1)
+	}
+	fmt.Fprintf(&b, `<text x="%.0f" y="64" font-size="12" fill="#8a8794">0:00</text><text x="%.0f" y="64" text-anchor="end" font-size="12" fill="#8a8794">%s</text></svg>`, left, w-right, clockText(length))
+	return template.HTML(b.String())
 }
 
 // isLong is a public long video: not a Short and not a live stream.
@@ -557,6 +609,12 @@ func RenderPitch(d PitchData) ([]byte, error) {
 		}
 	}
 
+	if ex := d.Examples; ex != nil && len(ex.Moments) > 0 {
+		v.Timeline = timeline(ex.Moments, ex.Length)
+		for i, m := range ex.Moments {
+			v.Moments = append(v.Moments, pitchMomentView{N: i + 1, Range: clockText(m.From) + "–" + clockText(m.To), What: m.What, Why: m.Why, Fix: m.Fix})
+		}
+	}
 	v.Findings = pitchFindings(d, long)
 	if len(v.Findings) > 9 {
 		v.Findings = v.Findings[:9]
@@ -640,6 +698,9 @@ h3{font-size:15px;margin:22px 0 10px}
 .ba{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.ba div{padding:12px 14px;border-radius:12px;font-weight:600;line-height:1.35}
 .ba .b{background:#f6f5f8;color:var(--ink2)}.ba .a{background:var(--soft);color:var(--ink)}.ba small{display:block;font-weight:500;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .why{font-size:12.5px;color:var(--muted);margin:-4px 0 12px}
+.moment{display:flex;gap:14px;padding:14px 16px;border:1px solid #ffd3e0;background:#fff8fa;border-radius:14px;margin-top:10px}
+.moment .n{flex:0 0 30px;height:30px;border-radius:50%;background:#ff5c8a;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.moment .r{font-size:12px;font-weight:700;color:#e0245e;letter-spacing:.02em}.moment b{display:block;margin:2px 0}.moment p{margin:2px 0 0;color:var(--ink2)}.moment .fx{color:var(--ink)}
 .box{white-space:pre-wrap;background:#faf9fd;border:1px solid var(--line);border-radius:14px;padding:16px;font-size:14px}
 .chip{display:inline-block;padding:5px 11px;border-radius:999px;background:var(--soft);color:#4b33c4;margin:4px 6px 0 0;font-size:13px;font-weight:600}
 .chip small{font-weight:500;color:var(--ink2)}
@@ -669,9 +730,13 @@ footer{padding:18px 36px;color:var(--muted);font-size:12px;display:flex;justify-
 <h3>{{.T.top}}</h3>{{range .Top}}<div class="vid">{{if .Thumb}}<img src="{{.Thumb}}" alt="" referrerpolicy="no-referrer">{{else}}<span></span>{{end}}<div><div class="t">{{.Title}}</div><div class="vbar" style="width:{{.Width}}%"></div><div class="meta">{{.Views}} · {{.Date}}</div></div></div>{{end}}
 {{if .Weak}}<h3>{{.T.weak}}</h3>{{range .Weak}}<div class="vid">{{if .Thumb}}<img src="{{.Thumb}}" alt="" referrerpolicy="no-referrer">{{else}}<span></span>{{end}}<div><div class="t">{{.Title}}</div><div class="vbar weak" style="width:{{.Width}}%"></div><div class="meta">{{.Views}} · {{.Date}}</div></div></div>{{end}}{{end}}
 </section>{{end}}
+{{if .Moments}}<section><h2>{{.T.leave}}{{with .Ex}}{{if .Video}} «{{.Video}}»{{end}}{{end}}</h2>
+<div class="chart">{{.Timeline}}</div>
+{{range .Moments}}<div class="moment"><div class="n">{{.N}}</div><div><span class="r">{{.Range}}</span><b>{{.What}}</b>{{if .Why}}<p>{{.Why}}</p>{{end}}{{if .Fix}}<p class="fx"><b style="display:inline">{{$.T.fixIt}}:</b> {{.Fix}}</p>{{end}}</div></div>{{end}}
+<div class="note" style="margin-top:12px">{{.T.leaveNote}}</div></section>{{end}}
 <section><h2>{{.T.improve}}</h2>
 {{with .Ex}}{{if .Titles}}<h3>{{$.T.titles}}</h3>{{range .Titles}}<div class="ba"><div class="b"><small>{{$.T.before}}</small>{{.Old}}</div><div class="a"><small>{{$.T.after}}</small>{{.New}}</div></div>{{if .Why}}<div class="why">{{.Why}}</div>{{end}}{{end}}{{end}}
-{{if .Description}}<h3>{{$.T.desc}}{{if .Video}}: «{{.Video}}»{{end}}</h3><div class="box">{{.Description}}</div>{{end}}
+{{if .Description}}<h3>{{$.T.desc}}{{if .Video}}: «{{.Video}}»{{end}}</h3><div class="box">{{.Description}}</div>{{if .FromTranscript}}<div class="note">{{$.T.fromCaptions}}</div>{{end}}{{end}}
 {{if .Tags}}<h3>{{$.T.tags}}</h3><div>{{range .Tags}}<span class="chip">{{.}}</span>{{end}}</div>{{end}}{{end}}
 {{if .LinkFixes}}<h3>{{.T.links}}</h3><ul class="plain">{{range .LinkFixes}}<li>{{.}}</li>{{end}}</ul><div class="note">{{.T.linksHow}}</div>{{end}}
 {{with .Ex}}{{if .About}}<h3>{{$.T.about}}</h3><div class="box">{{.About}}</div>{{end}}{{end}}

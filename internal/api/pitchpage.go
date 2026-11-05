@@ -84,8 +84,32 @@ func clip(s string, n int) string {
 	return s
 }
 
+// pitchVideoText is what ViewForge knows about the content of the example video:
+// its transcript in blocks, and the facts that it measures in the transcript.
+type pitchVideoText struct {
+	Video    model.Video
+	Blocks   []textBlock
+	Signals  []string
+	Duration time.Duration
+	Auto     bool
+}
+
+// clipWords shortens a text at the end of a word.
+func clipWords(s string, n int) string {
+	s = strings.TrimSpace(s)
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	cut := string(r[:n])
+	if i := strings.LastIndexAny(cut, " .,;"); i > n/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,;") + "…"
+}
+
 // pitchPrompt asks the AI for the examples of the page. Only public data goes out.
-func pitchPrompt(c *model.Creator, long []model.Video, socials map[string]string, lang string) (string, string) {
+func pitchPrompt(c *model.Creator, long []model.Video, socials map[string]string, lang string, vt *pitchVideoText) (string, string) {
 	language := "Greek"
 	contact := "📩 Για συνεργασίες: [e-mail]"
 	if lang == "en" {
@@ -93,16 +117,24 @@ func pitchPrompt(c *model.Creator, long []model.Video, socials map[string]string
 	}
 	sys := "You are a YouTube optimization expert for Greek creators. You write examples of improvements for a page that an agency sends to a creator before they work together.\n" +
 		"Rules:\n" +
-		"- Use only the data given. Never invent numbers, events, people or facts that the titles and descriptions do not show. Where you do not know, write in general words.\n" +
+		"- Use only the data given. Never invent numbers, places, products, events, people or times that the data does not show.\n" +
 		"- Keep the voice, the energy and the humour of the creator. A better title is not a boring title.\n" +
+		"- Write like the creator writes: in the first person when the titles are in the first person (\"Πήγα\", \"δοκίμασα\"), simple and direct. No marketing words such as \"must-watch\", \"hidden gems\", \"εξερευνούμε\", \"ανακαλύψτε\".\n" +
 		"- Write in " + language + ". Greek must have the correct accents. Write a title in normal case, with capitals for one word at most, for emphasis.\n" +
 		"- A title has 30 to 70 characters and starts with the words that people search for.\n" +
 		`- "patterns": 2 or 3 short sentences about which kinds of videos get the most views on this channel and which get the least, from the lists of views. Name the kinds of videos.` + "\n" +
 		`- "titles": exactly 3 entries. "old" is the exact title of one of the latest or weakest videos given. "new" is a better title for the same video. "why" is one short sentence.` + "\n" +
-		`- "video": the exact title of the first latest video. "description": a full description for it: two opening sentences about this video with its main search phrase; then chapters, "00:00 Intro" and lines that start with "[time]", because you do not know the times; then the socials as the full links given; then the line "` + contact + `"; then 2 or 3 hashtags. 120 to 220 words.` + "\n" +
-		`- "tags": 8 to 12 tags for that video: the main search phrase first, then Greek and Greeklish forms, the name of the channel last.` + "\n" +
-		`- "about": a channel description of 80 to 130 words: who the channel is for, what it posts, when if the data says it, and a line for business contact with [e-mail].` + "\n" +
-		`Return only JSON: {"patterns":[],"titles":[{"old":"","new":"","why":""}],"video":"","description":"","tags":[],"about":""}`
+		`- "tags": 8 to 12 tags for the example video: the main search phrase first, then Greek and Greeklish forms, the name of the channel last.` + "\n" +
+		`- "about": a channel description of 80 to 130 words: who the channel is for, what it posts, when if the data says it, and a line for business contact with [e-mail].` + "\n"
+	if vt != nil {
+		sys += `- "video": the exact title of the EXAMPLE VIDEO. "description": a full description for it, from its TRANSCRIPT. Two opening sentences that say what really happens in the video, with its main search phrase. Name the places, foods and products that the creator really visits or tries, in the order of the video, only when the transcript says the name clearly. The transcript is automatic, so a name can be wrong: if a name looks broken, describe the place without the name. Then 5 to 8 chapters, one per line, as "mm:ss Title": the first is "00:00", and each other time is the [mm:ss] of the transcript block where that part starts. Then the socials as the full links given. Then the line "` + contact + `". Then 2 or 3 hashtags. 120 to 220 words.` + "\n" +
+			`- "retention": 2 to 4 moments of the EXAMPLE VIDEO where viewers can leave, from the transcript and the MEASURED facts: for example a long start before the topic of the title begins, a long part without speech or with music only, a long talk away from the topic, or a long end after the content. "start" and "end" are [mm:ss] times of transcript blocks. "what": what happens there, from the transcript, in one or two short sentences (at most 35 words). "why": why viewers leave at such a moment, in one short sentence. "fix": what to change in the next video, in one short sentence. Write to the creator with respect: it is advice, not a criticism. Do not invent a moment that the transcript does not show.` + "\n"
+	} else {
+		sys += `- "video": the exact title of the first latest video. "description": a full description for it: two opening sentences about this video with its main search phrase. You have no transcript, so write NO chapters and NO times, and name no place or product that the title and description do not show. Then the socials as the full links given. Then the line "` + contact + `". Then 2 or 3 hashtags. 100 to 180 words.` + "\n" +
+			`- "retention": an empty list.` + "\n"
+	}
+	sys += `Return only JSON: {"patterns":[],"titles":[{"old":"","new":"","why":""}],"video":"","description":"","tags":[],"about":"","retention":[{"start":"","end":"","what":"","why":"","fix":""}]}`
+
 	var b strings.Builder
 	fmt.Fprintf(&b, "Channel: %s (%s)\nTopic: %s\nSubscribers: %d\nUploads per week: %.1f\nChannel description now: %s\n", c.Title, c.Handle, c.Category, c.Subscribers, c.UploadsPerWeek, clip(c.Description, 400))
 	b.WriteString("Socials, correct links:\n")
@@ -144,11 +176,37 @@ func pitchPrompt(c *model.Creator, long []model.Video, socials map[string]string
 		}
 		fmt.Fprintf(&b, "- %s | %d views\n", v.Title, v.Views)
 	}
+	if vt != nil {
+		fmt.Fprintf(&b, "\nEXAMPLE VIDEO: %s | length %s | %d views\n", vt.Video.Title, clock(vt.Duration), vt.Video.Views)
+		if len(vt.Signals) > 0 {
+			b.WriteString("MEASURED in the transcript:\n")
+			for _, s := range vt.Signals {
+				b.WriteString("- " + s + "\n")
+			}
+		}
+		b.WriteString("TRANSCRIPT (automatic captions, [mm:ss] is where each block starts):\n")
+		for _, bl := range vt.Blocks {
+			fmt.Fprintf(&b, "[%s] %s\n", clock(bl.Start), bl.Text)
+		}
+	}
 	return sys, b.String()
 }
 
-// parsePitchExamples reads the answer of the AI and keeps only what is safe to show.
-func parsePitchExamples(text string, long []model.Video) (*report.PitchExamples, error) {
+// pitchAnswer is the JSON answer of the AI.
+type pitchAnswer struct {
+	report.PitchExamples
+	Retention []struct {
+		Start string `json:"start"`
+		End   string `json:"end"`
+		What  string `json:"what"`
+		Why   string `json:"why"`
+		Fix   string `json:"fix"`
+	} `json:"retention"`
+}
+
+// parsePitchExamples reads the answer of the AI and keeps only what is safe to
+// show: real titles of the channel, and times that the transcript has.
+func parsePitchExamples(text string, long []model.Video, vt *pitchVideoText) (*report.PitchExamples, error) {
 	t := strings.TrimSpace(text)
 	if i := strings.Index(t, "{"); i > 0 {
 		t = t[i:]
@@ -156,7 +214,7 @@ func parsePitchExamples(text string, long []model.Video) (*report.PitchExamples,
 	if j := strings.LastIndex(t, "}"); j >= 0 && j < len(t)-1 {
 		t = t[:j+1]
 	}
-	var in report.PitchExamples
+	var in pitchAnswer
 	if err := json.Unmarshal([]byte(t), &in); err != nil {
 		return nil, fmt.Errorf("channel analysis: %w", err)
 	}
@@ -177,22 +235,73 @@ func parsePitchExamples(text string, long []model.Video) (*report.PitchExamples,
 		}
 		out.Titles = append(out.Titles, report.PitchTitle{Old: old, New: clip(tt.New, 100), Why: clip(tt.Why, 200)})
 	}
-	if video, ok := known[brands.Fold(strings.TrimSpace(in.Video))]; ok {
-		out.Video = video
-	} else if len(long) > 0 {
-		out.Video = long[0].Title
+	var starts []time.Duration
+	var dur time.Duration
+	switch {
+	case vt != nil:
+		out.Video = vt.Video.Title
+		for _, bl := range vt.Blocks {
+			starts = append(starts, bl.Start)
+		}
+		dur = vt.Duration
+	default:
+		if video, ok := known[brands.Fold(strings.TrimSpace(in.Video))]; ok {
+			out.Video = video
+		} else if len(long) > 0 {
+			out.Video = long[0].Title
+		}
 	}
-	out.Description = clip(in.Description, 3000)
+	// A time that the transcript does not have is an invention: it goes.
+	out.Description = clip(fixChapters(in.Description, starts, dur), 3000)
+	out.FromTranscript = vt != nil
 	for _, tag := range in.Tags {
 		if tag = clip(tag, 60); tag != "" && len(out.Tags) < 15 {
 			out.Tags = append(out.Tags, tag)
 		}
 	}
 	out.About = clip(in.About, 1500)
+	if vt != nil {
+		for _, m := range in.Retention {
+			from, ok1 := parseClock(m.Start)
+			to, ok2 := parseClock(m.End)
+			if !ok1 || !ok2 || to <= from || to > dur+5*time.Second || !nearStart(from, starts) || strings.TrimSpace(m.What) == "" || len(out.Moments) >= 4 {
+				continue
+			}
+			out.Moments = append(out.Moments, report.PitchMoment{From: from, To: to, What: clipWords(m.What, 400), Why: clipWords(m.Why, 300), Fix: clipWords(m.Fix, 300)})
+		}
+		sort.SliceStable(out.Moments, func(i, j int) bool { return out.Moments[i].From < out.Moments[j].From })
+		out.Length = dur
+	}
 	if len(out.Titles) == 0 && out.Description == "" {
 		return nil, errors.New("channel analysis: the AI answer has no usable example")
 	}
 	return out, nil
+}
+
+// pitchVideo reads the transcript of the example video and measures it. It
+// returns nil if the video has no public captions.
+func (s *Server) pitchVideo(ctx context.Context, long []model.Video, lang string) *pitchVideoText {
+	yt := s.Audit.YouTube()
+	if yt == nil {
+		return nil
+	}
+	for i, v := range long {
+		if i >= 3 {
+			break // the newest videos only: they show how the creator works now
+		}
+		if v.DurationSec < 90 {
+			continue
+		}
+		tctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		tr, err := yt.Transcript(tctx, v.ID, "el")
+		cancel()
+		if err != nil || tr == nil || len(tr.Lines) < 10 {
+			continue
+		}
+		dur := time.Duration(v.DurationSec) * time.Second
+		return &pitchVideoText{Video: v, Blocks: transcriptBlocks(tr.Lines, dur), Signals: transcriptSignals(tr.Lines, dur, lang), Duration: dur, Auto: tr.Auto}
+	}
+	return nil
 }
 
 // pitchExamples asks the AI for the examples. Without an AI, the page has the rules alone.
@@ -204,14 +313,19 @@ func (s *Server) pitchExamples(ctx context.Context, c *model.Creator, long []mod
 	if len(long) == 0 {
 		return nil, "The channel has no long videos for examples"
 	}
-	sys, prompt := pitchPrompt(c, long, socials, lang)
+	vt := s.pitchVideo(ctx, long, lang)
+	sys, prompt := pitchPrompt(c, long, socials, lang, vt)
 	var last error
 	for _, t := range targets {
-		resp, err := s.AI.Complete(ctx, ai.Request{Provider: t.Provider, Model: t.Model, System: sys, Prompt: prompt, JSON: true, MaxTokens: 5000, Task: model.TaskChannelBrief, User: user})
+		resp, err := s.AI.Complete(ctx, ai.Request{Provider: t.Provider, Model: t.Model, System: sys, Prompt: prompt, JSON: true, MaxTokens: 6000, Task: model.TaskChannelBrief, User: user})
 		if err == nil {
-			ex, perr := parsePitchExamples(resp.Text, long)
+			ex, perr := parsePitchExamples(resp.Text, long, vt)
 			if perr == nil {
-				return ex, ""
+				note := ""
+				if vt == nil {
+					note = "The newest videos have no public captions, so the description example has no chapters and the page has no moments where viewers can leave"
+				}
+				return ex, note
 			}
 			err = perr
 		}
@@ -264,24 +378,10 @@ func (s *Server) makePitchPage(ctx context.Context, c *model.Creator, in pitchRe
 		}
 	}
 
-	progress(0.6, "Finding the brands that fit "+c.Title)
-	var picks []report.PitchBrand
-	var own []string
-	if pv, err := s.buildSponsorPreview(ctx, c); err == nil {
-		for _, b := range pv.picks {
-			picks = append(picks, report.PitchBrand{Name: brands.CleanName(b.Name), Category: brands.CategoryLabel(b.Category, in.Lang), Proof: brands.ProofOf(b)})
-		}
-		for _, b := range pv.Brands {
-			if b.OwnDeal {
-				own = append(own, brands.CleanName(b.Name))
-			}
-		}
-	}
-
-	progress(0.7, "The AI writes the examples for "+c.Title)
+	progress(0.65, "Reading the latest videos and writing the examples for "+c.Title)
 	ex, note := s.pitchExamples(ctx, c, long, socials, in.Lang, user)
 	set := s.Settings.Get()
-	html, err := report.RenderPitch(report.PitchData{Creator: c, Videos: vids, Facts: facts, Links: problems, Examples: ex, Brands: picks, OwnDeals: own,
+	html, err := report.RenderPitch(report.PitchData{Creator: c, Videos: vids, Facts: facts, Links: problems, Examples: ex,
 		Offer: in.Offer, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: in.Lang})
 	if err != nil {
 		return nil, err
