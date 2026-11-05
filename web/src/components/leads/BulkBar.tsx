@@ -3,10 +3,11 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { toast } from 'sonner'
-import { ArrowRightLeft, Bookmark, RefreshCw, Trash2, UserPlus, X } from 'lucide-react'
+import { ArrowRightLeft, Bookmark, PanelsTopLeft, RefreshCw, Trash2, UserPlus, X } from 'lucide-react'
 import { PIPELINE } from '@/lib/meta'
 import type { PipelineStatus } from '@/lib/types'
 import { Button, IconButton, Menu } from '@/components/ui'
+import { PitchBulkDialog } from '@/components/pitch/PitchPagePanel'
 import { ConfirmDialog, statusLabel, useBulkCreators, type BulkAction } from './shared'
 
 export function BulkBar({
@@ -22,6 +23,7 @@ export function BulkBar({
 }) {
   const bulk = useBulkCreators()
   const [confirm, setConfirm] = useState(false)
+  const [pages, setPages] = useState(false)
   const n = ids.length
 
   const run = (action: BulkAction, status?: PipelineStatus, msg?: string) => {
@@ -79,6 +81,9 @@ export function BulkBar({
                 Track
               </Button>
             )}
+            <Button size="sm" variant="ghost" icon={<PanelsTopLeft className="size-3.5" />} disabled={bulk.isPending} onClick={() => setPages(true)}>
+              Analysis pages
+            </Button>
             {reaudit && (
               <Button size="sm" variant="ghost" icon={<RefreshCw className="size-3.5" />} disabled={bulk.isPending} onClick={() => run('audit', undefined, `Re-auditing ${n} creators`)}>
                 Re-audit
@@ -94,6 +99,7 @@ export function BulkBar({
           </motion.div>
         )}
       </AnimatePresence>
+      <PitchBulkDialog ids={ids} open={pages} onOpenChange={setPages} />
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}

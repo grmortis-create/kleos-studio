@@ -245,6 +245,7 @@ func (s *Store) DeleteCreator(ctx context.Context, id int64) error {
 	for _, q := range []string{
 		"DELETE FROM suggestions WHERE creator_id = ?",
 		"DELETE FROM briefs WHERE creator_id = ?",
+		"DELETE FROM pitch_pages WHERE creator_id = ?",
 		"DELETE FROM changes WHERE creator_id = ?",
 		"DELETE FROM videos WHERE creator_id = ?",
 		"DELETE FROM snapshots WHERE creator_id = ?",

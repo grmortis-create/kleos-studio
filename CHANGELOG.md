@@ -4,6 +4,14 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.10.0 - 2026-11-05
+
+- **Channel analysis page** (new): a page with charts for a lead, made from public data, to send with the pitch. It shows the numbers, a chart of the views of the latest videos, the score, what we found (each point with its number), the best and the weakest videos, examples of better titles, a description and tags written by the AI, the correct channel links, the brands that fit, what connecting adds, and your offer. Greek or English. It works on a phone and as a PDF.
+- **Send it** as a private link (it works for 7 days), as an HTML file or as a PDF. Make it in the lead window (new tab **Analysis page**), in **Sponsors → Other channels**, or for many leads at once: select them in the Leads table and click **Analysis pages**.
+- **Broken channel links**: the page finds a link that shows the wrong icon, for example a TikTok link copied inside Instagram, or a link that opens a dead page, for example an Instagram profile card. It gives the correct address.
+- If the last check of the videos is older than 14 days, ViewForge checks them again before it makes the page.
+- Choose the AI of the examples in AI Hub → Routing (**Channel analysis page**).
+
 ## 1.9.0 - 2026-11-05
 
 - **Find sponsors** (new tab on the Sponsors page): Greek and international brands that work with Greek creators, each with its proof. YouTube comes first. TikTok and Instagram can come later on the same list.

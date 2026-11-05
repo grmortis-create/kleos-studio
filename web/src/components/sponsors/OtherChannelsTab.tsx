@@ -12,6 +12,7 @@ import type { PreviewBrand, SponsorChannel, SponsorPreview } from '@/lib/types'
 import { Avatar, Badge, Button, Card, CopyButton, Dialog, EmptyState, ErrorState, Input, Segmented, Select, Skeleton, Switch, Textarea } from '@/components/ui'
 import { InviteDialog } from '@/components/settings/InviteDialog'
 import { OutreachComposer } from '@/components/leads/OutreachComposer'
+import { PitchPagePanel } from '@/components/pitch/PitchPagePanel'
 import { PROOF, categoryLabel, scoreTone } from './BrandsTab'
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' }) {
@@ -200,6 +201,7 @@ function Preview({ p, onEmail }: { p: SponsorPreview; onEmail?: () => void }) {
           </div>
         )}
       </Card>
+      <PitchPagePanel creatorId={p.creatorId} />
       <InviteDialog open={invite} onOpenChange={setInvite} creatorId={p.creatorId} />
     </div>
   )

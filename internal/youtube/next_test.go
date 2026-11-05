@@ -26,7 +26,7 @@ func TestParseNextDescription(t *testing.T) {
 
 	// The first link has no startIndex: JSON leaves out a zero.
 	resp = map[string]any{"a": map[string]any{"videoSecondaryInfoRenderer": map[string]any{"attributedDescription": map[string]any{
-		"content": "link x",
+		"content":     "link x",
 		"commandRuns": []any{map[string]any{"length": float64(4), "onTap": map[string]any{"innertubeCommand": map[string]any{"urlEndpoint": map[string]any{"url": "https://shop.example.com/a"}}}}},
 	}}}}
 	if got := parseNextDescription(resp); got != "https://shop.example.com/a x" {
@@ -35,7 +35,7 @@ func TestParseNextDescription(t *testing.T) {
 
 	// A wrong position must not break the text.
 	resp = map[string]any{"a": map[string]any{"videoSecondaryInfoRenderer": map[string]any{"attributedDescription": map[string]any{
-		"content": "abc",
+		"content":     "abc",
 		"commandRuns": []any{map[string]any{"startIndex": float64(50), "length": float64(4), "onTap": map[string]any{"innertubeCommand": map[string]any{"urlEndpoint": map[string]any{"url": "https://e.com"}}}}},
 	}}}}
 	if got := parseNextDescription(resp); got != "abc" {

@@ -99,6 +99,7 @@ export const TASKS: Record<Task, { label: string; description: string; needsVide
   judge: { label: 'Judge', description: 'A model ranks the answers', needsVideo: false },
   retention: { label: 'Retention review', description: 'Where viewers leave, and what to change in the next video', needsVideo: true },
   sponsor: { label: 'Sponsor pitch', description: 'A pitch to one brand from the real numbers, with the best place in the video', needsVideo: false },
+  channel_brief: { label: 'Channel analysis page', description: 'Examples of better titles, a description and tags for the page that goes to a lead', needsVideo: false },
   brands: { label: 'Find sponsors', description: 'Reads public video descriptions and finds the brands that work with Greek channels', needsVideo: false },
 }
 

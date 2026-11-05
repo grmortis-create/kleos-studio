@@ -311,7 +311,7 @@ export interface KeywordStat {
 
 export type Task =
   | 'titles' | 'description' | 'tags' | 'thumbnail' | 'thumbnail_image' | 'links' | 'full' | 'quick'
-  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips' | 'retention' | 'sponsor' | 'brands'
+  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips' | 'retention' | 'sponsor' | 'brands' | 'channel_brief'
 
 export interface TitleIdea { text: string; angle?: string; why?: string; score: number }
 
@@ -1302,6 +1302,19 @@ export interface Brand {
   topSubscribers?: number
   evidence?: BrandEvidence[]
   matches?: BrandMatch[]
+}
+
+export interface PitchPage {
+  id: number
+  creatorId: number
+  lang: 'el' | 'en'
+  createdAt: string
+  withAi: boolean
+  aiNote?: string
+  linkId?: string
+  url?: string
+  expiresAt?: string
+  linkError?: string
 }
 
 export interface PreviewBrand {

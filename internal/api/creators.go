@@ -305,6 +305,7 @@ func (s *Server) deleteCreator(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	s.deletePitchLinks(r.Context(), id)
 	if err := s.Store.DeleteCreator(r.Context(), id); err != nil {
 		fail(w, err)
 		return

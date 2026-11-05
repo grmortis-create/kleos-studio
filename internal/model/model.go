@@ -388,6 +388,7 @@ const (
 	TaskRetention       = "retention"        // AI review of where the viewers of a video leave
 	TaskSponsor         = "sponsor"          // AI pitch of one channel to one brand
 	TaskBrands          = "brands"           // AI reads video descriptions and finds the sponsors
+	TaskChannelBrief    = "channel_brief"    // AI writes the examples of a channel analysis page
 	TaskJudge           = "judge"            // pick the best among candidates
 )
 
@@ -814,6 +815,21 @@ const (
 	BrandDeal      = "deal"
 	BrandNo        = "no"
 )
+
+// PitchPage is a channel analysis page for a creator, made from public data.
+type PitchPage struct {
+	ID        int64     `json:"id"`
+	CreatorID int64     `json:"creatorId"`
+	Lang      string    `json:"lang"`
+	CreatedAt time.Time `json:"createdAt"`
+	WithAI    bool      `json:"withAi"`              // the AI wrote the examples
+	AINote    string    `json:"aiNote,omitempty"`    // why the page has no AI examples
+	LinkID    string    `json:"linkId,omitempty"`    // the online copy, if there is one
+	LinkKey   string    `json:"-"`                   // its key: sealed in the database
+	URL       string    `json:"url,omitempty"`       // the private link, with the key
+	ExpiresAt time.Time `json:"expiresAt,omitempty"` // the online copy deletes itself
+	LinkError string    `json:"linkError,omitempty"` // why the page has no private link
+}
 
 // How strong the page from the web research is.
 const (

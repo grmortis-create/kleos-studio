@@ -1,0 +1,466 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"kleos/internal/ai"
+	"kleos/internal/audit"
+	"kleos/internal/brands"
+	"kleos/internal/cloud"
+	"kleos/internal/insights"
+	"kleos/internal/jobs"
+	"kleos/internal/model"
+	"kleos/internal/report"
+	"kleos/internal/store"
+)
+
+// Channel analysis pages: a page with charts for a lead, from public data, to
+// send with the pitch. The same job works for one creator or for many.
+
+const (
+	pitchAuditMaxAge = 14 * 24 * time.Hour // an older check is done again first
+	pitchLinkTTL     = 7 * 24 * time.Hour  // the online copy deletes itself after this time
+)
+
+type pitchReq struct {
+	IDs     []int64 `json:"ids"` // bulk only
+	Lang    string  `json:"lang"`
+	Offer   string  `json:"offer"`
+	Publish bool    `json:"publish"`
+}
+
+func (in *pitchReq) normalize() {
+	if in.Lang != "en" {
+		in.Lang = "el"
+	}
+	in.Offer = strings.TrimSpace(in.Offer)
+	if r := []rune(in.Offer); len(r) > 600 {
+		in.Offer = string(r[:600])
+	}
+}
+
+// pitchPageOut adds the private link, while it still works.
+func (s *Server) pitchPageOut(p model.PitchPage) model.PitchPage {
+	if p.LinkID != "" && p.LinkKey != "" {
+		p.ExpiresAt = p.CreatedAt.Add(pitchLinkTTL)
+		if time.Now().Before(p.ExpiresAt) {
+			p.URL = cloud.URL(s.cloudClient().BaseURL, p.LinkID, p.LinkKey)
+		}
+	}
+	return p
+}
+
+// taskTargets returns the AI for a task. The texts here are public, so if the
+// agency did not choose an AI for this task, the other ready AIs take over when
+// the first one fails or is at its limit.
+func (s *Server) taskTargets(ctx context.Context, task string) []model.AITarget {
+	targets := s.defaultTargets(ctx, task)
+	if len(targets) == 0 {
+		return nil
+	}
+	if t, chosen := s.Settings.Get().Routing[task]; chosen && t.Provider != "" {
+		return targets
+	}
+	for _, p := range s.readyTextProviders(ctx) {
+		if p.ID != targets[0].Provider {
+			targets = append(targets, model.AITarget{Provider: p.ID, Model: p.DefaultModel})
+		}
+	}
+	return targets
+}
+
+func clip(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
+}
+
+// pitchPrompt asks the AI for the examples of the page. Only public data goes out.
+func pitchPrompt(c *model.Creator, long []model.Video, socials map[string]string, lang string) (string, string) {
+	language := "Greek"
+	contact := "📩 Για συνεργασίες: [e-mail]"
+	if lang == "en" {
+		language, contact = "English", "📩 Business: [e-mail]"
+	}
+	sys := "You are a YouTube optimization expert for Greek creators. You write examples of improvements for a page that an agency sends to a creator before they work together.\n" +
+		"Rules:\n" +
+		"- Use only the data given. Never invent numbers, events, people or facts that the titles and descriptions do not show. Where you do not know, write in general words.\n" +
+		"- Keep the voice, the energy and the humour of the creator. A better title is not a boring title.\n" +
+		"- Write in " + language + ". Greek must have the correct accents. Write a title in normal case, with capitals for one word at most, for emphasis.\n" +
+		"- A title has 30 to 70 characters and starts with the words that people search for.\n" +
+		`- "patterns": 2 or 3 short sentences about which kinds of videos get the most views on this channel and which get the least, from the lists of views. Name the kinds of videos.` + "\n" +
+		`- "titles": exactly 3 entries. "old" is the exact title of one of the latest or weakest videos given. "new" is a better title for the same video. "why" is one short sentence.` + "\n" +
+		`- "video": the exact title of the first latest video. "description": a full description for it: two opening sentences about this video with its main search phrase; then chapters, "00:00 Intro" and lines that start with "[time]", because you do not know the times; then the socials as the full links given; then the line "` + contact + `"; then 2 or 3 hashtags. 120 to 220 words.` + "\n" +
+		`- "tags": 8 to 12 tags for that video: the main search phrase first, then Greek and Greeklish forms, the name of the channel last.` + "\n" +
+		`- "about": a channel description of 80 to 130 words: who the channel is for, what it posts, when if the data says it, and a line for business contact with [e-mail].` + "\n" +
+		`Return only JSON: {"patterns":[],"titles":[{"old":"","new":"","why":""}],"video":"","description":"","tags":[],"about":""}`
+	var b strings.Builder
+	fmt.Fprintf(&b, "Channel: %s (%s)\nTopic: %s\nSubscribers: %d\nUploads per week: %.1f\nChannel description now: %s\n", c.Title, c.Handle, c.Category, c.Subscribers, c.UploadsPerWeek, clip(c.Description, 400))
+	b.WriteString("Socials, correct links:\n")
+	keys := make([]string, 0, len(socials))
+	for k := range socials {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Fprintf(&b, "- %s: %s\n", k, socials[k])
+	}
+	b.WriteString("\nLATEST VIDEOS (newest first):\n")
+	for i, v := range long {
+		if i >= 5 {
+			break
+		}
+		fmt.Fprintf(&b, "%d. %s | %d views | %s\n   Description: %s\n   Tags: %s\n", i+1, v.Title, v.Views, v.PublishedAt.Format("2006-01-02"), clip(strings.ReplaceAll(v.Description, "\n", " / "), 500), strings.Join(v.Tags, ", "))
+	}
+	byViews := append([]model.Video(nil), long...)
+	sort.SliceStable(byViews, func(i, j int) bool { return byViews[i].Views > byViews[j].Views })
+	b.WriteString("\nMOST VIEWED:\n")
+	for i, v := range byViews {
+		if i >= 8 {
+			break
+		}
+		fmt.Fprintf(&b, "- %s | %d views\n", v.Title, v.Views)
+	}
+	var year []model.Video
+	for _, v := range long {
+		if age := time.Since(v.PublishedAt); age <= 365*24*time.Hour && age >= 14*24*time.Hour {
+			year = append(year, v)
+		}
+	}
+	sort.SliceStable(year, func(i, j int) bool { return year[i].Views < year[j].Views })
+	b.WriteString("\nLEAST VIEWED IN THE LAST YEAR:\n")
+	for i, v := range year {
+		if i >= 6 {
+			break
+		}
+		fmt.Fprintf(&b, "- %s | %d views\n", v.Title, v.Views)
+	}
+	return sys, b.String()
+}
+
+// parsePitchExamples reads the answer of the AI and keeps only what is safe to show.
+func parsePitchExamples(text string, long []model.Video) (*report.PitchExamples, error) {
+	t := strings.TrimSpace(text)
+	if i := strings.Index(t, "{"); i > 0 {
+		t = t[i:]
+	}
+	if j := strings.LastIndex(t, "}"); j >= 0 && j < len(t)-1 {
+		t = t[:j+1]
+	}
+	var in report.PitchExamples
+	if err := json.Unmarshal([]byte(t), &in); err != nil {
+		return nil, fmt.Errorf("channel analysis: %w", err)
+	}
+	known := map[string]string{}
+	for _, v := range long {
+		known[brands.Fold(strings.TrimSpace(v.Title))] = v.Title
+	}
+	out := &report.PitchExamples{}
+	for _, p := range in.Patterns {
+		if p = clip(p, 300); p != "" && len(out.Patterns) < 3 {
+			out.Patterns = append(out.Patterns, p)
+		}
+	}
+	for _, tt := range in.Titles {
+		old, ok := known[brands.Fold(strings.TrimSpace(tt.Old))]
+		if !ok || strings.TrimSpace(tt.New) == "" || len(out.Titles) >= 3 {
+			continue // a title that the channel does not have is an invention
+		}
+		out.Titles = append(out.Titles, report.PitchTitle{Old: old, New: clip(tt.New, 100), Why: clip(tt.Why, 200)})
+	}
+	if video, ok := known[brands.Fold(strings.TrimSpace(in.Video))]; ok {
+		out.Video = video
+	} else if len(long) > 0 {
+		out.Video = long[0].Title
+	}
+	out.Description = clip(in.Description, 3000)
+	for _, tag := range in.Tags {
+		if tag = clip(tag, 60); tag != "" && len(out.Tags) < 15 {
+			out.Tags = append(out.Tags, tag)
+		}
+	}
+	out.About = clip(in.About, 1500)
+	if len(out.Titles) == 0 && out.Description == "" {
+		return nil, errors.New("channel analysis: the AI answer has no usable example")
+	}
+	return out, nil
+}
+
+// pitchExamples asks the AI for the examples. Without an AI, the page has the rules alone.
+func (s *Server) pitchExamples(ctx context.Context, c *model.Creator, long []model.Video, socials map[string]string, lang, user string) (*report.PitchExamples, string) {
+	targets := s.taskTargets(ctx, model.TaskChannelBrief)
+	if len(targets) == 0 {
+		return nil, "No AI is connected, so the page has the rules without examples"
+	}
+	if len(long) == 0 {
+		return nil, "The channel has no long videos for examples"
+	}
+	sys, prompt := pitchPrompt(c, long, socials, lang)
+	var last error
+	for _, t := range targets {
+		resp, err := s.AI.Complete(ctx, ai.Request{Provider: t.Provider, Model: t.Model, System: sys, Prompt: prompt, JSON: true, MaxTokens: 5000, Task: model.TaskChannelBrief, User: user})
+		if err == nil {
+			ex, perr := parsePitchExamples(resp.Text, long)
+			if perr == nil {
+				return ex, ""
+			}
+			err = perr
+		}
+		last = err
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return nil, "The AI did not answer, so the page has the rules without examples: " + clip(last.Error(), 160)
+}
+
+// makePitchPage makes the page of one creator, and its private link if asked.
+func (s *Server) makePitchPage(ctx context.Context, c *model.Creator, in pitchReq, user string, progress func(float64, string)) (*model.PitchPage, error) {
+	if c.ChannelID == "" {
+		return nil, errors.New("this creator has no YouTube channel")
+	}
+	if c.LastAuditAt == nil || c.Scores.VideosAnalyzed == 0 || time.Since(*c.LastAuditAt) > pitchAuditMaxAge {
+		progress(0.02, "Checking the videos of "+c.Title)
+		cr, err := s.Audit.AuditCreator(ctx, c.ID, audit.Options{}, func(p float64, m string) { progress(0.02+0.55*p, m) })
+		if err != nil {
+			return nil, fmt.Errorf("check of the videos: %w", err)
+		}
+		s.afterAudit(cr, user)
+		c = cr
+	}
+	vids, err := s.Store.ListVideos(ctx, store.VideoFilter{CreatorID: c.ID})
+	if err != nil {
+		return nil, err
+	}
+	var long []model.Video
+	for _, v := range vids {
+		if !v.IsShort && !v.IsLive && !v.PublishedAt.IsZero() && (v.Privacy == "" || v.Privacy == "public") {
+			long = append(long, v)
+		}
+	}
+	sort.SliceStable(long, func(i, j int) bool { return long[i].PublishedAt.After(long[j].PublishedAt) })
+	facts := insights.BuildSponsorFacts(insights.SponsorInput{Creator: c, Videos: vids})
+	problems := insights.ChannelLinkProblems(c.Links)
+
+	// The socials for the examples: the creator's, with the broken links corrected.
+	socials := map[string]string{}
+	for k, v := range c.Socials {
+		if v != "" && !strings.HasPrefix(v, "mailto:") {
+			socials[k] = v
+		}
+	}
+	for _, p := range problems {
+		if p.Target != "" && p.Correct != "" {
+			socials[p.Target] = p.Correct
+		}
+	}
+
+	progress(0.6, "Finding the brands that fit "+c.Title)
+	var picks []report.PitchBrand
+	var own []string
+	if pv, err := s.buildSponsorPreview(ctx, c); err == nil {
+		for _, b := range pv.picks {
+			picks = append(picks, report.PitchBrand{Name: brands.CleanName(b.Name), Category: brands.CategoryLabel(b.Category, in.Lang), Proof: brands.ProofOf(b)})
+		}
+		for _, b := range pv.Brands {
+			if b.OwnDeal {
+				own = append(own, brands.CleanName(b.Name))
+			}
+		}
+	}
+
+	progress(0.7, "The AI writes the examples for "+c.Title)
+	ex, note := s.pitchExamples(ctx, c, long, socials, in.Lang, user)
+	set := s.Settings.Get()
+	html, err := report.RenderPitch(report.PitchData{Creator: c, Videos: vids, Facts: facts, Links: problems, Examples: ex, Brands: picks, OwnDeals: own,
+		Offer: in.Offer, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: in.Lang})
+	if err != nil {
+		return nil, err
+	}
+	page := &model.PitchPage{CreatorID: c.ID, Lang: in.Lang, WithAI: ex != nil, AINote: note}
+	if in.Publish {
+		progress(0.9, "Making the private link")
+		cl := s.cloudClient()
+		if !cl.Configured() {
+			page.LinkError = "The online pages are not set up: open Settings → Online pages"
+		} else if id, key, err := cloud.NewLink(); err != nil {
+			page.LinkError = err.Error()
+		} else if err := cl.Put(ctx, id, key, html); err != nil {
+			page.LinkError = clip(err.Error(), 200)
+		} else {
+			page.LinkID, page.LinkKey = id, key
+		}
+	}
+	removed, err := s.Store.SavePitchPage(ctx, page, html)
+	if err != nil {
+		return nil, err
+	}
+	for _, old := range removed {
+		if old.LinkID != "" {
+			_ = s.cloudClient().Delete(ctx, old.LinkID)
+		}
+	}
+	s.activityAs(user, "pitch.page", "Channel analysis page · "+c.Title, c.ID, "")
+	out := s.pitchPageOut(*page)
+	return &out, nil
+}
+
+// POST /api/creators/{id}/pitch-page {lang, offer, publish}
+func (s *Server) createPitchPage(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt(r, "id")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var in pitchReq
+	_ = decode(r, &in)
+	in.normalize()
+	c, err := s.Store.GetCreator(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	user := userName(r)
+	job := s.Jobs.Start("pitch_page", "Channel analysis page · "+trimRunes(c.Title, 40), model.Job{CreatorID: c.ID, CreatedBy: user}, func(ctx context.Context, ctl *jobs.Ctl) (any, error) {
+		p, err := s.makePitchPage(ctx, c, in, user, ctl.Progress)
+		if err != nil {
+			return nil, err
+		}
+		ctl.Progress(1, "The page is ready")
+		return map[string]any{"pageId": p.ID, "url": p.URL}, nil
+	})
+	ok(w, job)
+}
+
+// POST /api/pitch-pages/bulk {ids, lang, offer, publish}: one page for each creator.
+func (s *Server) bulkPitchPages(w http.ResponseWriter, r *http.Request) {
+	var in pitchReq
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	in.normalize()
+	if len(in.IDs) == 0 {
+		writeErr(w, http.StatusBadRequest, "choose at least one creator")
+		return
+	}
+	if len(in.IDs) > 100 {
+		writeErr(w, http.StatusBadRequest, "choose 100 creators or fewer")
+		return
+	}
+	user := userName(r)
+	ids := append([]int64(nil), in.IDs...)
+	job := s.Jobs.Start("pitch_page", fmt.Sprintf("Channel analysis pages · %d creators", len(ids)), model.Job{CreatedBy: user}, func(ctx context.Context, ctl *jobs.Ctl) (any, error) {
+		type failure struct {
+			CreatorID int64  `json:"creatorId"`
+			Title     string `json:"title"`
+			Error     string `json:"error"`
+		}
+		made := 0
+		var failed []failure
+		for i, id := range ids {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			base, part := float64(i)/float64(len(ids)), 1/float64(len(ids))
+			step := func(p float64, m string) { ctl.Progress(base+part*p, fmt.Sprintf("%d of %d · %s", i+1, len(ids), m)) }
+			c, err := s.Store.GetCreator(ctx, id)
+			if err == nil {
+				_, err = s.makePitchPage(ctx, c, in, user, step)
+			}
+			if err != nil {
+				title := fmt.Sprint(id)
+				if c != nil {
+					title = c.Title
+				}
+				failed = append(failed, failure{CreatorID: id, Title: title, Error: clip(err.Error(), 200)})
+				continue
+			}
+			made++
+		}
+		ctl.Progress(1, fmt.Sprintf("%d pages ready", made))
+		return map[string]any{"made": made, "failed": failed}, nil
+	})
+	ok(w, job)
+}
+
+// GET /api/creators/{id}/pitch-pages
+func (s *Server) listPitchPages(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt(r, "id")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	list, err := s.Store.ListPitchPages(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	for i := range list {
+		list[i] = s.pitchPageOut(list[i])
+	}
+	ok(w, list)
+}
+
+// GET /api/pitch-pages/{id}/view (download=1, format=pdf)
+func (s *Server) viewPitchPage(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt(r, "id")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	p, html, err := s.Store.GetPitchPage(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	name := fmt.Sprintf("viewforge-analysis-%d", p.CreatorID)
+	if c, err := s.Store.GetCreator(r.Context(), p.CreatorID); err == nil && c.ChannelID != "" {
+		name = "viewforge-analysis-" + c.ChannelID
+	}
+	s.sendReport(w, r, html, name)
+}
+
+// DELETE /api/pitch-pages/{id}: the page and its online copy.
+func (s *Server) deletePitchPage(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt(r, "id")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	p, _, err := s.Store.GetPitchPage(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if p.LinkID != "" {
+		_ = s.cloudClient().Delete(r.Context(), p.LinkID)
+	}
+	if err := s.Store.DeletePitchPage(r.Context(), id); err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, map[string]any{"ok": true})
+}
+
+// deletePitchLinks removes the online copies of a creator's pages.
+func (s *Server) deletePitchLinks(ctx context.Context, creatorID int64) {
+	list, err := s.Store.ListPitchPages(ctx, creatorID)
+	if err != nil {
+		return
+	}
+	for _, p := range list {
+		if p.LinkID != "" {
+			_ = s.cloudClient().Delete(ctx, p.LinkID)
+		}
+	}
+}

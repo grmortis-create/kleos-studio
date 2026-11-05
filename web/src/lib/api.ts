@@ -311,6 +311,12 @@ export const api = {
   resultsReportUrl: (id: number, month: string, lang?: 'el' | 'en') => `/api/creators/${id}/results${qs({ month, lang, format: 'pdf' })}`,
   mediaKitUrl: (id: number, lang?: 'el' | 'en') => `/api/creators/${id}/media-kit${qs({ lang, format: 'pdf' })}`,
   sponsorChannels: () => get<T.SponsorChannel[]>('/api/sponsors'),
+  pitchPages: (creatorId: number) => get<T.PitchPage[]>(`/api/creators/${creatorId}/pitch-pages`),
+  createPitchPage: (creatorId: number, o: { lang: 'el' | 'en'; offer: string; publish: boolean }) => post<T.Job>(`/api/creators/${creatorId}/pitch-page`, o),
+  bulkPitchPages: (o: { ids: number[]; lang: 'el' | 'en'; offer: string; publish: boolean }) => post<T.Job>('/api/pitch-pages/bulk', o),
+  pitchPageUrl: (id: number, o: { download?: boolean; pdf?: boolean } = {}) =>
+    `/api/pitch-pages/${id}/view${qs({ download: o.download ? 1 : undefined, format: o.pdf ? 'pdf' : undefined })}`,
+  deletePitchPage: (id: number) => del<{ ok: boolean }>(`/api/pitch-pages/${id}`),
   sponsorPreview: (creatorId: number) => get<T.SponsorPreview>(`/api/creators/${creatorId}/sponsor-preview`),
   brands: () => get<T.Brand[]>('/api/brands'),
   scanBrands: (o: { maxChannels?: number; niche?: string; again?: boolean }) => post<T.Job>('/api/brands/scan', o),

@@ -53,6 +53,7 @@ type sponsorPreview struct {
 	Brands       []previewBrand     `json:"brands"`
 	MessageEl    string             `json:"messageEl"`
 	MessageEn    string             `json:"messageEn"`
+	picks        []model.Brand      // the brands of the message, for the analysis page
 }
 
 // publicVideos returns what is public about the videos of a channel: the saved
@@ -161,6 +162,7 @@ func (s *Server) buildSponsorPreview(ctx context.Context, c *model.Creator) (*sp
 			Regulated: brands.IsRegulated(b.Category), OwnDeal: brands.OwnDeal(b, c.ChannelID)})
 	}
 	picks := brands.Pick(keep, c.ChannelID, 6)
+	p.picks = picks
 	agency := s.Settings.Get().AgencyName
 	p.MessageEl = brands.ProspectMessage("el", c.Title, facts, picks, agency)
 	p.MessageEn = brands.ProspectMessage("en", c.Title, facts, picks, agency)

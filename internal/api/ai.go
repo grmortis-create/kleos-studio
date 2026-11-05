@@ -671,6 +671,8 @@ func taskLabel(task string) string {
 		return "Sponsor pitch"
 	case model.TaskBrands:
 		return "Find sponsors"
+	case model.TaskChannelBrief:
+		return "Channel analysis page"
 	}
 	return task
 }

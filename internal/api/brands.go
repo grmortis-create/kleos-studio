@@ -127,19 +127,7 @@ func (s *Server) scanBrands(w http.ResponseWriter, r *http.Request) {
 // agency did not choose an AI for this task, the other ready AIs can take over
 // when the first one is at its limit.
 func (s *Server) brandTargets(ctx context.Context) []model.AITarget {
-	targets := s.defaultTargets(ctx, model.TaskBrands)
-	if len(targets) == 0 {
-		return nil
-	}
-	if t, chosen := s.Settings.Get().Routing[model.TaskBrands]; chosen && t.Provider != "" {
-		return targets
-	}
-	for _, p := range s.readyTextProviders(ctx) {
-		if p.ID != targets[0].Provider {
-			targets = append(targets, model.AITarget{Provider: p.ID, Model: p.DefaultModel})
-		}
-	}
-	return targets
+	return s.taskTargets(ctx, model.TaskBrands)
 }
 
 // POST /api/brands {name, website, category, greek}: a brand that the agency knows.

@@ -117,6 +117,20 @@ var categoryEl = map[string]string{
 	"kids": "παιδικά", "health": "υγεία", "entertainment": "ψυχαγωγία", "energy": "ενέργεια", "other": "άλλο",
 }
 
+// CategoryLabel is the name of a category for a reader: Greek or English.
+func CategoryLabel(category, lang string) string {
+	if lang == "en" {
+		if category == "" {
+			return "other"
+		}
+		return category
+	}
+	if l := categoryEl[category]; l != "" {
+		return l
+	}
+	return categoryEl["other"]
+}
+
 // ProspectMessage writes the message for a creator who has not connected yet. It
 // says what is known, what connecting adds, and it promises no deal.
 func ProspectMessage(lang, channel string, f model.SponsorFacts, picks []model.Brand, agency string) string {

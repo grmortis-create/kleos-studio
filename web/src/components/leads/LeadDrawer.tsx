@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowUpRight, BadgeCheck, Check, ExternalLink, Flame, Mail, NotebookPen, Send, UserPlus } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Check, ExternalLink, Flame, Mail, NotebookPen, Send, UserPlus, PanelsTopLeft } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ago, channelUrl, compact, num, pct } from '@/lib/format'
 import { useDebounced } from '@/lib/hooks'
@@ -15,6 +15,7 @@ import { Avatar, Badge, Button, CopyButton, ErrorState, Select, Sheet, Skeleton,
 import { BandBadge, ElementRow, ScoreRing } from '@/components/score'
 import { truncateUrl } from '@/components/domain'
 import { OutreachComposer } from './OutreachComposer'
+import { PitchPagePanel } from '@/components/pitch/PitchPagePanel'
 import {
   LEAD_ELEMENTS,
   NicheTag,
@@ -93,9 +94,10 @@ export function LeadDrawer({
             items={[
               { value: 'overview', label: 'Overview', icon: <Flame /> },
               { value: 'outreach', label: 'Outreach', icon: <Send /> },
+              { value: 'page', label: 'Analysis page', icon: <PanelsTopLeft /> },
             ]}
           />
-          {tab === 'overview' ? <Overview c={c} /> : <OutreachComposer creator={c} />}
+          {tab === 'overview' ? <Overview c={c} /> : tab === 'page' ? <PitchPagePanel creatorId={c.id} /> : <OutreachComposer creator={c} />}
         </div>
       )}
     </Sheet>
