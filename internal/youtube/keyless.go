@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"kleos/internal/model"
 )
@@ -1066,6 +1067,87 @@ func (c *Client) klNext(ctx context.Context, id string) (comments int64, likes i
 	return comments, likes, commentsOK, likesOK, nil
 }
 
+// nextInfo is what /next gives about a video without /player.
+type nextInfo struct {
+	Description         string
+	Comments, Likes     int64
+	CommentsOK, LikesOK bool
+}
+
+// klNextInfo reads the description and the counts of a video from /next. It is
+// fast, and it works when /player answers with a bot check.
+func (c *Client) klNextInfo(ctx context.Context, id string) (*nextInfo, error) {
+	resp, err := c.innertube(ctx, "next", map[string]any{"videoId": id})
+	if err != nil {
+		return nil, err
+	}
+	info := &nextInfo{Description: parseNextDescription(resp)}
+	info.Comments, info.CommentsOK = parseCommentCount(resp)
+	info.Likes, info.LikesOK = parseLikeCount(resp)
+	return info, nil
+}
+
+// parseNextDescription reads the description of a /next response. The text shows
+// links in a short form, so the real address comes from the command runs.
+func parseNextDescription(resp map[string]any) string {
+	info := asMap(findFirst(resp, "videoSecondaryInfoRenderer"))
+	if info == nil {
+		return ""
+	}
+	attr := asMap(info["attributedDescription"])
+	content, _ := attr["content"].(string)
+	if content == "" {
+		return text(info["description"])
+	}
+	type link struct {
+		start, length int
+		url           string
+	}
+	var links []link
+	for _, r := range asSlice(attr["commandRuns"]) {
+		run := asMap(r)
+		length, ok := run["length"].(float64)
+		if !ok {
+			continue
+		}
+		start, _ := run["startIndex"].(float64)
+		raw, _ := dig(run, "onTap", "innertubeCommand", "urlEndpoint", "url").(string)
+		if target := externalLink(raw); target != "" {
+			links = append(links, link{int(start), int(length), target})
+		}
+	}
+	if len(links) == 0 {
+		return content
+	}
+	// The positions count UTF-16 units. An emoji is two units.
+	units := utf16.Encode([]rune(content))
+	sort.Slice(links, func(i, j int) bool { return links[i].start > links[j].start })
+	for _, l := range links {
+		if l.start < 0 || l.length < 0 || l.start+l.length > len(units) {
+			continue
+		}
+		units = append(append(append([]uint16{}, units[:l.start]...), utf16.Encode([]rune(l.url))...), units[l.start+l.length:]...)
+	}
+	return string(utf16.Decode(units))
+}
+
+// externalLink returns the address behind a YouTube link, or "" for a link
+// inside YouTube.
+func externalLink(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || raw == "" {
+		return ""
+	}
+	if strings.HasSuffix(u.Path, "/redirect") {
+		return u.Query().Get("q")
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" || strings.Contains(host, "youtube.com") || strings.Contains(host, "youtu.be") {
+		return ""
+	}
+	return raw
+}
+
 func (c *Client) klGetVideo(ctx context.Context, id string, withComments bool) (*model.Video, error) {
 	p, err := c.klPlayer(ctx, id)
 	if err != nil {
@@ -1240,13 +1322,26 @@ func (c *Client) klListVideos(ctx context.Context, channelID string, opts ListOp
 	err := forEach(ctx, len(cands), videoConcurrency, func(i int) {
 		defer progress()
 		cd := cands[i]
+		if opts.ListOnly {
+			details[i] = detail{v: videoFromItem(cd.item, channelID), ok: true, live: cd.item.Live}
+			return
+		}
 		p, err := c.klPlayer(ctx, cd.item.ID)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {
 				return
 			}
 			c.noteError(err)
-			details[i] = detail{v: videoFromItem(cd.item, channelID), ok: true, live: cd.item.Live}
+			v := videoFromItem(cd.item, channelID)
+			// A bot check on /player usually does not stop /next, and /next has the
+			// description. Without this, the video looks as if it has no description.
+			var known *playerInfo
+			if info, nerr := c.klNextInfo(ctx, cd.item.ID); nerr == nil {
+				v.Description = info.Description
+				v.Comments, v.Likes = info.Comments, info.Likes
+				known = &playerInfo{Comments: info.Comments, CommentsKnown: info.CommentsOK, Likes: info.Likes, LikesKnown: info.LikesOK}
+			}
+			details[i] = detail{v: v, ok: true, live: cd.item.Live, p: known}
 			return
 		}
 		v := p.toVideo()

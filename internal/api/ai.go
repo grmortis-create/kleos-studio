@@ -362,6 +362,9 @@ func (s *Server) runGeneration(ctx context.Context, ctl *jobs.Ctl, in generateRe
 	}
 	base := ai.TaskInput{Task: in.Task, Creator: tc.creator, Video: tc.video, Videos: tc.videos, Scores: scores, ThumbImage: tc.thumb,
 		Language: in.Language, Tone: in.Tone, Count: in.Count, Instructions: in.Instructions, User: user}
+	if in.Task == model.TaskOutreach {
+		base.Instructions = strings.TrimSpace(base.Instructions + "\n" + s.outreachSponsorNote(ctx, tc.creator))
+	}
 	// Learn from what the agency picked before (titles, descriptions).
 	switch in.Task {
 	case model.TaskTitles, model.TaskDescription, model.TaskFull, model.TaskQuick:
@@ -666,6 +669,8 @@ func taskLabel(task string) string {
 		return "Retention review"
 	case model.TaskSponsor:
 		return "Sponsor pitch"
+	case model.TaskBrands:
+		return "Find sponsors"
 	}
 	return task
 }

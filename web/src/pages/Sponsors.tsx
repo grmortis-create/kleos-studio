@@ -2,15 +2,17 @@
 // pitch for one brand with the best placement in the video. Each channel stays
 // on its own: YouTube's rules forbid combining the data of different channels.
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { AlertTriangle, BadgeEuro, ChevronDown, FileText, Megaphone, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, BadgeEuro, ChevronDown, FileText, Megaphone, Search, Sparkles, Trash2, UserPlus, Users } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ago, compact, cn, duration, num, pct } from '@/lib/format'
-import { trackJob } from '@/lib/live'
 import type { SponsorChannel, SponsorFacts, SponsorPitch } from '@/lib/types'
-import { Avatar, Badge, Button, Card, CopyButton, Dialog, EmptyState, ErrorState, Field, IconButton, Input, Menu, PageHeader, Segmented, Skeleton, Switch, Textarea } from '@/components/ui'
+import { Avatar, Button, Card, Dialog, EmptyState, ErrorState, IconButton, Menu, PageHeader, Select, Skeleton, Switch, Tabs } from '@/components/ui'
+import { BrandsTab } from '@/components/sponsors/BrandsTab'
+import { OtherChannelsTab } from '@/components/sponsors/OtherChannelsTab'
+import { NewPitch, PitchView } from '@/components/sponsors/PitchDialog'
 
 const share = (x: number) => `${(x * 100).toFixed(0)}%`
 
@@ -54,156 +56,6 @@ function Facts({ f }: { f: SponsorFacts }) {
   )
 }
 
-function PitchView({ p }: { p: SponsorPitch }) {
-  const all = [p.subject, p.email].filter(Boolean).join('\n\n')
-  return (
-    <div className="space-y-4">
-      {p.quote ? (
-        <p className="text-[13px] text-fg-2">
-          Price for one sponsorship in one long video: <b className="text-fg">{num(Math.round(p.quote))} €</b> ({p.facts.avgViews.toLocaleString()} average views at {p.cpm} € for 1,000 views).
-        </p>
-      ) : null}
-      <div>
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="text-[12.5px] font-semibold text-fg">E-mail to the sponsor</span>
-          <CopyButton text={all} size="xs" label="Copy e-mail" />
-        </div>
-        <div className="max-h-72 overflow-auto rounded-xl border border-line bg-surface-2 p-3 text-[13px] whitespace-pre-wrap text-fg-2">
-          <b className="text-fg">{p.subject}</b>
-          {'\n\n'}
-          {p.email}
-        </div>
-      </div>
-      {p.placements.length > 0 && (
-        <div className="space-y-2">
-          <div className="text-[12.5px] font-semibold text-fg">Where the sponsorship goes in the video</div>
-          {p.placements.map((a, i) => (
-            <div key={i} className="space-y-1 rounded-xl border border-line p-3 text-[12.5px]">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={i === 0 ? 'good' : 'neutral'}>{i === 0 ? 'Main' : 'Other'}</Badge>
-                <b className="text-fg">{a.name}</b>
-                {a.id && (
-                  <span className="text-fg-3 tabular">
-                    at {share(a.share)} of the video (about {duration(a.atSec)}) · {share(a.audience)} still watch · about {num(a.viewers)} viewers
-                  </span>
-                )}
-              </div>
-              <p className="text-fg-2">{a.why}</p>
-              {a.script && (
-                <details>
-                  <summary className="cursor-pointer font-medium text-accent">The read for the creator</summary>
-                  <p className="mt-1 whitespace-pre-wrap text-fg-2">{a.script}</p>
-                  <div className="mt-1">
-                    <CopyButton text={a.script} size="xs" label="Copy the read" />
-                  </div>
-                </details>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      {p.whyFit.length > 0 && (
-        <div>
-          <div className="mb-1 text-[12.5px] font-semibold text-fg">Why it fits</div>
-          <ul className="list-disc space-y-0.5 pl-5 text-[12.5px] text-fg-2">
-            {p.whyFit.map((x, i) => (
-              <li key={i}>{x}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {p.talkingPoints.length > 0 && (
-        <div>
-          <div className="mb-1 text-[12.5px] font-semibold text-fg">What the creator should say</div>
-          <ul className="list-disc space-y-0.5 pl-5 text-[12.5px] text-fg-2">
-            {p.talkingPoints.map((x, i) => (
-              <li key={i}>{x}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {p.caveats.length > 0 && (
-        <div className="rounded-xl border border-line bg-surface-2 p-3">
-          <div className="mb-1 flex items-center gap-1.5 text-[12.5px] font-semibold text-fg">
-            <AlertTriangle className="size-3.5 text-[var(--warning)]" /> Check this before you send it
-          </div>
-          <ul className="list-disc space-y-0.5 pl-5 text-[12.5px] text-fg-2">
-            {p.caveats.map((x, i) => (
-              <li key={i}>{x}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <p className="text-[11.5px] text-fg-3">
-        {p.model || p.provider} · {ago(p.at)}. The times and the numbers come from YouTube. The AI wrote the words, so read them before you send them.
-      </p>
-    </div>
-  )
-}
-
-function NewPitch({ row, open, onOpenChange, onDone }: { row: SponsorChannel; open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
-  const [brand, setBrand] = useState('')
-  const [product, setProduct] = useState('')
-  const [website, setWebsite] = useState('')
-  const [goal, setGoal] = useState('')
-  const [cpm, setCpm] = useState('')
-  const [lang, setLang] = useState<'el' | 'en'>('el')
-  const make = useMutation({
-    mutationFn: () => api.createSponsorPitch(row.creatorId, { brand, product, website, goal, lang, cpm: Number(cpm.replace(',', '.')) || 0 }),
-    onSuccess: (job) => {
-      onOpenChange(false)
-      trackJob(job, { success: 'The sponsor pitch is ready', onDone })
-    },
-    onError: (e: Error) => toast.error('Could not start the pitch', { description: e.message }),
-  })
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={`Sponsor pitch for ${row.title}`}
-      description="ViewForge sends the numbers of this channel and the audience per moment of the latest videos to the AI that you selected. It sends no tokens."
-      footer={
-        <Button variant="brand" icon={<Sparkles className="size-4" />} loading={make.isPending} disabled={!brand.trim() || !product.trim()} onClick={() => make.mutate()}>
-          Write the pitch
-        </Button>
-      }
-    >
-      <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Brand">
-            <Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Trade Republic" />
-          </Field>
-          <Field label="Website" hint="Optional">
-            <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://…" spellCheck={false} />
-          </Field>
-        </div>
-        <Field label="What the brand sells">
-          <Textarea value={product} onChange={(e) => setProduct(e.target.value)} rows={2} placeholder="Investment app for young people in Greece" />
-        </Field>
-        <Field label="Your goal" hint="Optional">
-          <Input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="One test video, then a monthly deal" />
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Price for 1,000 views (€)" hint="Optional. Without it, the AI writes [PRICE].">
-            <Input value={cpm} onChange={(e) => setCpm(e.target.value)} placeholder="15" inputMode="decimal" />
-          </Field>
-          <Field label="Language of the e-mail">
-            <Segmented
-              size="sm"
-              value={lang}
-              onChange={(v) => setLang(v as 'el' | 'en')}
-              options={[
-                { value: 'el', label: 'Ελληνικά' },
-                { value: 'en', label: 'English' },
-              ]}
-            />
-          </Field>
-        </div>
-      </div>
-    </Dialog>
-  )
-}
-
 function ChannelCard({ row }: { row: SponsorChannel }) {
   const qc = useQueryClient()
   const [newOpen, setNewOpen] = useState(false)
@@ -216,11 +68,25 @@ function ChannelCard({ row }: { row: SponsorChannel }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sponsors'] }),
     onError: (e: Error) => toast.error('Could not save', { description: e.message }),
   })
+  const niches = useQuery({ queryKey: ['niches'], queryFn: api.niches, staleTime: 3600_000 })
+  const topic = useMutation({
+    mutationFn: (v: string) => api.patchCreator(row.creatorId, { category: v }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sponsors'] })
+      qc.invalidateQueries({ queryKey: ['brands'] })
+    },
+    onError: (e: Error) => toast.error('Could not save', { description: e.message }),
+  })
   const del = useMutation({
     mutationFn: (id: number) => api.deleteSponsorPitch(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   })
   const f = row.facts
+  const brands = useQuery({ queryKey: ['brands'], queryFn: api.brands, staleTime: 5 * 60_000 })
+  const best = (brands.data ?? [])
+    .flatMap((b) => (b.matches ?? []).filter((m) => m.creatorId === row.creatorId).map((m) => ({ brand: b.name, score: m.score, reasons: m.reasons ?? [] })))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6)
   const refresh = async () => {
     const list = await qc.fetchQuery({ queryKey: key, queryFn: () => api.sponsorPitches(row.creatorId) })
     if (list[0]) setShowing(list[0])
@@ -235,6 +101,14 @@ function ChannelCard({ row }: { row: SponsorChannel }) {
           </Link>
           <div className="truncate text-[12px] text-fg-3">{f ? [f.handle, f.category].filter(Boolean).join(' · ') : row.channelName}</div>
         </div>
+        <Select
+          value={row.category || ''}
+          onChange={(v) => topic.mutate(v)}
+          options={(niches.data ?? []).map((n) => ({ value: n.id, label: n.label }))}
+          placeholder="Topic of the channel"
+          ariaLabel="Topic of the channel"
+          className="w-48"
+        />
         <Switch checked={row.sponsorOk} onChange={(v) => consent.mutate(v)} label="The creator agreed" />
       </div>
       {!f ? (
@@ -269,6 +143,21 @@ function ChannelCard({ row }: { row: SponsorChannel }) {
             )}
           </div>
         </>
+      )}
+      {best.length > 0 && (
+        <div>
+          <div className="mb-1.5 text-[12.5px] font-semibold text-fg">Best brands for this channel</div>
+          <div className="flex flex-wrap gap-1.5">
+            {best.map((b) => (
+              <span key={b.brand} className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-[12px] text-fg-2" title={b.reasons.join('\n')}>
+                {b.brand} <b className={cn('tabular', b.score >= 70 ? 'text-good-text' : 'text-fg')}>{b.score}%</b>
+              </span>
+            ))}
+            <Link to="/sponsors?tab=find" className="self-center text-[12px] font-medium text-accent hover:underline">
+              See all
+            </Link>
+          </div>
+        </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="brand" icon={<Sparkles className="size-3.5" />} disabled={!f || !row.sponsorOk} onClick={() => setNewOpen(true)}>
@@ -313,14 +202,29 @@ function ChannelCard({ row }: { row: SponsorChannel }) {
 }
 
 export default function Sponsors() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'find' ? 'find' : params.get('tab') === 'other' ? 'other' : 'channels'
   const q = useQuery({ queryKey: ['sponsors'], queryFn: api.sponsorChannels, staleTime: 5 * 60_000 })
   return (
     <div className="space-y-5">
       <PageHeader
         title="Sponsors"
-        subtitle="The real numbers of each connected channel, with the latest views first. Send the media kit, or let the AI write a pitch for a brand, with the best place for the sponsorship in the video."
+        subtitle="Find the brands that work with Greek creators, see which of them fit each channel, and pitch them with the real numbers of the channel."
       />
-      {q.isLoading ? (
+      <Tabs
+        value={tab}
+        onChange={(v) => setParams(v === 'channels' ? {} : { tab: v })}
+        items={[
+          { value: 'channels', label: 'Your channels', icon: <Users /> },
+          { value: 'other', label: 'Other channels', icon: <UserPlus /> },
+          { value: 'find', label: 'Find sponsors', icon: <Search /> },
+        ]}
+      />
+      {tab === 'find' ? (
+        <BrandsTab channels={q.data ?? []} />
+      ) : tab === 'other' ? (
+        <OtherChannelsTab connected={q.data ?? []} />
+      ) : q.isLoading ? (
         <Skeleton className="h-72" />
       ) : q.error ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />

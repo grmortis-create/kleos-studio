@@ -199,6 +199,7 @@ export function useLiveEvents() {
           if (j.type === 'discovery') invalidateFor(qc, 'lead', {})
           if (j.type === 'ai' || j.type === 'thumbgen') invalidateFor(qc, 'suggestion', { videoId: j.videoId })
           if (j.type === 'clips') invalidateFor(qc, 'clips', {})
+          if (j.type === 'sponsors') qc.invalidateQueries({ queryKey: ['brands'] })
           if (j.type === 'social' && j.creatorId) qc.invalidateQueries({ queryKey: ['creator-social', j.creatorId] })
           if (j.type === 'clipengine') {
             qc.invalidateQueries({ queryKey: ['clipengine'] })

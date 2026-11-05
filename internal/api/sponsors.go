@@ -77,6 +77,7 @@ type sponsorChannel struct {
 	AvatarURL   string              `json:"avatarUrl,omitempty"`
 	ChannelName string              `json:"channelName"`
 	SponsorOK   bool                `json:"sponsorOk"`
+	Category    string              `json:"category"`
 	Facts       *model.SponsorFacts `json:"facts,omitempty"`
 	Problem     string              `json:"problem,omitempty"`
 }
@@ -94,7 +95,7 @@ func (s *Server) sponsorChannels(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		row := sponsorChannel{CreatorID: c.ID, Title: c.Title, AvatarURL: c.AvatarURL, ChannelName: a.ChannelName, SponsorOK: c.SponsorOK}
+		row := sponsorChannel{CreatorID: c.ID, Title: c.Title, AvatarURL: c.AvatarURL, ChannelName: a.ChannelName, SponsorOK: c.SponsorOK, Category: c.Category}
 		f, err := s.sponsorFacts(r.Context(), c, false)
 		if err != nil {
 			row.Problem = err.Error()

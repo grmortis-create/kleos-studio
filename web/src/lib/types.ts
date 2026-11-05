@@ -311,7 +311,7 @@ export interface KeywordStat {
 
 export type Task =
   | 'titles' | 'description' | 'tags' | 'thumbnail' | 'thumbnail_image' | 'links' | 'full' | 'quick'
-  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips' | 'retention' | 'sponsor'
+  | 'channel_strategy' | 'outreach' | 'shorts_metadata' | 'judge' | 'clips' | 'retention' | 'sponsor' | 'brands'
 
 export interface TitleIdea { text: string; angle?: string; why?: string; score: number }
 
@@ -1243,8 +1243,100 @@ export interface SponsorChannel {
   avatarUrl?: string
   channelName: string
   sponsorOk: boolean
+  category: string
   facts?: SponsorFacts
   problem?: string
+}
+
+export type BrandStatus = 'new' | 'contacted' | 'talking' | 'deal' | 'no'
+
+/** One public video that declares a partnership with a brand. */
+export interface BrandEvidence {
+  brandId: number
+  videoId: string
+  title: string
+  channel: string
+  channelId?: string
+  subscribers: number
+  views: number
+  publishedAt: string
+  quote?: string
+  kind: 'paid' | 'affiliate' | 'gifted'
+  platform: string
+  scannedAt: string
+}
+
+/** How well a brand fits one channel. */
+export interface BrandMatch {
+  creatorId: number
+  title: string
+  score: number
+  reasons: string[] | null
+  warnings?: string[] | null
+}
+
+/** A possible sponsor. */
+export interface Brand {
+  id: number
+  key: string
+  name: string
+  website?: string
+  category?: string
+  greek: boolean
+  manual?: boolean
+  status: BrandStatus
+  notes?: string
+  emails?: string[]
+  sourceUrl?: string
+  proof?: string
+  proofLevel?: 'campaign' | 'client' | 'weak'
+  year?: number
+  platforms?: string[]
+  gender?: 'male' | 'female' | 'any'
+  channels: number
+  videos: number
+  paid: number
+  views: number
+  lastSeen: string
+  topChannel?: string
+  topSubscribers?: number
+  evidence?: BrandEvidence[]
+  matches?: BrandMatch[]
+}
+
+export interface PreviewBrand {
+  id: number
+  name: string
+  website?: string
+  category?: string
+  greek: boolean
+  proof?: 'videos' | 'campaign' | 'client' | 'weak' | ''
+  proofText?: string
+  sourceUrl?: string
+  year?: number
+  channels: number
+  videos: number
+  topChannel?: string
+  topSubscribers?: number
+  score: number
+  reasons: string[]
+  warnings?: string[]
+  regulated?: boolean
+  ownDeal?: boolean
+}
+
+export interface SponsorPreview {
+  creatorId: number
+  title: string
+  avatarUrl?: string
+  handle?: string
+  topic: string
+  topicGuessed?: boolean
+  connected: boolean
+  facts: SponsorFacts
+  brands: PreviewBrand[]
+  messageEl: string
+  messageEn: string
 }
 
 export interface SponsorPlacement extends SponsorSlot { name: string; why: string; script: string }

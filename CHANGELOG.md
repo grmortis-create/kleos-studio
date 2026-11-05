@@ -4,6 +4,18 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.9.0 - 2026-11-05
+
+- **Find sponsors** (new tab on the Sponsors page): Greek and international brands that work with Greek creators, each with its proof. YouTube comes first. TikTok and Instagram can come later on the same list.
+- **Search YouTube now**: ViewForge reads the public videos of about 150 Greek channels and finds declared partnerships, for example "σε συνεργασία με", "#ad" or a discount code. It also searches YouTube for each brand on the list. The AI reads the descriptions and removes a creator's own shop and other false results.
+- **191 brands from web research**: each brand has a public page that names it, and a label for the strength of the proof: a deal in a video, a campaign on the web, a client logo only, or weak proof. The proof shows who works with creators. It does not show how much they pay.
+- **Categories**: 21 categories, for example gaming, tech, food, beauty, finance, telecom, health and entertainment. You can filter by category, by proof and by contact status, and you can change the category of a brand.
+- **Match with each channel**: a score from 0 to 100 from the real numbers of that channel: topic, gender, age, size and views, and country. Each point has a reason that you can read. Each channel stays on its own. Set the topic of the channel on the **Your channels** tab for a better match.
+- **Other channels** (new tab): choose any channel, also one that is not connected yet, or paste a YouTube link. ViewForge finds the brands that fit it from its public numbers, and writes a message in Greek or English that you can send to the creator. It gives the creator a reason to say yes. It promises no deal. A pitch to a brand starts only after the channel connects and the creator agrees.
+- **Betting and alcohol**: these brands show a warning. If 5% or more of the audience are under 18, the match says "Not suitable".
+- **Contact work**: keep a status and notes for each brand, look for a public e-mail address on its website, and start a pitch with the name of the brand already filled in.
+- **Correct descriptions**: when YouTube blocked a read of a video, the audit saved the video with no description. ViewForge now gets the description in another way, with its real links.
+
 ## 1.8.1 - 2026-11-03
 
 - A failed call to YouTube no longer hides data on the creator page for an hour. The page reads the live streams and the audience again at the next update.

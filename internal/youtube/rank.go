@@ -56,3 +56,48 @@ func (c *Client) SearchRank(ctx context.Context, query, videoID string, max int)
 	}
 	return 0, nil
 }
+
+// VideoHit is a video from a search.
+type VideoHit struct {
+	ID          string
+	Title       string
+	ChannelID   string
+	ChannelName string
+	Views       int64
+	Published   time.Time // approximate ("3 days ago")
+}
+
+// SearchVideos returns videos for a search, up to max.
+func (c *Client) SearchVideos(ctx context.Context, query string, max int) ([]VideoHit, error) {
+	c.init()
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil, nil
+	}
+	seen := map[string]bool{}
+	var out []VideoHit
+	body := map[string]any{"query": query, "params": searchParamVideos}
+	for page := 0; page < 3 && len(out) < max; page++ {
+		resp, err := c.innertube(ctx, "search", body)
+		if err != nil {
+			if page == 0 {
+				return nil, err
+			}
+			break
+		}
+		items := collectVideoItems(resp, time.Now())
+		for _, it := range items {
+			if it.ID == "" || seen[it.ID] || len(out) >= max {
+				continue
+			}
+			seen[it.ID] = true
+			out = append(out, VideoHit{ID: it.ID, Title: it.Title, ChannelID: it.ChannelID, ChannelName: it.ChannelName, Views: it.Views, Published: it.Published})
+		}
+		tok := continuationToken(resp)
+		if tok == "" || len(items) == 0 {
+			break
+		}
+		body = map[string]any{"continuation": tok}
+	}
+	return out, nil
+}

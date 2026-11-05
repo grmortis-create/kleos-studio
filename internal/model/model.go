@@ -387,6 +387,7 @@ const (
 	TaskShortsReview    = "shorts_review"    // AI review of a Short's viral potential (vision)
 	TaskRetention       = "retention"        // AI review of where the viewers of a video leave
 	TaskSponsor         = "sponsor"          // AI pitch of one channel to one brand
+	TaskBrands          = "brands"           // AI reads video descriptions and finds the sponsors
 	TaskJudge           = "judge"            // pick the best among candidates
 )
 
@@ -805,6 +806,83 @@ type CreatorLink struct {
 	Error       string     `json:"error,omitempty"`
 }
 
+// Contact status of a brand.
+const (
+	BrandNew       = "new"
+	BrandContacted = "contacted"
+	BrandTalking   = "talking"
+	BrandDeal      = "deal"
+	BrandNo        = "no"
+)
+
+// How strong the page from the web research is.
+const (
+	ProofCampaign = "campaign" // the page describes a campaign with creators
+	ProofClient   = "client"   // a logo or a name on the page of an influencer agency
+	ProofWeak     = "weak"     // detected by a tool, barter, or presence at an event
+)
+
+// BrandEvidence is one public video that declares a partnership with a brand.
+type BrandEvidence struct {
+	BrandID     int64     `json:"brandId"`
+	VideoID     string    `json:"videoId"`
+	Title       string    `json:"title"`
+	Channel     string    `json:"channel"`
+	ChannelID   string    `json:"channelId,omitempty"`
+	Subscribers int64     `json:"subscribers"`
+	Views       int64     `json:"views"`
+	PublishedAt time.Time `json:"publishedAt"`
+	Quote       string    `json:"quote,omitempty"`
+	Kind        string    `json:"kind"`     // paid | affiliate | gifted
+	Platform    string    `json:"platform"` // youtube
+	ScannedAt   time.Time `json:"scannedAt"`
+}
+
+// BrandMatch is how well a brand fits ONE channel, with the reasons.
+type BrandMatch struct {
+	CreatorID int64    `json:"creatorId"`
+	Title     string   `json:"title"`
+	Score     int      `json:"score"` // 0-100
+	Reasons   []string `json:"reasons"`
+	Warnings  []string `json:"warnings,omitempty"`
+}
+
+// Brand is a possible sponsor.
+type Brand struct {
+	ID       int64    `json:"id"`
+	Key      string   `json:"key"`
+	Name     string   `json:"name"`
+	Website  string   `json:"website,omitempty"`
+	Category string   `json:"category,omitempty"`
+	Greek    bool     `json:"greek"`
+	Manual   bool     `json:"manual,omitempty"`
+	Status   string   `json:"status"`
+	Notes    string   `json:"notes,omitempty"`
+	Emails   []string `json:"emails,omitempty"`
+	// Research: a page that says this brand works with creators.
+	SourceURL string `json:"sourceUrl,omitempty"`
+	Proof     string `json:"proof,omitempty"`
+	// ProofLevel says how strong that page is: ProofCampaign, ProofClient or ProofWeak.
+	ProofLevel string   `json:"proofLevel,omitempty"`
+	Year       int      `json:"year,omitempty"`
+	Platforms  []string `json:"platforms,omitempty"`
+	// Gender is who this brand wants to reach, if it differs from its category:
+	// male, female or any.
+	Gender    string    `json:"gender,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	// Calculated from the evidence.
+	Channels       int             `json:"channels"`
+	Videos         int             `json:"videos"`
+	Paid           int             `json:"paid"`
+	Views          int64           `json:"views"`
+	LastSeen       time.Time       `json:"lastSeen"`
+	TopChannel     string          `json:"topChannel,omitempty"`
+	TopSubscribers int64           `json:"topSubscribers,omitempty"`
+	Evidence       []BrandEvidence `json:"evidence,omitempty"`
+	Matches        []BrandMatch    `json:"matches,omitempty"`
+}
+
 // NamedShare is a share of the viewers or views, 0-1.
 type NamedShare struct {
 	Name  string  `json:"name"`
@@ -866,6 +944,7 @@ type SponsorFacts struct {
 	Devices         []NamedShare   `json:"devices"`
 	Content         []NamedShare   `json:"content"`
 	Slots           []SponsorSlot  `json:"slots"`
+	PublicOnly      bool           `json:"publicOnly,omitempty"` // not connected: only the public numbers are known
 }
 
 // SponsorPlacement is where a sponsorship goes in a video.

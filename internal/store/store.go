@@ -283,7 +283,10 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := s.migrateLinks(ctx); err != nil { // private links of creators (links.go)
 		return err
 	}
-	return s.migrateSponsors(ctx) // sponsor pitches (sponsors.go)
+	if err := s.migrateSponsors(ctx); err != nil { // sponsor pitches (sponsors.go)
+		return err
+	}
+	return s.migrateBrands(ctx) // possible sponsors (brands.go)
 }
 
 // ---------------------------------------------------------------------------

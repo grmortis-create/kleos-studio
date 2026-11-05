@@ -10,7 +10,7 @@ import { Button, CopyButton, Dialog, Field, Segmented, Select, Textarea } from '
 
 type Made = { invite: YouTubeInvite; link: string; message: string }
 
-export function InviteDialog({ open, onOpenChange, start = 'create' }: { open: boolean; onOpenChange: (v: boolean) => void; start?: 'create' | 'paste' }) {
+export function InviteDialog({ open, onOpenChange, start = 'create', creatorId: chosen }: { open: boolean; onOpenChange: (v: boolean) => void; start?: 'create' | 'paste'; creatorId?: number }) {
   const qc = useQueryClient()
   const [mode, setMode] = useState<'create' | 'paste'>(start)
   const [creatorId, setCreatorId] = useState('')
@@ -22,8 +22,9 @@ export function InviteDialog({ open, onOpenChange, start = 'create' }: { open: b
       setMode(start)
       setMade(null)
       setCode('')
+      if (chosen) setCreatorId(String(chosen))
     }
-  }, [open, start])
+  }, [open, start, chosen])
 
   const creators = useQuery({ queryKey: ['creators', { tracked: true }], queryFn: () => api.creators({ tracked: true }), enabled: open, staleTime: 60_000 })
   const create = useMutation({

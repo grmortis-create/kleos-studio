@@ -62,7 +62,8 @@ type Deps struct {
 
 // Server is the HTTP API.
 type Server struct {
-	channelCache sync.Map // what YouTube says about a channel, for a short time (report.go)
+	channelCache  sync.Map  // what YouTube says about a channel, for a short time (report.go)
+	brandSeedOnce sync.Once // the research list of sponsors enters once (brands.go)
 	Deps
 	mux *http.ServeMux
 

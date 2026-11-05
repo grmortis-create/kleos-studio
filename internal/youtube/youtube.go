@@ -175,6 +175,10 @@ type ListOptions struct {
 	// SkipComments skips the keyless comment-count lookup (one extra request
 	// per video); Comments stays 0. The Data API always returns comments.
 	SkipComments bool
+	// ListOnly returns what the channel list gives, without a request per video:
+	// no description and no tags. Use VideoDescription for the videos you need.
+	// The Data API ignores this: it always returns everything.
+	ListOnly bool
 }
 
 // ChannelHit is a channel found by search or trending.
@@ -296,6 +300,30 @@ func (c *Client) GetVideo(ctx context.Context, videoID string) (*model.Video, er
 		func() (err error) { v, err = c.klGetVideo(ctx, id, true); return },
 	)
 	return v, err
+}
+
+// VideoDescription returns the full description of one video. Without an API key
+// it uses /next: it is fast, and a bot check on /player does not stop it.
+func (c *Client) VideoDescription(ctx context.Context, videoID string) (string, error) {
+	c.init()
+	var out string
+	err := c.withFallback(
+		func() error {
+			v, err := c.apiGetVideo(ctx, videoID)
+			if err == nil {
+				out = v.Description
+			}
+			return err
+		},
+		func() error {
+			info, err := c.klNextInfo(ctx, videoID)
+			if err == nil {
+				out = info.Description
+			}
+			return err
+		},
+	)
+	return out, err
 }
 
 // SearchChannels searches channels (region GR, language el by default).
