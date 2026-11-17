@@ -40,8 +40,16 @@ func main() {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		cmd, args = args[0], args[1:]
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		// Closing the window of the studio sends a signal too: the log says which.
+		s := <-sigs
+		log.Printf("stopping: the system sent %q (Ctrl+C, a closed window, or a shutdown)", s)
+		stop()
+	}()
 
 	var err error
 	switch cmd {

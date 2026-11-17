@@ -564,7 +564,7 @@ func loginState(ctx context.Context, id, bin string) *bool {
 func loginHint(id string) string {
 	switch id {
 	case ProviderClaudeCLI:
-		return "Not signed in: run `claude` in a terminal and log in."
+		return "Claude Code is not signed in, or its login expired: open a terminal, run `claude auth login`, then try again."
 	case ProviderCodexCLI:
 		return "Not signed in: run `codex login` in a terminal."
 	case ProviderGeminiCLI:

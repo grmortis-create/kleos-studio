@@ -211,6 +211,8 @@ func Run(ctx context.Context, cfg Config) error {
 	if cfg.Port == 0 {
 		cfg.Port = 7654
 	}
+	closeLog := openLogFile(cfg.DataDir)
+	defer closeLog()
 	svc, err := Open(cfg.DataDir)
 	if err != nil {
 		return err

@@ -4,6 +4,12 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.11.1 - 2026-11-18
+
+- **Claude Code sign-in**: when the login of Claude Code expires, ViewForge now marks it in AI Hub and says what to do: open a terminal, run `claude auth login`, then try again.
+- **A clear message when ViewForge is not running**: the page now says "ViewForge does not answer" in place of "Failed to fetch".
+- **A log file**: ViewForge writes its log to `data/logs/viewforge.log`, also the reason when it stops and the report of a crash. So a stop can be explained afterwards.
+
 ## 1.11.0 - 2026-11-05
 
 - **Examples from the real video**: the channel analysis page now reads the public captions of the newest video. The example description names what the creator really does in the video, in the creator's own style, and its chapters have the real times of the video. ViewForge removes every chapter time that the video does not have. If a video has no captions, the example has no chapters.

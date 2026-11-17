@@ -759,9 +759,35 @@ func (m *Manager) Complete(ctx context.Context, req Request) (*Response, error) 
 	}
 	m.recordUsage(ev)
 	if err != nil {
+		if s.Kind == model.KindCLI && isLoginError(err) {
+			m.markSignedOut(id)
+			return nil, fmt.Errorf("%w: %s (%s)", ErrNotConfigured, loginHint(id), truncate(err.Error(), 200))
+		}
 		return nil, err
 	}
 	return resp, nil
+}
+
+// isLoginError reports an error of a CLI whose login is missing or expired.
+func isLoginError(err error) bool {
+	low := strings.ToLower(err.Error())
+	for _, w := range []string{"failed to authenticate", "auth login", "not logged in", "please run /login", "oauth token has expired", "invalid api key", "login reached its time limit"} {
+		if strings.Contains(low, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// markSignedOut notes that a CLI is not signed in. The AI Hub shows it, and the
+// next call checks the login again first.
+func (m *Manager) markSignedOut(id string) {
+	no := false
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	d := m.det[id]
+	d.LoggedIn = &no
+	m.det[id] = d
 }
 
 func (m *Manager) recordUsage(ev model.AIUsageEvent) {

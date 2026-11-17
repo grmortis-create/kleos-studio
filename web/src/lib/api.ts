@@ -11,13 +11,20 @@ export class ApiError extends Error {
 }
 
 async function request<R>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<R> {
-  const res = await fetch(path, {
-    method,
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    credentials: 'same-origin',
-    signal,
-  })
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
+      signal,
+    })
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') throw e
+    // The browser reached no server: ViewForge is not running, or it restarts.
+    throw new Error('ViewForge does not answer. If it does not come back in a minute, start ViewForge again, then try again.')
+  }
   const text = await res.text()
   let data: any = null
   if (text) {
