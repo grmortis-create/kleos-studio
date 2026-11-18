@@ -125,7 +125,7 @@ export function InviteDialog({ open, onOpenChange, start = 'create', creatorId: 
               if (code.trim()) complete.mutate()
             }}
           >
-            <Field label="Code from the creator" hint="Paste everything they sent: the code with the dot in the middle, or the whole page address.">
+            <Field label="Code from the creator" hint="Paste everything they sent: the code with the dot in the middle, or the whole page address. Paste it in the studio that made the invite: another studio does not know this code.">
               <Textarea
                 autoFocus
                 rows={3}

@@ -107,6 +107,16 @@ func inviteOutput(inv model.YouTubeInvite, clientID, challenge, page string) inv
 }
 
 func inviteMessage(lang, name, link string) string {
+	// Google shows the channels of an account in one list. A Brand Account can show
+	// the name of its owner, not the name of the channel, so the message says what to look for.
+	pickEN := "3. If Google shows the list \"Choose an account or a brand account\", click the one of the channel that you want to connect"
+	pickEL := "3. Αν η Google δείξει τη λίστα «Επιλογή λογαριασμού ή λογαριασμού επωνυμίας», πάτα εκείνον του καναλιού που θέλεις να συνδέσεις"
+	if name != "" {
+		pickEN += " (" + name + "). The name in the list can be the name of the owner, not of the channel"
+		pickEL += " (" + name + "). Το όνομα στη λίστα μπορεί να είναι του ιδιοκτήτη και όχι του καναλιού"
+	}
+	pickEN += ".\n"
+	pickEL += ".\n"
 	if lang == "en" {
 		hello := "Hi!"
 		if name != "" {
@@ -116,9 +126,10 @@ func inviteMessage(lang, name, link string) string {
 			"To improve your videos (titles, thumbnails, descriptions) and see the real statistics, please connect your channel to ViewForge. It takes 1 minute:\n\n" +
 			"1. Open this link: " + link + "\n" +
 			"2. Click \"Continue with Google\" and sign in with the account of the channel.\n" +
-			"3. If you see \"Google hasn't verified this app\", click \"Continue\".\n" +
-			"4. Click \"Select all\", then \"Continue\".\n" +
-			"5. Send me the code that you see, right away.\n\n" +
+			pickEN +
+			"4. If you see \"Google hasn't verified this app\", click \"Advanced\", then \"Go to ... (unsafe)\" or \"Continue\".\n" +
+			"5. Click \"Select all\", then \"Continue\".\n" +
+			"6. Send me the code that you see, right away.\n\n" +
 			"We never delete videos or comments, and every change is reviewed first."
 	}
 	hello := "Γεια σου!"
@@ -129,9 +140,10 @@ func inviteMessage(lang, name, link string) string {
 		"Για να βελτιώνουμε τα βίντεό σου (τίτλους, μικρογραφίες, περιγραφές) και να βλέπουμε τα πραγματικά στατιστικά, σύνδεσε το κανάλι σου με το ViewForge. Θέλει 1 λεπτό:\n\n" +
 		"1. Άνοιξε αυτό το link: " + link + "\n" +
 		"2. Πάτα «Συνέχεια με Google» και συνδέσου με τον λογαριασμό του καναλιού.\n" +
-		"3. Αν δεις «Η Google δεν έχει επαληθεύσει αυτή την εφαρμογή», πάτα «Συνέχεια».\n" +
-		"4. Πάτα «Επιλογή όλων» και μετά «Συνέχεια».\n" +
-		"5. Στείλε μου αμέσως τον κωδικό που θα εμφανιστεί.\n\n" +
+		pickEL +
+		"4. Αν δεις «Η Google δεν έχει επαληθεύσει αυτή την εφαρμογή», πάτα «Για προχωρημένους» και μετά «Συνέχεια» (ή «Μετάβαση στο ...»).\n" +
+		"5. Πάτα «Επιλογή όλων» και μετά «Συνέχεια».\n" +
+		"6. Στείλε μου αμέσως τον κωδικό που θα εμφανιστεί.\n\n" +
 		"Δεν διαγράφουμε ποτέ βίντεο ή σχόλια, και κάθε αλλαγή γίνεται μόνο μετά από έλεγχο."
 }
 

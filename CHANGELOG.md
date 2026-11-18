@@ -4,6 +4,11 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.12.2 - 2026-11-18
+
+- **The invite message helps the creator find the channel**: a new step says to click the account of the channel in Google's list "Choose an account or a brand account", and that the name in the list can be the name of the owner. It also explains the "Google hasn't verified this app" screen (Advanced, then Continue).
+- The "Paste a code" box says that the code must be pasted in the studio that made the invite.
+
 ## 1.12.1 - 2026-11-18
 
 - **Titles of Shorts are Greek again**: the new rule of 1.12.0 made some titles English. Now a title is in the creator's language, and keeps the English words as spoken.
