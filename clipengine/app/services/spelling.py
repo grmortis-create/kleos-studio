@@ -24,6 +24,7 @@ from typing import Callable, Iterable
 
 log = logging.getLogger("spelling")
 
+VERSION = 2              # a transcript corrected by an older version gets the new rules
 CHUNK_CHARS = 30000      # one AI call reads at most this much text
 MAX_FIXES = 150
 MIN_SOUND = 0.6          # how close a correction must sound to the heard text
@@ -43,6 +44,8 @@ SYSTEM = (
     "«σνίκερς» is Snickers, «μπίσκοφ» is Biscoff, «κίντερ» is Kinder. One heard word can join two English words: "
     "«κουκιντό» can be cookie dough.\n"
     "- When a heard word sounds like a KNOWN NAME, write the KNOWN NAME.\n"
+    "- Some words are already in Latin letters but wrong, because the speech recognition put a KNOWN NAME into "
+    "another word (with the known name Kuki, «kukido» can be cookie dough). Give those too.\n"
     "- Never change a normal Greek word. Never translate. Never correct grammar. Greek loan words that Greeks write "
     "in Greek letters stay as they are (καφές, πίτσα, σοκολάτα, μπέργκερ, βίντεο).\n"
     "- \"heard\" is the exact text as it appears in the transcript: one word or a few words in a row. "
@@ -127,8 +130,8 @@ def parse_fixes(answer: str, text: str, names: Iterable[str] = ()) -> list[tuple
         name = known.get(fold(write))
         if name:
             write = name                # the user's spelling of a name
-        if not _GREEK.search(heard) and not name:
-            continue                    # already in Latin letters: only a typed name may change it
+        if not _GREEK.search(heard) and not name and not any(k in key.replace(" ", "") for k in known if k):
+            continue                    # already in Latin letters: only a typed name, or a word broken by one, may change
         if _GREEK.search(write) or fold(write) == fold(heard):
             continue                    # no change, or Greek again
         if not name and any(t.startswith(KEEP_GREEK) for t in key.split()):
@@ -223,5 +226,11 @@ def correct(words: list[dict], ask: Callable[[str, str], str], *, names: Iterabl
             if key not in have:
                 have.add(key)
                 fixes.append((key, write))
+    # A typed name is always written the way that the user typed it ("kuki" -> "Kuki").
+    for n in names:
+        key = " ".join(_tokens(n))
+        if key and key not in have and not _GREEK.search(n):
+            have.add(key)
+            fixes.append((key, n))
     fixes.sort(key=lambda kv: -len(kv[0].split()))
     return apply_fixes(words, fixes)

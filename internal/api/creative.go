@@ -393,8 +393,9 @@ func (s *Server) startClips(w http.ResponseWriter, r *http.Request) {
 // shortsWordsRule keeps the words of a Short as the creator says them: an AI
 // that writes Greek titles likes to translate "cookies" into "κουλουράκια".
 func shortsWordsRule(names []string) string {
-	rule := "Keep the English words, the product names and the shop or brand names exactly as the clip title and text write them " +
-		"(for example cookies, cinnamon roll, cookie dough): never translate them into Greek and never replace them with another word."
+	rule := "Write the title and the description in the OUTPUT LANGUAGE, the way the creator speaks. Inside that text, keep the English words, " +
+		"the product names and the shop or brand names as the creator says them (for example cookies, cinnamon roll, cookie dough): " +
+		"do not replace them with a translation such as κουλουράκια."
 	var clean []string
 	for _, n := range names {
 		if n = strings.TrimSpace(n); n != "" {

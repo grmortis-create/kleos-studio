@@ -289,7 +289,7 @@ def _correct_spelling(source_path: str, tr: dict, terms: list[str], emit: Callab
     transcript, so the captions, the planner and the editor all use them, and a
     video is corrected only one time for the same names."""
     from . import spelling, transcribe
-    if tr.get("spelling") is not None or not str(tr.get("language") or "").startswith("el"):
+    if tr.get("spelling_version") == spelling.VERSION or not str(tr.get("language") or "").startswith("el"):
         return tr
     if emit:
         emit(level="info", stage="transcribe", message="Correcting the spelling of names and English words…")
@@ -297,7 +297,7 @@ def _correct_spelling(source_path: str, tr: dict, terms: list[str], emit: Callab
                                       title=transcribe.source_title(source_path), language=tr.get("language"))
     if applied is None:
         return tr                                  # no AI: keep the words, try again next time
-    tr = {**tr, "words": words, "spelling": applied}
+    tr = {**tr, "words": words, "spelling": applied, "spelling_version": spelling.VERSION}
     transcribe.store(source_path, None, tr)
     if emit and applied:
         shown = ", ".join(a["write"] for a in applied[:6])

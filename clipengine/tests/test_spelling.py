@@ -70,6 +70,17 @@ class Apply(unittest.TestCase):
 
 
 class Correct(unittest.TestCase):
+    def test_latin_word_broken_by_a_name(self):
+        text = "πρώτο kukido, μετά kuki και angli rolls"
+        answer = json.dumps({"fixes": [{"heard": "kukido", "write": "cookie dough"}, {"heard": "angli rolls", "write": "Ugly Rolls"}]})
+        self.assertEqual(spelling.parse_fixes(answer, text, names=["Kuki"]), [("kukido", "cookie dough")])
+
+    def test_typed_name_spelling(self):
+        words = [W("πρώτο", 0, 1), W("kukido,", 1, 2), W("μετά", 2, 3), W("kuki", 3, 4)]
+        out, applied = spelling.correct(words, lambda s, p: json.dumps({"fixes": [{"heard": "kukido", "write": "cookie dough"}]}),
+                                        names=["Kuki"], language="el")
+        self.assertEqual([w["word"] for w in out], ["πρώτο", "cookie dough,", "μετά", "Kuki"])
+
     def test_flow(self):
         asked = []
 

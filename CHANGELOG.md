@@ -4,6 +4,12 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.12.1 - 2026-11-18
+
+- **Titles of Shorts are Greek again**: the new rule of 1.12.0 made some titles English. Now a title is in the creator's language, and keeps the English words as spoken.
+- **Typed names**: a name in "Names in the video" is always written the way you typed it ("kuki" becomes "Kuki"), and a word that the name broke ("kukido") gets its correct spelling (cookie dough).
+- A video that was corrected with 1.12.0 gets these rules at its next Shorts job.
+
 ## 1.12.0 - 2026-11-18
 
 - **English words and names in Greek captions**: the speech recognition wrote every word with Greek letters («σίναμον ρολ», «σνίκερς»). Now the AI finds the English words, the products and the names of shops and brands, and the captions write them correctly (cinnamon roll, Snickers, Biscoff, cookie dough). A correction counts only when it sounds like the spoken word, and usual Greek loan words (καφές, πίτσα, μπέργκερ) stay in Greek.
