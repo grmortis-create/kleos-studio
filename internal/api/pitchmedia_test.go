@@ -1,8 +1,10 @@
 package api
 
 import (
+	"strings"
 	"testing"
 
+	"kleos/internal/model"
 	"kleos/internal/report"
 )
 
@@ -35,6 +37,36 @@ func TestPitchReqShortsURL(t *testing.T) {
 		in.normalize()
 		if in.ShortsURL != want {
 			t.Errorf("%q -> %q, want %q", url, in.ShortsURL, want)
+		}
+	}
+}
+
+func TestParseProposals(t *testing.T) {
+	long := strings.Repeat("λέξη ", 40)
+	out, err := parseProposals(`Here: {"videos":[{"id":"a","description":"`+long+`","tags":["μακριά μαλλιά","ρουτίνα"]},
+		{"id":"b","description":"too short","tags":["x"]},{"id":"zzz","description":"`+long+`","tags":[]}]}`, map[string]bool{"a": true, "b": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || len(out["a"].Tags) != 2 {
+		t.Errorf("only the asked video with a real description stays: %+v", out)
+	}
+	if _, err := parseProposals("no json", map[string]bool{"a": true}); err == nil {
+		t.Error("no JSON must fail")
+	}
+}
+
+func TestProposalsPrompt(t *testing.T) {
+	vids := []model.Video{{ID: "a", Title: "ΠΩΣ ΜΑΚΡΥΝΑ ΤΑ ΜΑΛΛΙΑ ΜΟΥ", Description: "Instagram: name", Tags: []string{"cholidou"}}}
+	sys, p := proposalsPrompt(vids, map[string]string{"a": "Μακριά μαλλιά: πώς μάκρυνα τα δικά μου"}, map[string]string{"instagram": "https://www.instagram.com/x"}, "el")
+	for _, want := range []string{"Write in Greek", "Never invent", `"videos"`} {
+		if !strings.Contains(sys, want) {
+			t.Errorf("system misses %q", want)
+		}
+	}
+	for _, want := range []string{"id: a", "new title: Μακριά μαλλιά", "https://www.instagram.com/x", "old tags: cholidou"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt misses %q", want)
 		}
 	}
 }

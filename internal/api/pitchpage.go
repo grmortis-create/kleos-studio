@@ -396,8 +396,8 @@ func (s *Server) makePitchPage(ctx context.Context, c *model.Creator, in pitchRe
 		ex.Moments, ex.Length = nil, 0 // the detailed viewer-loss section is an extra for clients
 	}
 	set := s.Settings.Get()
-	progress(0.75, "Rating the videos before and after")
-	rated := s.pitchRated(ctx, c, long, ex)
+	progress(0.72, "Writing descriptions and tags for the videos before and after")
+	rated := s.pitchRated(ctx, c, long, ex, socials, in.Lang, user)
 	var shorts []report.PitchShort
 	if in.ClipJobID != "none" {
 		if cj := s.shortsJobFor(ctx, c, long, in.ClipJobID); cj != nil {

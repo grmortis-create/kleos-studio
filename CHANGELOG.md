@@ -4,6 +4,10 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.14.3 - 2026-11-19
+
+- **Before and after shows the full work on every video**: before, only the first video got a new description and tags; the other videos got only a new title, so their rating moved very little (for example 6,1 → 6,2). Now the AI also writes a description and tags for each video in the section, and ViewForge adds the official links of the channel to every description. The page shows the change of each part: title, description, tags and links.
+
 ## 1.14.2 - 2026-11-19
 
 - **"Where the video can lose viewers" is now a choice, off by default**: the first page for a new creator no longer has the detailed analysis of one video with its times. Turn on the new switch in the creation dialog of the page to add it, for example for creators who already work with you. The switch stays as you set it for the next pages.

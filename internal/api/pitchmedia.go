@@ -16,6 +16,7 @@ import (
 	"kleos/internal/creative"
 	"kleos/internal/model"
 	"kleos/internal/report"
+	"kleos/internal/socials"
 )
 
 // The parts of the channel analysis page that show the work: the rating of the videos
@@ -42,7 +43,7 @@ func normTitle(s string) string {
 
 // pitchRated rates the videos of the examples before and after our proposal. It uses the
 // same engine as the studio, so the numbers are the ones that the studio shows.
-func (s *Server) pitchRated(ctx context.Context, c *model.Creator, long []model.Video, ex *report.PitchExamples) []report.PitchRated {
+func (s *Server) pitchRated(ctx context.Context, c *model.Creator, long []model.Video, ex *report.PitchExamples, socialLinks map[string]string, lang, user string) []report.PitchRated {
 	if ex == nil || s.Audit == nil {
 		return nil
 	}
@@ -77,6 +78,32 @@ func (s *Server) pitchRated(ctx context.Context, c *model.Creator, long []model.
 			it := get(v)
 			it.desc = strings.TrimSpace(ex.Description)
 			it.tags = ex.Tags
+		}
+	}
+	// Every video gets a full proposal: the videos with only a new title get a description and
+	// tags from the AI, and every description gets the official links of the channel.
+	var need []model.Video
+	newTitles := map[string]string{}
+	for _, id := range order {
+		if it := items[id]; it.desc == "" {
+			need = append(need, it.v)
+			newTitles[id] = firstNonEmpty(it.title, it.v.Title)
+		}
+	}
+	props := s.pitchProposals(ctx, need, newTitles, socialLinks, lang, user)
+	for _, id := range order {
+		it := items[id]
+		if p, ok := props[id]; ok {
+			it.desc = p.Description
+			if len(p.Tags) > 0 {
+				it.tags = p.Tags
+			}
+		}
+		if len(socialLinks) > 0 {
+			base := firstNonEmpty(it.desc, it.v.Description)
+			if fixed := socials.Fix(base, model.SocialProfile(socialLinks), nil, lang); fixed.Changed {
+				it.desc = fixed.Description
+			}
 		}
 	}
 	var out []report.PitchRated
@@ -116,6 +143,9 @@ func (s *Server) pitchRated(ctx context.Context, c *model.Creator, long []model.
 		}
 		if len(it.tags) > 0 && cur.Tags.Available {
 			r.Elements = append(r.Elements, report.PitchRatedElement{Key: model.ElTags, Before: cur.Tags.Score, After: after.Tags.Score})
+		}
+		if it.desc != "" && after.Links.Score > cur.Links.Score {
+			r.Elements = append(r.Elements, report.PitchRatedElement{Key: model.ElLinks, Before: cur.Links.Score, After: after.Links.Score})
 		}
 		out = append(out, r)
 	}
