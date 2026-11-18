@@ -281,8 +281,8 @@ export function CreateShortsCard({ status, onCreated }: { status?: ClipsStatusEx
         <Field label="What moments to clip" hint="Optional. Plain words, Greek or English - e.g. “the funniest reactions” or “every tip about investing”.">
           <Textarea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Leave empty to let the engine pick the most viral moments" className="min-h-20" />
         </Field>
-        <FieldBox label="Key terms" hint="Names, brands and Greek words the transcriber should spell right. Press Enter after each.">
-          <TagInput value={keyterms} onChange={setKeyterms} placeholder="e.g. Θεσσαλονίκη, PAOK, the creator's name…" />
+        <FieldBox label="Names in the video" hint="Shops, brands and people that the video names, for example Kuki. The captions and titles spell them like this. English words such as cookie dough are corrected without help. Press Enter after each.">
+          <TagInput value={keyterms} onChange={setKeyterms} placeholder="e.g. Kuki, PAOK, the creator's name…" />
         </FieldBox>
 
         {/* Switches */}

@@ -4,6 +4,13 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.12.0 - 2026-11-18
+
+- **English words and names in Greek captions**: the speech recognition wrote every word with Greek letters («σίναμον ρολ», «σνίκερς»). Now the AI finds the English words, the products and the names of shops and brands, and the captions write them correctly (cinnamon roll, Snickers, Biscoff, cookie dough). A correction counts only when it sounds like the spoken word, and usual Greek loan words (καφές, πίτσα, μπέργκερ) stay in Greek.
+- **Names in the video**: type the names of shops, brands or people in the Shorts form, for example Kuki. The speech recognition and the captions spell them like that. Until now the built-in engine did not use this field.
+- **Titles of Shorts keep the words**: a Greek title no longer translates "cookies" into "κουλουράκια".
+- The corrected words are kept with the video, so the clip editor and a new render use them too.
+
 ## 1.11.1 - 2026-11-18
 
 - **Claude Code sign-in**: when the login of Claude Code expires, ViewForge now marks it in AI Hub and says what to do: open a terminal, run `claude auth login`, then try again.

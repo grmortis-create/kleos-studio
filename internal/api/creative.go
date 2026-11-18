@@ -390,6 +390,23 @@ func (s *Server) startClips(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{"clipJob": cj, "job": job})
 }
 
+// shortsWordsRule keeps the words of a Short as the creator says them: an AI
+// that writes Greek titles likes to translate "cookies" into "κουλουράκια".
+func shortsWordsRule(names []string) string {
+	rule := "Keep the English words, the product names and the shop or brand names exactly as the clip title and text write them " +
+		"(for example cookies, cinnamon roll, cookie dough): never translate them into Greek and never replace them with another word."
+	var clean []string
+	for _, n := range names {
+		if n = strings.TrimSpace(n); n != "" {
+			clean = append(clean, n)
+		}
+	}
+	if len(clean) > 0 {
+		rule += " Write these names exactly like this: " + strings.Join(clean, ", ") + "."
+	}
+	return rule
+}
+
 func (s *Server) followClips(ctx context.Context, ctl *jobs.Ctl, cj *model.ClipJob, in clipsReq, user string) (any, error) {
 	deadline := time.Now().Add(3 * time.Hour)
 	tick := time.NewTicker(4 * time.Second)
@@ -438,7 +455,8 @@ finished:
 				ctl.Progress(0.9+0.09*float64(i)/float64(len(cj.Clips)), fmt.Sprintf("Writing metadata for clip %d/%d", i+1, len(cj.Clips)))
 				v := &model.Video{ID: "clip-" + cl.ID, Title: cl.Title, Description: cl.Description, Tags: cl.Tags, IsShort: true,
 					DurationSec: int(cl.EndSec - cl.StartSec)}
-				out, err := s.AI.RunTask(ctx, ai.TaskInput{Task: model.TaskShortsMetadata, Creator: creator, Video: v, Language: s.Settings.Get().AILanguage, User: user}, target)
+				out, err := s.AI.RunTask(ctx, ai.TaskInput{Task: model.TaskShortsMetadata, Creator: creator, Video: v, Language: s.Settings.Get().AILanguage, User: user,
+					Instructions: shortsWordsRule(in.Keyterms)}, target)
 				if err != nil {
 					continue
 				}

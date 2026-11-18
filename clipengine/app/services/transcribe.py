@@ -173,18 +173,57 @@ def _hint_for(path: Path) -> str:
     return text[:200]
 
 
-def cached(path: str, language: str | None = None) -> dict | None:
-    """The cached transcript for ``path`` if one exists, without transcribing."""
+def clean_terms(terms) -> list[str]:
+    """The names and words that the user typed, without empties and doubles."""
+    out, seen = [], set()
+    for t in terms or []:
+        t = " ".join(str(t or "").split())[:60]
+        if t and t.casefold() not in seen:
+            seen.add(t.casefold())
+            out.append(t)
+        if len(out) >= 40:
+            break
+    return out
+
+
+def source_title(path: str) -> str:
+    """The title of a downloaded video, or ""."""
+    side = Path(str(path) + ".info.json")
+    try:
+        return str(json.loads(side.read_text("utf-8")).get("title") or "") if side.exists() else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _same_terms(a, b) -> bool:
+    return sorted(t.casefold() for t in a or []) == sorted(t.casefold() for t in b or [])
+
+
+def cached(path: str, language: str | None = None, terms: list[str] | None = None) -> dict | None:
+    """The cached transcript for ``path`` if one exists, without transcribing.
+    With ``terms``, only a transcript made with the same names counts: other
+    names change how Whisper spells. Without ``terms`` (the editor), any."""
     p = Path(path)
     if not p.exists():
         return None
     f = _cache_file(p, language)
     if f.exists():
         try:
-            return json.loads(f.read_text("utf-8"))
+            out = json.loads(f.read_text("utf-8"))
         except Exception:  # noqa: BLE001
             return None
+        if terms is not None and not _same_terms(out.get("terms"), clean_terms(terms)):
+            return None
+        return out
     return None
+
+
+def store(path: str, language: str | None, out: dict) -> None:
+    """Save a transcript in the cache, for example after its spelling was corrected."""
+    try:
+        _cache_file(Path(path), language).write_text(json.dumps(out), "utf-8")
+    except Exception as e:  # noqa: BLE001
+        log.debug("transcript cache write failed: %s", e)
 
 
 # ── transcription ──────────────────────────────────────────────────────────
@@ -193,7 +232,7 @@ class TranscribeCancelled(TranscribeError):
 
 
 def _decode(model, path: str, *, language: str | None, device: str,
-            total_hint: float, emit: Callable | None, hint: str = "",
+            total_hint: float, emit: Callable | None, hint: str = "", hotwords: str = "",
             cancelled: Callable[[], bool] | None = None) -> dict:
     segments, info = model.transcribe(
         path,
@@ -204,6 +243,7 @@ def _decode(model, path: str, *, language: str | None, device: str,
         beam_size=5 if device == "cuda" else 1,
         condition_on_previous_text=False,   # stops the "same line forever" loop on long audio
         initial_prompt=hint or None,
+        hotwords=hotwords or None,          # the names that the user typed: spelled as typed
     )
     total = float(getattr(info, "duration", 0.0) or total_hint or 0.0)
     words: list[dict] = []
@@ -230,7 +270,8 @@ def _decode(model, path: str, *, language: str | None, device: str,
 
 
 def transcribe(path: str, *, language: str | None = None, cache: bool = True,
-               emit: Callable | None = None, cancelled: Callable[[], bool] | None = None) -> dict:
+               emit: Callable | None = None, cancelled: Callable[[], bool] | None = None,
+               terms: list[str] | None = None) -> dict:
     """Word-level transcript of a media file.
 
     Returns ``{"language", "duration", "model", "device", "words": [...],
@@ -241,8 +282,14 @@ def transcribe(path: str, *, language: str | None = None, cache: bool = True,
     p = Path(path)
     if not p.exists():
         raise TranscribeError(f"no such file: {path}")
+    # None = any saved transcript (the editor, a render); a list = made with these names.
+    want = None if terms is None else clean_terms(terms)
+    terms = want or []
+    hint = _hint_for(p)
+    if terms:
+        hint = (hint + ". " if hint else "") + ", ".join(terms)
     if cache:
-        hit = cached(path, language)
+        hit = cached(path, language, want)
         if hit is not None:
             return hit
     with _LOCK:
@@ -251,7 +298,8 @@ def transcribe(path: str, *, language: str | None = None, cache: bool = True,
             name, device, _compute = _MODEL_KEY or _plan()
             try:
                 out = _decode(model, str(p), language=language, device=device,
-                              total_hint=0.0, emit=emit, hint=_hint_for(p), cancelled=cancelled)
+                              total_hint=0.0, emit=emit, hint=hint[:400], hotwords=", ".join(terms),
+                              cancelled=cancelled)
                 break
             except TranscribeCancelled:
                 raise
@@ -264,11 +312,9 @@ def transcribe(path: str, *, language: str | None = None, cache: bool = True,
                     continue
                 raise TranscribeError(f"transcription failed: {e}") from e
         out["model"], out["device"] = name, device
+        out["terms"] = terms
     if cache:
-        try:
-            _cache_file(p, language).write_text(json.dumps(out), "utf-8")
-        except Exception as e:  # noqa: BLE001
-            log.debug("transcript cache write failed: %s", e)
+        store(str(p), language, out)
     return out
 
 

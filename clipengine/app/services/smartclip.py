@@ -265,6 +265,47 @@ def _local(path_or_url: str) -> str:
     return p
 
 
+def _spelling_ask(system: str, prompt: str) -> str:
+    """One AI answer for the spelling step: the Kleos bridge first, never the
+    offline template writer."""
+    from app.providers import llm
+    errors = []
+    for p in llm.prefer(llm.chain(include_template=False), llm.clip_llm()):
+        kw = {"task": "other"} if p.name == "kleos" else {}
+        try:
+            text = p.complete(system, prompt, max_tokens=4000, temperature=0.2, want_json=True, **kw)
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{p.name}: {' '.join(str(e).split())[:160]}")
+            continue
+        if text and text.strip():
+            return text
+        errors.append(f"{p.name}: empty answer")
+    raise RuntimeError("no AI answered: " + " | ".join(errors[:3]))
+
+
+def _correct_spelling(source_path: str, tr: dict, terms: list[str], emit: Callable | None) -> dict:
+    """English words and names of a Greek transcript in their real spelling
+    («σίναμον ρολ» → cinnamon roll). The corrected words go back to the saved
+    transcript, so the captions, the planner and the editor all use them, and a
+    video is corrected only one time for the same names."""
+    from . import spelling, transcribe
+    if tr.get("spelling") is not None or not str(tr.get("language") or "").startswith("el"):
+        return tr
+    if emit:
+        emit(level="info", stage="transcribe", message="Correcting the spelling of names and English words…")
+    words, applied = spelling.correct(tr.get("words") or [], _spelling_ask, names=terms,
+                                      title=transcribe.source_title(source_path), language=tr.get("language"))
+    if applied is None:
+        return tr                                  # no AI: keep the words, try again next time
+    tr = {**tr, "words": words, "spelling": applied}
+    transcribe.store(source_path, None, tr)
+    if emit and applied:
+        shown = ", ".join(a["write"] for a in applied[:6])
+        emit(level="info", stage="transcribe",
+             message=f"Spelling: {len(applied)} names and English words corrected ({shown})")
+    return tr
+
+
 # ── public API ─────────────────────────────────────────────────────────────
 def auto_clips(source_path: str, *, count: int | None = None, ranges: list[str] | None = None,
                aspect: str = "9:16", layout: str | None = None, pacing: str | None = None,
@@ -281,9 +322,10 @@ def auto_clips(source_path: str, *, count: int | None = None, ranges: list[str] 
     if emit:
         emit(level="info", stage="transcribe", message="Reading every word (local Whisper)…")
     try:
-        tr = transcribe.transcribe(source_path, emit=emit, cancelled=cancelled)
+        tr = transcribe.transcribe(source_path, emit=emit, cancelled=cancelled, terms=keyterms or [])
     except transcribe.TranscribeCancelled as e:
         raise Cancelled("stopped") from e
+    tr = _correct_spelling(source_path, tr, keyterms or [], emit)
     if emit:
         emit(level="info", stage="transcribe",
              message=f"Transcript ready — {len(tr['words'])} words ({tr.get('device')}, {tr.get('model')})")
