@@ -1111,9 +1111,17 @@ type ClipJob struct {
 	Progress   float64         `json:"progress"`
 	Message    string          `json:"message"`
 	Clips      []Clip          `json:"clips"`
+	Trailer    *ClipTrailer    `json:"trailer,omitempty"`
 	Raw        json.RawMessage `json:"raw,omitempty"`
 	CreatedAt  time.Time       `json:"createdAt"`
 	UpdatedAt  time.Time       `json:"updatedAt"`
+}
+
+// ClipTrailer is a video made of the strongest openings of the Shorts of a job.
+type ClipTrailer struct {
+	Seconds   float64   `json:"seconds"`
+	Clips     int       `json:"clips"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // Clip is one generated short.

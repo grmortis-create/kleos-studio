@@ -1,7 +1,8 @@
 // Clip jobs list with live progress, and the Shorts gallery of a job.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   AlertTriangle,
@@ -23,7 +24,7 @@ import {
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ago, bandColor, cn, duration } from '@/lib/format'
-import { useJobs } from '@/lib/live'
+import { trackJob, useJobs } from '@/lib/live'
 import { useCopy, useDebounced } from '@/lib/hooks'
 import type { Clip, ClipJob, JobStatus } from '@/lib/types'
 import { Badge, Button, Card, CardBody, CardHeader, CopyButton, EmptyState, ErrorState, IconButton, Menu, Progress, Skeleton, Tooltip } from '@/components/ui'
@@ -210,6 +211,48 @@ function download(url: string) {
   a.remove()
 }
 
+/** One short video with the strongest opening of each Short. */
+function TrailerCard({ job }: { job: ClipJob }) {
+  const qc = useQueryClient()
+  const make = useMutation({
+    mutationFn: () => api.makeTrailer(job.id),
+    onSuccess: (j) => trackJob(j, { success: 'The trailer is ready', onDone: () => qc.invalidateQueries({ queryKey: ['clip-jobs'] }) }),
+    onError: (e: Error) => toast.error('Could not make the trailer', { description: e.message }),
+  })
+  const t = job.trailer
+  return (
+    <div className="flex flex-wrap items-start gap-4 rounded-2xl border border-line bg-surface-2 p-3">
+      {t ? (
+        <video className="aspect-[9/16] w-40 shrink-0 rounded-xl bg-black object-cover" controls preload="metadata" src={api.trailerUrl(job.id, { v: t.createdAt })} />
+      ) : (
+        <div className="grid aspect-[9/16] w-40 shrink-0 place-items-center rounded-xl border border-dashed border-line text-fg-3">
+          <Film className="size-8" />
+        </div>
+      )}
+      <div className="min-w-[220px] flex-1 space-y-2">
+        <div className="text-[14px] font-semibold text-fg">Trailer</div>
+        <p className="text-[12.5px] text-fg-2">
+          {t
+            ? `${Math.round(t.seconds)} seconds, with the strongest opening of ${t.clips} Shorts, the most viral first. Post it first, or send it to the creator.`
+            : 'One short video with the strongest opening of each Short, the most viral first. It is made in about a minute.'}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant={t ? 'secondary' : 'brand'} icon={<Film className="size-3.5" />} loading={make.isPending} onClick={() => make.mutate()}>
+            {t ? 'Make it again' : 'Make a trailer'}
+          </Button>
+          {t && (
+            <a href={api.trailerUrl(job.id, { download: true })} download="trailer.mp4">
+              <Button size="sm" variant="secondary" icon={<Download className="size-3.5" />}>
+                Download (MP4)
+              </Button>
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function ClipsGallery({ clips, creatorId, job }: { clips: Clip[]; creatorId: number; job: ClipJob }) {
   const sorted = useMemo(() => [...clips].sort((a, b) => viralOf(b) - viralOf(a)), [clips])
   const builtin = clips.some(isBuiltin)
@@ -250,6 +293,7 @@ function ClipsGallery({ clips, creatorId, job }: { clips: Clip[]; creatorId: num
           ))}
         </span>
       </div>
+      {builtin && clips.length >= 3 && <TrailerCard job={job} />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {list.map((c) => (
           <ClipCard key={c.id} clip={c} creatorId={creatorId} jobId={job.id} />

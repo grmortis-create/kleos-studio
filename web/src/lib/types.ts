@@ -625,6 +625,7 @@ export interface ClipJob {
   progress: number
   message: string
   clips: Clip[]
+  trailer?: { seconds: number; clips: number; createdAt: string }
   createdAt: string
   updatedAt: string
 }

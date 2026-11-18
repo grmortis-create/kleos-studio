@@ -305,6 +305,9 @@ export const api = {
   clipEngine: () => get<T.ClipEngineStatus>('/api/clipengine'),
   clipRating: (clipId: string) => get<{ report: T.ShortsReport; features: Record<string, unknown> }>(`/api/clips/rating/${clipId}`),
   clipReview: (clipId: string, target?: T.AITarget) => post<T.Job>(`/api/clips/review/${clipId}`, { target }),
+  makeTrailer: (clipJobId: string) => post<T.Job>(`/api/clips/jobs/${encodeURIComponent(clipJobId)}/trailer`, {}),
+  trailerUrl: (clipJobId: string, o: { download?: boolean; v?: string } = {}) =>
+    `/api/clips/jobs/${encodeURIComponent(clipJobId)}/trailer.mp4${qs({ download: o.download ? 1 : undefined, v: o.v })}`,
   clipDeliveryUrl: (clipJobId: string, clipIds: string[] = [], lang: 'el' | 'en' = 'el') =>
     `/api/clips/jobs/${encodeURIComponent(clipJobId)}/delivery.zip${qs({ clips: clipIds.length ? clipIds.join(',') : undefined, lang })}`,
   shortsMethodology: () =>
