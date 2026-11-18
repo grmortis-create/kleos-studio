@@ -4,6 +4,10 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.14.2 - 2026-11-19
+
+- **"Where the video can lose viewers" is now a choice, off by default**: the first page for a new creator no longer has the detailed analysis of one video with its times. Turn on the new switch in the creation dialog of the page to add it, for example for creators who already work with you. The switch stays as you set it for the next pages.
+
 ## 1.14.1 - 2026-11-19
 
 - **The previews of the Shorts now move on the online page**: the private link only allows pictures, so the small videos did not play there (only their first picture showed). The previews are now short moving pictures (animated WebP, about 80 KB each). They play on every phone, also in battery-saver mode, and in the studio.

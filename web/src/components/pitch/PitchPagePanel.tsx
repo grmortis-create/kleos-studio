@@ -23,6 +23,7 @@ function usePitchOptions() {
   const [lang, setLang] = useLocalState<Lang>('pitch-lang', 'el')
   const [offers, setOffers] = useLocalState<Record<Lang, string>>('pitch-offers', DEFAULT_OFFER)
   const [publish, setPublish] = useLocalState<boolean>('pitch-publish', true)
+  const [retention, setRetention] = useLocalState<boolean>('pitch-retention', false)
   const settings = useQuery({ queryKey: ['settings'], queryFn: api.settings, staleTime: 60_000 })
   const online = Boolean(settings.data?.cloudUrl && settings.data?.hasCloudToken)
   return {
@@ -32,6 +33,8 @@ function usePitchOptions() {
     setOffer: (v: string) => setOffers((o) => ({ ...DEFAULT_OFFER, ...o, [lang]: v })),
     publish: publish && online,
     setPublish,
+    retention,
+    setRetention,
     online,
   }
 }
@@ -75,6 +78,11 @@ function Options({ o }: { o: ReturnType<typeof usePitchOptions> }) {
         <Switch checked={o.publish} onChange={o.setPublish} disabled={!o.online} label="Make a private link" />
         {!o.online && <span className="text-[12px] text-fg-3">Set up the online pages in Settings to send a link.</span>}
       </div>
+      <Switch
+        checked={o.retention}
+        onChange={o.setRetention}
+        label="Add “where the video can lose viewers” (one video in detail, with times). For creators who already work with you."
+      />
       <Field label="Your offer" hint="It goes at the end of the page">
         <Textarea value={o.offer} onChange={(e) => o.setOffer(e.target.value)} rows={2} />
       </Field>
@@ -142,7 +150,7 @@ export function PitchPagePanel({ creatorId }: { creatorId: number }) {
   const running = Boolean(job && (job.status === 'queued' || job.status === 'running'))
   const pages = useQuery({ queryKey: ['pitch-pages', creatorId], queryFn: () => api.pitchPages(creatorId) })
   const make = useMutation({
-    mutationFn: () => api.createPitchPage(creatorId, { lang: o.lang, offer: o.offer, publish: o.publish, clipJobId, shortsUrl: shortsUrl.trim() }),
+    mutationFn: () => api.createPitchPage(creatorId, { lang: o.lang, offer: o.offer, publish: o.publish, retention: o.retention, clipJobId, shortsUrl: shortsUrl.trim() }),
     onSuccess: (j) => {
       setJobId(j.id)
       trackJob(j, { success: 'The analysis page is ready', onDone: () => qc.invalidateQueries({ queryKey: ['pitch-pages', creatorId] }) })
@@ -190,7 +198,7 @@ export function PitchBulkDialog({ ids, open, onOpenChange }: { ids: number[]; op
   const qc = useQueryClient()
   const o = usePitchOptions()
   const make = useMutation({
-    mutationFn: () => api.bulkPitchPages({ ids, lang: o.lang, offer: o.offer, publish: o.publish }),
+    mutationFn: () => api.bulkPitchPages({ ids, lang: o.lang, offer: o.offer, publish: o.publish, retention: o.retention }),
     onSuccess: (j) => {
       onOpenChange(false)
       trackJob(j, {

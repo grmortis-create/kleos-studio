@@ -39,6 +39,9 @@ type pitchReq struct {
 	// else the id of a clip job.
 	ClipJobID string `json:"clipJobId"`
 	ShortsURL string `json:"shortsUrl"` // where the creator downloads all the Shorts
+	// Retention adds the section "where the video can lose viewers" (one video in detail). It is
+	// off by default: the agency keeps it for creators who already work with it.
+	Retention bool `json:"retention"`
 }
 
 func (in *pitchReq) normalize() {
@@ -389,6 +392,9 @@ func (s *Server) makePitchPage(ctx context.Context, c *model.Creator, in pitchRe
 
 	progress(0.65, "Reading the latest videos and writing the examples for "+c.Title)
 	ex, note := s.pitchExamples(ctx, c, long, socials, in.Lang, user)
+	if ex != nil && !in.Retention {
+		ex.Moments, ex.Length = nil, 0 // the detailed viewer-loss section is an extra for clients
+	}
 	set := s.Settings.Get()
 	progress(0.75, "Rating the videos before and after")
 	rated := s.pitchRated(ctx, c, long, ex)
