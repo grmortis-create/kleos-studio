@@ -4,6 +4,11 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.12.3 - 2026-11-18
+
+- **Titles of Shorts no longer stay English without a message**: when the AI that writes the titles failed (for example the free quota of Gemini was used), the clips kept the English titles of the engine, and nobody saw it. Now the next ready AI tries, and if all fail, the job says how many clips have no new title and why.
+- **Write the titles again**: a new call `POST /api/clips/jobs/{id}/metadata` writes the titles, descriptions and tags again for a finished clip job.
+
 ## 1.12.2 - 2026-11-18
 
 - **The invite message helps the creator find the channel**: a new step says to click the account of the channel in Google's list "Choose an account or a brand account", and that the name in the list can be the name of the owner. It also explains the "Google hasn't verified this app" screen (Advanced, then Continue).

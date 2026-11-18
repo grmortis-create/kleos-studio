@@ -140,6 +140,7 @@ func (s *Server) routes() {
 	h("GET /api/clips/jobs", viewer, s.listClipJobs)
 	h("POST /api/clips/jobs", editor, s.startClips)
 	h("GET /api/clips/jobs/{id}", viewer, s.getClipJob)
+	h("POST /api/clips/jobs/{id}/metadata", editor, s.rewriteClipMetadata)
 	h("GET /api/clips/file/{clipId}", viewer, s.clipFile)
 	h("GET /api/clips/thumb/{clipId}", viewer, s.clipThumb)
 	h("GET /api/clips/rating/{clipId}", viewer, s.clipRating)

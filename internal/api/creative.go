@@ -390,6 +390,79 @@ func (s *Server) startClips(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{"clipJob": cj, "job": job})
 }
 
+// writeClipMetadata writes the title, the description and the tags of each clip with
+// the AI. If one AI fails (for example its free quota is used), the next one tries.
+// It returns how many clips got new text, how many did not, and the last reason.
+func (s *Server) writeClipMetadata(ctx context.Context, cj *model.ClipJob, creator *model.Creator, targets []model.AITarget, names []string, user string, step func(i int)) (done, failed int, why string) {
+	if len(targets) == 0 {
+		return 0, len(cj.Clips), "no AI is connected"
+	}
+	for i := range cj.Clips {
+		if step != nil {
+			step(i)
+		}
+		cl := &cj.Clips[i]
+		v := &model.Video{ID: "clip-" + cl.ID, Title: cl.Title, Description: cl.Description, Tags: cl.Tags, IsShort: true, DurationSec: int(cl.EndSec - cl.StartSec)}
+		var out *ai.TaskOutput
+		var err error
+		for _, t := range targets {
+			out, err = s.AI.RunTask(ctx, ai.TaskInput{Task: model.TaskShortsMetadata, Creator: creator, Video: v, Language: s.Settings.Get().AILanguage, User: user,
+				Instructions: shortsWordsRule(names)}, t)
+			if err == nil || ctx.Err() != nil {
+				break
+			}
+		}
+		if err != nil || out == nil || len(out.Content.Titles) == 0 {
+			failed++
+			if err != nil {
+				why = trimRunes(err.Error(), 140)
+			}
+			continue
+		}
+		cl.Title = out.Content.Titles[0].Text
+		if out.Content.Description != "" {
+			cl.Description = out.Content.Description
+		}
+		if len(out.Content.Tags) > 0 {
+			cl.Tags = out.Content.Tags
+		}
+		done++
+	}
+	_ = s.Store.SaveClipJob(context.Background(), cj)
+	return done, failed, why
+}
+
+// POST /api/clips/jobs/{id}/metadata {names}: write the titles again for a finished job.
+func (s *Server) rewriteClipMetadata(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Names []string `json:"names"`
+	}
+	_ = decode(r, &in)
+	cj, err := s.Store.GetClipJob(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var creator *model.Creator
+	if cj.CreatorID != 0 {
+		creator, _ = s.Store.GetCreator(r.Context(), cj.CreatorID)
+	}
+	targets := s.taskTargets(r.Context(), model.TaskShortsMetadata)
+	user := userName(r)
+	job := s.Jobs.Start("clips", "Titles of the Shorts", model.Job{CreatorID: cj.CreatorID, VideoID: cj.VideoID, CreatedBy: user}, func(ctx context.Context, ctl *jobs.Ctl) (any, error) {
+		done, failed, why := s.writeClipMetadata(ctx, cj, creator, targets, in.Names, user, func(i int) {
+			ctl.Progress(float64(i)/float64(max(len(cj.Clips), 1)), fmt.Sprintf("Writing the text of clip %d/%d", i+1, len(cj.Clips)))
+		})
+		s.Hub.Publish(jobs.Event{Type: "clips", Data: map[string]any{"id": cj.ID}})
+		if done == 0 && failed > 0 {
+			return nil, fmt.Errorf("the AI wrote no title: %s", why)
+		}
+		ctl.Progress(1, fmt.Sprintf("%d titles written, %d not written", done, failed))
+		return map[string]any{"written": done, "failed": failed}, nil
+	})
+	ok(w, job)
+}
+
 // shortsWordsRule keeps the words of a Short as the creator says them: an AI
 // that writes Greek titles likes to translate "cookies" into "κουλουράκια".
 func shortsWordsRule(names []string) string {
@@ -440,38 +513,23 @@ func (s *Server) followClips(ctx context.Context, ctl *jobs.Ctl, cj *model.ClipJ
 	}
 finished:
 	if in.AutoMetadata && len(cj.Clips) > 0 {
-		target := model.AITarget{}
-		if in.Target != nil {
-			target = *in.Target
-		} else if t := s.defaultTargets(ctx, model.TaskShortsMetadata); len(t) > 0 {
-			target = t[0]
+		var targets []model.AITarget
+		if in.Target != nil && in.Target.Provider != "" {
+			targets = []model.AITarget{*in.Target}
+		} else {
+			targets = s.taskTargets(ctx, model.TaskShortsMetadata)
 		}
-		if target.Provider != "" {
-			var creator *model.Creator
-			if in.CreatorID != 0 {
-				creator, _ = s.Store.GetCreator(ctx, in.CreatorID)
-			}
-			for i := range cj.Clips {
-				cl := &cj.Clips[i]
-				ctl.Progress(0.9+0.09*float64(i)/float64(len(cj.Clips)), fmt.Sprintf("Writing metadata for clip %d/%d", i+1, len(cj.Clips)))
-				v := &model.Video{ID: "clip-" + cl.ID, Title: cl.Title, Description: cl.Description, Tags: cl.Tags, IsShort: true,
-					DurationSec: int(cl.EndSec - cl.StartSec)}
-				out, err := s.AI.RunTask(ctx, ai.TaskInput{Task: model.TaskShortsMetadata, Creator: creator, Video: v, Language: s.Settings.Get().AILanguage, User: user,
-					Instructions: shortsWordsRule(in.Keyterms)}, target)
-				if err != nil {
-					continue
-				}
-				if len(out.Content.Titles) > 0 {
-					cl.Title = out.Content.Titles[0].Text
-				}
-				if out.Content.Description != "" {
-					cl.Description = out.Content.Description
-				}
-				if len(out.Content.Tags) > 0 {
-					cl.Tags = out.Content.Tags
-				}
-			}
-			_ = s.Store.SaveClipJob(context.Background(), cj)
+		var creator *model.Creator
+		if in.CreatorID != 0 {
+			creator, _ = s.Store.GetCreator(ctx, in.CreatorID)
+		}
+		done, failed, why := s.writeClipMetadata(ctx, cj, creator, targets, in.Keyterms, user, func(i int) {
+			ctl.Progress(0.9+0.09*float64(i)/float64(len(cj.Clips)), fmt.Sprintf("Writing metadata for clip %d/%d", i+1, len(cj.Clips)))
+		})
+		if failed > 0 {
+			// The clips stay, with the titles of the engine. Say so, with the reason.
+			ctl.Progress(0.985, fmt.Sprintf("The AI wrote the titles of %d of %d clips. The others keep the engine's titles: %s", done, len(cj.Clips), why))
+			s.activityAs(user, "clips.titles", fmt.Sprintf("Titles of %d clips were not written: %s", failed, why), cj.CreatorID, cj.VideoID)
 		}
 	}
 	ctl.Progress(0.99, "Rating the Shorts")
