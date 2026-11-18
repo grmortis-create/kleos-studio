@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -219,15 +218,8 @@ type pitchAnswer struct {
 // parsePitchExamples reads the answer of the AI and keeps only what is safe to
 // show: real titles of the channel, and times that the transcript has.
 func parsePitchExamples(text string, long []model.Video, vt *pitchVideoText) (*report.PitchExamples, error) {
-	t := strings.TrimSpace(text)
-	if i := strings.Index(t, "{"); i > 0 {
-		t = t[i:]
-	}
-	if j := strings.LastIndex(t, "}"); j >= 0 && j < len(t)-1 {
-		t = t[:j+1]
-	}
 	var in pitchAnswer
-	if err := json.Unmarshal([]byte(t), &in); err != nil {
+	if err := firstJSON(text, &in); err != nil {
 		return nil, fmt.Errorf("channel analysis: %w", err)
 	}
 	known := map[string]string{}

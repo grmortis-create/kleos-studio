@@ -4,6 +4,10 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.14.4 - 2026-11-19
+
+- **The analysis page no longer loses its examples when the AI adds text after its answer**: sometimes the AI writes a comma, a second block or a note after the answer. ViewForge then refused the whole answer, and the page had no title examples and no before and after section. ViewForge now reads the first full answer and ignores the rest.
+
 ## 1.14.3 - 2026-11-19
 
 - **Before and after shows the full work on every video**: before, only the first video got a new description and tags; the other videos got only a new title, so their rating moved very little (for example 6,1 → 6,2). Now the AI also writes a description and tags for each video in the section, and ViewForge adds the official links of the channel to every description. The page shows the change of each part: title, description, tags and links.

@@ -133,3 +133,17 @@ func TestPitchPrompt(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePitchExamplesExtraText(t *testing.T) {
+	long := []model.Video{{Title: "ΠΗΓΑ ΣΕ ΟΛΑ ΤΑ VIRAL ΜΑΓΑΖΙΑ ΤΗΣ ΑΘΗΝΑΣ"}}
+	answer := `Here it is:
+{"titles":[{"old":"ΠΗΓΑ ΣΕ ΟΛΑ ΤΑ VIRAL ΜΑΓΑΖΙΑ ΤΗΣ ΑΘΗΝΑΣ","new":"Πήγα σε ΟΛΑ τα viral μαγαζιά","why":"x"}],"tags":["a"]},
+{"note":"a second object that the AI added"} and some words`
+	got, err := parsePitchExamples(answer, long, nil)
+	if err != nil {
+		t.Fatalf("text after the JSON must not break the answer: %v", err)
+	}
+	if len(got.Titles) != 1 {
+		t.Errorf("titles %+v", got.Titles)
+	}
+}

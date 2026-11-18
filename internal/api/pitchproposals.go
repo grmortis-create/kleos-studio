@@ -47,13 +47,18 @@ func proposalsPrompt(vids []model.Video, newTitles map[string]string, socials ma
 	return sys, b.String()
 }
 
+// firstJSON reads the first JSON object of an AI answer. Text before it, and anything after it
+// (a second object, a comma, a note), is ignored.
+func firstJSON(text string, v any) error {
+	i := strings.Index(text, "{")
+	if i < 0 {
+		return errors.New("the answer has no JSON")
+	}
+	return json.NewDecoder(strings.NewReader(text[i:])).Decode(v)
+}
+
 // parseProposals reads the answer and keeps only the videos that were asked for.
 func parseProposals(text string, want map[string]bool) (map[string]videoProposal, error) {
-	t := strings.TrimSpace(text)
-	i, j := strings.Index(t, "{"), strings.LastIndex(t, "}")
-	if i < 0 || j <= i {
-		return nil, errors.New("the answer has no JSON")
-	}
 	var raw struct {
 		Videos []struct {
 			ID          string   `json:"id"`
@@ -61,7 +66,7 @@ func parseProposals(text string, want map[string]bool) (map[string]videoProposal
 			Tags        []string `json:"tags"`
 		} `json:"videos"`
 	}
-	if err := json.Unmarshal([]byte(t[i:j+1]), &raw); err != nil {
+	if err := firstJSON(text, &raw); err != nil {
 		return nil, err
 	}
 	out := map[string]videoProposal{}
