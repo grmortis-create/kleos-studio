@@ -4,6 +4,13 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.14.0 - 2026-11-19
+
+- **The analysis page shows the work** (new): the private page for a creator now has, right after the numbers, a section **Before and after**: the videos of the channel with their rating 1-10 now and with our proposal (title, description, tags), with rings, the change in points and the rating of each element. The ratings come from the same engine as the studio.
+- **The Shorts on the analysis page** (new): after the ratings, the page shows the Shorts that we made, with a small preview video, the rating of each Short and the trailer first. The pictures and the small videos are inside the page, so it stays private and works on a phone. If the page would be too large for the online pages (2 MB), the small videos are removed and the pictures stay.
+- **Download button**: in the creation dialog of the page, paste a Google Drive, Dropbox or WeTransfer link. The page then has a button **Download all the Shorts**. You can also choose which clip job to show, or none.
+- Pages made for many creators at once use the newest Shorts of each creator.
+
 ## 1.13.0 - 2026-11-19
 
 - **Trailer of the Shorts** (new): on each finished clip job, click **Make a trailer**. ViewForge joins the strongest opening of each Short into one short video, the most viral first. Each cut ends where a word ends, and each joint has a short sound fade. The trailer shows in a player on the same screen, and you can download it as MP4. It works for Shorts of the built-in clip engine.

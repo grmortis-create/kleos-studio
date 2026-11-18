@@ -24,19 +24,22 @@ import (
 
 // PitchData is the input of a channel analysis page.
 type PitchData struct {
-	Creator  *model.Creator
-	Videos   []model.Video
-	Facts    model.SponsorFacts
-	Links    []insights.LinkProblem
-	Examples *PitchExamples // from the AI; nil = the rules alone
-	Brands   []PitchBrand
-	OwnDeals []string
-	Offer    string
-	Agency   string
-	Email    string
-	Website  string
-	Lang     string // el | en
-	Now      time.Time
+	Creator   *model.Creator
+	Videos    []model.Video
+	Facts     model.SponsorFacts
+	Links     []insights.LinkProblem
+	Examples  *PitchExamples // from the AI; nil = the rules alone
+	Brands    []PitchBrand
+	OwnDeals  []string
+	Rated     []PitchRated // videos with the rating before and after our changes
+	Shorts    []PitchShort // Shorts that we made for the channel
+	ShortsURL string       // where the creator downloads all the Shorts (a Drive link, for example)
+	Offer     string
+	Agency    string
+	Email     string
+	Website   string
+	Lang      string // el | en
+	Now       time.Time
 }
 
 // PitchTitle is one title before and after.
@@ -71,6 +74,31 @@ type pitchMomentView struct {
 	Range, What, Why, Fix string
 }
 
+// PitchRated is one video with its rating before and after our changes. Both
+// ratings come from the same engine that rates the videos in the studio.
+type PitchRated struct {
+	Old, New, Thumb string
+	Before, After   float64
+	Elements        []PitchRatedElement
+}
+
+// PitchRatedElement is the rating of one element (title, description, tags) before and after.
+type PitchRatedElement struct {
+	Key           string // title | description | tags
+	Before, After float64
+}
+
+// PitchShort is a Short that we made. The poster and the preview are small files inside the page.
+type PitchShort struct {
+	Title   string
+	Score   float64 // 1-10 rating of the Short
+	Band    string  // viral | strong | average
+	Seconds float64
+	Poster  template.URL // data: address of a small picture
+	Preview template.URL // data: address of a short, silent video (can be empty)
+	Trailer bool
+}
+
 // PitchBrand is a brand that fits the channel.
 type PitchBrand struct {
 	Name     string
@@ -90,6 +118,25 @@ type pitchVideo struct {
 
 type pitchStat struct{ Label, Value, Hint string }
 
+type pitchRatedView struct {
+	Old, New, Thumb string
+	RingBefore      template.HTML
+	RingAfter       template.HTML
+	Delta, DeltaCol string
+	Elements        []pitchRatedElView
+}
+
+type pitchRatedElView struct {
+	Label, Before, After, BColor, AColor string
+}
+
+type pitchShortView struct {
+	Title, Seconds, BandLabel, Color string
+	Ring                             template.HTML
+	Poster, Preview                  template.URL
+	Trailer, Rated                   bool
+}
+
 type pitchView struct {
 	Lang, Kicker, Date            string
 	C                             *model.Creator
@@ -103,6 +150,11 @@ type pitchView struct {
 	Findings                      []pitchFinding
 	Patterns                      []string
 	Top, Weak                     []pitchVideo
+	Rated                         []pitchRatedView
+	RatedBefore, RatedAfter       template.HTML
+	RatedIntro                    string
+	Shorts                        []pitchShortView
+	ShortsURL                     string
 	Timeline                      template.HTML
 	Moments                       []pitchMomentView
 	Ex                            *PitchExamples
@@ -133,6 +185,11 @@ var pitchText = map[string]map[string]string{
 		"s1": "Τίτλοι, περιγραφές και tags για κάθε νέο βίντεο", "s2": "Thumbnails με σταθερό στυλ, από αυτά που φέρνουν τα περισσότερα κλικ",
 		"s3": "Έλεγχος του CTR: αν ένα βίντεο παίρνει λίγα κλικ, αλλάζουμε τίτλο ή thumbnail", "s4": "Διορθώσεις σε παλιά βίντεο, για να ξαναπάρουν προβολές",
 		"s5": "Πού φεύγουν οι θεατές και τι να αλλάξεις στο επόμενο βίντεο", "s6": "Μηνιαία αναφορά με το πριν και το μετά, και ιδιωτικό link στο κινητό σου",
+		"ba": "Πριν και μετά: η βαθμολογία των βίντεό σου", "baNote": "Η βαθμολογία 1-10 βγαίνει από το ίδιο σύστημα που ελέγχει τα βίντεο στο ViewForge: τίτλος, περιγραφή, tags και links. Το «μετά» είναι η πρότασή μας για το βίντεο.",
+		"baNow": "Τώρα", "baNew": "Με τις αλλαγές μας",
+		"shorts": "Τα Shorts που φτιάξαμε από τα βίντεό σου", "shortsIntro": "Έτοιμα να ανεβούν στο κανάλι σου ή σε Instagram και TikTok. Κάθε Short έχει υπότιτλους και βαθμολογία πιθανότητας να πάει καλά.",
+		"shortsNote": "Η βαθμολογία 1-10 μετράει το Short: τα πρώτα δευτερόλεπτα, τον ρυθμό, τους υπότιτλους και το μήκος. Δεν είναι υπόσχεση προβολών.",
+		"shortsDl":   "Κατέβασε όλα τα Shorts", "trailer": "Trailer", "viral": "Viral", "strong": "Δυνατό", "average": "Μέτριο", "secs": "δλ",
 	},
 	"en": {
 		"kicker": "Channel analysis", "numbers": "Your numbers", "chart": "Views of the latest videos", "score": "The score of the channel",
@@ -151,6 +208,11 @@ var pitchText = map[string]map[string]string{
 		"s1": "Titles, descriptions and tags for each new video", "s2": "Thumbnails in one style, from the ones that get the most clicks",
 		"s3": "CTR checks: if a video gets few clicks, we change the title or the thumbnail", "s4": "Fixes to old videos, so that they get views again",
 		"s5": "Where viewers leave, and what to change in the next video", "s6": "A monthly report with before and after, and a private link on your phone",
+		"ba": "Before and after: the rating of your videos", "baNote": "The 1-10 rating comes from the same engine that checks the videos in ViewForge: title, description, tags and links. The after is our proposal for the video.",
+		"baNow": "Now", "baNew": "With our changes",
+		"shorts": "The Shorts that we made from your videos", "shortsIntro": "Ready to post on your channel, Instagram and TikTok. Each Short has captions and a rating of how well it can do.",
+		"shortsNote": "The 1-10 rating measures the Short: the first seconds, the pace, the captions and the length. It is not a promise of views.",
+		"shortsDl":   "Download all the Shorts", "trailer": "Trailer", "viral": "Viral", "strong": "Strong", "average": "Average", "secs": "s",
 	},
 }
 
@@ -217,6 +279,17 @@ func pitchRing(score float64, color, lang string) template.HTML {
 <circle cx="70" cy="70" r="%.0f" fill="none" stroke="#ececea" stroke-width="12"/>
 <circle cx="70" cy="70" r="%.0f" fill="none" stroke="%s" stroke-width="12" stroke-linecap="round" stroke-dasharray="%.2f %.2f" transform="rotate(-90 70 70)"/>
 <text x="70" y="78" text-anchor="middle" font-size="34" font-weight="700" fill="#0b0b0b">%s</text></svg>`, dec(score, lang), r, r, color, c*frac, c, dec(score, lang)))
+}
+
+// smallRing is a small score ring for the cards.
+func smallRing(score float64, color, lang string, size int) template.HTML {
+	r := 22.0
+	c := 2 * math.Pi * r
+	frac := math.Max(0, math.Min(1, (score-1)/9))
+	return template.HTML(fmt.Sprintf(`<svg width="%d" height="%d" viewBox="0 0 56 56" role="img" aria-label="%s / 10">
+<circle cx="28" cy="28" r="%.0f" fill="none" stroke="#ececea" stroke-width="6"/>
+<circle cx="28" cy="28" r="%.0f" fill="none" stroke="%s" stroke-width="6" stroke-linecap="round" stroke-dasharray="%.2f %.2f" transform="rotate(-90 28 28)"/>
+<text x="28" y="33" text-anchor="middle" font-size="16" font-weight="700" fill="#0b0b0b">%s</text></svg>`, size, size, dec(score, lang), r, r, color, c*frac, c, dec(score, lang)))
 }
 
 // clockText writes a time as 1:34, or 1:02:03 for a long video.
@@ -615,6 +688,51 @@ func RenderPitch(d PitchData) ([]byte, error) {
 			v.Moments = append(v.Moments, pitchMomentView{N: i + 1, Range: clockText(m.From) + "–" + clockText(m.To), What: m.What, Why: m.Why, Fix: m.Fix})
 		}
 	}
+	// Before and after: the rating of the videos with our changes.
+	if len(d.Rated) > 0 {
+		var sb, sa float64
+		for _, r := range d.Rated {
+			rv := pitchRatedView{Old: r.Old, Thumb: r.Thumb, RingBefore: smallRing(r.Before, bandColor[band(r.Before)], lang, 74), RingAfter: smallRing(r.After, bandColor[band(r.After)], lang, 74)}
+			if r.New != "" && r.New != r.Old {
+				rv.New = r.New
+			}
+			dl := r.After - r.Before
+			rv.Delta, rv.DeltaCol = "+"+dec(dl, lang), "#0ca30c"
+			if dl < 0.05 {
+				rv.Delta, rv.DeltaCol = "=", "#8a8794"
+			}
+			for _, e := range r.Elements {
+				rv.Elements = append(rv.Elements, pitchRatedElView{Label: labels[lang][e.Key+"_el"], Before: dec(e.Before, lang), After: dec(e.After, lang),
+					BColor: bandColor[band(e.Before)], AColor: bandColor[band(e.After)]})
+			}
+			v.Rated = append(v.Rated, rv)
+			sb += r.Before
+			sa += r.After
+		}
+		n := float64(len(d.Rated))
+		v.RatedBefore = smallRing(sb/n, bandColor[band(sb/n)], lang, 96)
+		v.RatedAfter = smallRing(sa/n, bandColor[band(sa/n)], lang, 96)
+		if lang == "el" {
+			v.RatedIntro = fmt.Sprintf("Σε %d βίντεο του καναλιού σου, ο μέσος βαθμός πάει από %s σε %s.", len(d.Rated), dec(sb/n, lang), dec(sa/n, lang))
+		} else {
+			v.RatedIntro = fmt.Sprintf("On %d videos of your channel, the average rating goes from %s to %s.", len(d.Rated), dec(sb/n, lang), dec(sa/n, lang))
+		}
+	}
+	// The Shorts that we made.
+	for _, sh := range d.Shorts {
+		sv := pitchShortView{Title: sh.Title, Poster: sh.Poster, Preview: sh.Preview, Trailer: sh.Trailer}
+		if sh.Seconds > 0 {
+			sv.Seconds = fmt.Sprintf("%.0f %s", sh.Seconds, T["secs"])
+		}
+		if sh.Score > 0 {
+			sv.Rated = true
+			sv.Color = bandColor[band(sh.Score)]
+			sv.Ring = smallRing(sh.Score, sv.Color, lang, 64)
+			sv.BandLabel = T[sh.Band]
+		}
+		v.Shorts = append(v.Shorts, sv)
+	}
+	v.ShortsURL = d.ShortsURL
 	v.Findings = pitchFindings(d, long)
 	if len(v.Findings) > 9 {
 		v.Findings = v.Findings[:9]
@@ -710,7 +828,21 @@ ul.plain{margin:0;padding-left:20px}ul.plain li{margin:6px 0}
 .offer{background:linear-gradient(135deg,#f3efff,#ffeef4);border-radius:18px;padding:20px 22px}
 .offer .txt{white-space:pre-wrap;font-size:16px;font-weight:600}.contact{margin-top:12px;font-weight:600;color:var(--accent)}
 footer{padding:18px 36px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fbfaff}
-@media (max-width:640px){.chart.wide{display:none}.chart.phone{display:block}.page{margin:0;border-radius:0;border:0}.hero,section{padding:22px 18px}footer{padding:16px 18px}.hero h1{font-size:24px}
+.rhead{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:var(--soft);border-radius:18px;padding:16px 20px;margin-bottom:14px}
+.rhead .arr,.rc .arr{font-size:26px;color:var(--muted)}.rhead .lbl{font-size:12px;color:var(--ink2);text-align:center;font-weight:600}.rhead p{margin:0;flex:1;min-width:200px;font-weight:600}
+.rc{display:grid;grid-template-columns:96px 1fr auto;gap:16px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.rc img{width:96px;height:54px;object-fit:cover;border-radius:9px;display:block;background:#eee}
+.rc .o{color:var(--muted);text-decoration:line-through;font-size:13px;line-height:1.3}.rc .n{font-weight:700;line-height:1.3;margin-top:2px}.rc .t1{font-weight:700;line-height:1.3}
+.rc .els{margin-top:7px;display:flex;flex-wrap:wrap;gap:6px}.rc .els span{font-size:12px;background:#f6f5f8;border-radius:999px;padding:3px 10px;color:var(--ink2)}.rc .els b{font-variant-numeric:tabular-nums}
+.rc .rr{display:flex;align-items:center;gap:6px;line-height:0}.rc .dl{font-weight:800;font-size:15px;line-height:1;min-width:34px;text-align:center}
+.shorts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.short .ph{position:relative;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#111;border:3px solid #1d1b27;box-shadow:0 6px 18px rgba(40,30,90,.18)}
+.short .ph video,.short .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.short .tag{position:absolute;left:8px;top:8px;background:#ff5c8a;color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:999px;text-transform:uppercase}
+.short .sc{display:flex;align-items:center;gap:8px;margin-top:8px}.short .sc svg{flex:0 0 auto}.short .st{font-size:12.5px;font-weight:600;line-height:1.3;margin-top:6px}
+.short .sb{font-size:12px;font-weight:700}.short .sm{font-size:11.5px;color:var(--muted)}
+.dl-btn{display:inline-block;margin-top:16px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px}
+@media (max-width:640px){.rc{grid-template-columns:64px 1fr}.rc img{width:64px;height:36px}.rc .rr{grid-column:1/3;justify-content:flex-start}.shorts{grid-template-columns:repeat(2,1fr)}.chart.wide{display:none}.chart.phone{display:block}.page{margin:0;border-radius:0;border:0}.hero,section{padding:22px 18px}footer{padding:16px 18px}.hero h1{font-size:24px}
  .el{grid-template-columns:96px 1fr 38px}.ba{grid-template-columns:1fr}.vid{grid-template-columns:96px 1fr}.vid img{width:96px;height:54px}}
 @media print{body{background:#fff}.page{margin:0;border:0;border-radius:0;box-shadow:none}section{break-inside:avoid}.hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body><div class="page">
@@ -722,6 +854,18 @@ footer{padding:18px 36px;color:var(--muted);font-size:12px;display:flex;justify-
 </div>
 <section><h2>{{.T.numbers}}</h2><div class="stats">{{range .Stats}}<div class="stat"><div class="l">{{.Label}}</div><div class="v">{{.Value}}</div>{{if .Hint}}<div class="h">{{.Hint}}</div>{{end}}</div>{{end}}</div>
 {{if .Chart}}<h3>{{.T.chart}}</h3><div class="chart{{if .ChartPhone}} wide{{end}}">{{.Chart}}</div>{{if .ChartPhone}}<div class="chart phone">{{.ChartPhone}}</div>{{end}}<div class="note">{{.ChartNote}}</div>{{end}}</section>
+{{if .Rated}}<section><h2>{{.T.ba}}</h2>
+<div class="rhead"><div><div class="lbl">{{.T.baNow}}</div>{{.RatedBefore}}</div><span class="arr">&rarr;</span><div><div class="lbl">{{.T.baNew}}</div>{{.RatedAfter}}</div><p>{{.RatedIntro}}</p></div>
+{{range .Rated}}<div class="rc">{{if .Thumb}}<img src="{{.Thumb}}" alt="" referrerpolicy="no-referrer">{{else}}<span></span>{{end}}
+<div>{{if .New}}<div class="o">{{.Old}}</div><div class="n">{{.New}}</div>{{else}}<div class="t1">{{.Old}}</div>{{end}}
+<div class="els">{{range .Elements}}<span>{{.Label}} <b style="color:{{.BColor}}">{{.Before}}</b> &rarr; <b style="color:{{.AColor}}">{{.After}}</b></span>{{end}}</div></div>
+<div class="rr">{{.RingBefore}}<span class="arr">&rarr;</span>{{.RingAfter}}<span class="dl" style="color:{{.DeltaCol}}">{{.Delta}}</span></div></div>{{end}}
+<div class="note">{{.T.baNote}}</div></section>{{end}}
+{{if .Shorts}}<section><h2>{{.T.shorts}}</h2><p style="margin:0 0 16px;color:var(--ink2)">{{.T.shortsIntro}}</p>
+<div class="shorts">{{range .Shorts}}<div class="short"><div class="ph">{{if .Preview}}<video muted loop playsinline autoplay preload="auto" poster="{{.Poster}}" src="{{.Preview}}"></video>{{else}}<img src="{{.Poster}}" alt="">{{end}}{{if .Trailer}}<span class="tag">{{$.T.trailer}}</span>{{end}}</div>
+<div class="st">{{.Title}}</div>{{if .Rated}}<div class="sc">{{.Ring}}<div><div class="sb" style="color:{{.Color}}">{{.BandLabel}}</div>{{if .Seconds}}<div class="sm">{{.Seconds}}</div>{{end}}</div></div>{{end}}</div>{{end}}</div>
+{{if .ShortsURL}}<a class="dl-btn" href="{{.ShortsURL}}">{{.T.shortsDl}} &darr;</a>{{end}}
+<div class="note" style="margin-top:14px">{{.T.shortsNote}}</div></section>{{end}}
 {{if .Elements}}<section><h2>{{.T.score}}</h2>{{range .Elements}}<div class="el"><div>{{.Label}}</div><div class="track"><div class="fill" style="width:{{.Width}}%;background:{{.Color}}"></div></div><div class="num" style="color:{{.Color}}">{{dec .Score $.Lang}}</div></div>{{end}}
 <div class="note">{{.T.scale}}</div></section>{{end}}
 {{if .Findings}}<section><h2>{{.T.found}}</h2>{{range $i, $f := .Findings}}<div class="find{{if $f.High}} high{{end}}"><div class="n">{{inc $i}}</div><div><b>{{$f.Title}}</b><p>{{$f.Text}}</p></div></div>{{end}}</section>{{end}}

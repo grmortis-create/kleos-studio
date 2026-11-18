@@ -1,6 +1,6 @@
 // Channel analysis page: a page with charts for a lead, made from public data,
 // to send with the pitch. One creator here, or many from the Leads table.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Download, ExternalLink, FileText, Link2, PanelsTopLeft, Sparkles, Trash2 } from 'lucide-react'
@@ -9,7 +9,7 @@ import { ago, date } from '@/lib/format'
 import { useLocalState } from '@/lib/hooks'
 import { trackJob, useJob } from '@/lib/live'
 import type { PitchPage } from '@/lib/types'
-import { Badge, Button, Card, CopyButton, Dialog, Field, IconButton, Progress, Segmented, Switch, Textarea } from '@/components/ui'
+import { Badge, Button, Card, CopyButton, Dialog, Field, IconButton, Input, Progress, Segmented, Select, Switch, Textarea } from '@/components/ui'
 
 type Lang = 'el' | 'en'
 
@@ -34,6 +34,29 @@ function usePitchOptions() {
     setPublish,
     online,
   }
+}
+
+/** The Shorts that go on the page of one creator: choose the clip job, and a link to download them all. */
+function ShortsOptions({ creatorId, clipJobId, setClipJobId, shortsUrl, setShortsUrl }: { creatorId: number; clipJobId: string; setClipJobId: (v: string) => void; shortsUrl: string; setShortsUrl: (v: string) => void }) {
+  const jobs = useQuery({ queryKey: ['clip-jobs', creatorId], queryFn: () => api.clipJobs(creatorId), staleTime: 30_000 })
+  const options = useMemo(() => {
+    const done = (jobs.data ?? []).filter((j) => j.engine === 'builtin' && j.status === 'done' && j.clips.length > 0)
+    return [
+      { value: 'auto', label: done.length ? `The newest Shorts of this creator (${done[0].clips.length} Shorts)` : 'The newest Shorts of this creator (none yet)' },
+      ...done.map((j) => ({ value: j.id, label: `${date(j.createdAt, { day: 'numeric', month: 'short' })} · ${j.clips.length} Shorts${j.trailer ? ' + trailer' : ''}` })),
+      { value: 'none', label: 'No Shorts on the page' },
+    ]
+  }, [jobs.data])
+  return (
+    <div className="space-y-3 rounded-lg border border-line p-3">
+      <Field label="Shorts on the page" hint="The page shows each Short with its rating, and a small preview. The page comes after the before and after ratings.">
+        <Select value={clipJobId} onChange={setClipJobId} options={options} ariaLabel="Shorts on the page" />
+      </Field>
+      <Field label="Link to download all the Shorts" hint="Optional. A Google Drive, Dropbox or WeTransfer link. The page shows a download button.">
+        <Input value={shortsUrl} onChange={(e) => setShortsUrl(e.target.value)} placeholder="https://drive.google.com/..." />
+      </Field>
+    </div>
+  )
 }
 
 function Options({ o }: { o: ReturnType<typeof usePitchOptions> }) {
@@ -113,11 +136,13 @@ export function PitchPagePanel({ creatorId }: { creatorId: number }) {
   const qc = useQueryClient()
   const o = usePitchOptions()
   const [jobId, setJobId] = useState<string | null>(null)
+  const [clipJobId, setClipJobId] = useState('auto')
+  const [shortsUrl, setShortsUrl] = useState('')
   const job = useJob(jobId)
   const running = Boolean(job && (job.status === 'queued' || job.status === 'running'))
   const pages = useQuery({ queryKey: ['pitch-pages', creatorId], queryFn: () => api.pitchPages(creatorId) })
   const make = useMutation({
-    mutationFn: () => api.createPitchPage(creatorId, { lang: o.lang, offer: o.offer, publish: o.publish }),
+    mutationFn: () => api.createPitchPage(creatorId, { lang: o.lang, offer: o.offer, publish: o.publish, clipJobId, shortsUrl: shortsUrl.trim() }),
     onSuccess: (j) => {
       setJobId(j.id)
       trackJob(j, { success: 'The analysis page is ready', onDone: () => qc.invalidateQueries({ queryKey: ['pitch-pages', creatorId] }) })
@@ -132,11 +157,12 @@ export function PitchPagePanel({ creatorId }: { creatorId: number }) {
         <div className="min-w-0 flex-1">
           <div className="text-[14px] font-semibold text-fg">Channel analysis page</div>
           <p className="text-[12.5px] text-fg-2">
-            A page with charts for the creator: the numbers, the score, what we found, examples of better titles and a description, the correct channel links, and the brands that fit. Send the private link or the file. If the last check of the videos is older than 14 days, ViewForge checks them again first.
+            A page with charts for the creator: the numbers, the rating of the videos before and after our changes, the Shorts that we made, the score, what we found, examples of better titles and a description, the correct channel links, and the brands that fit. Send the private link or the file. If the last check of the videos is older than 14 days, ViewForge checks them again first.
           </p>
         </div>
       </div>
       <Options o={o} />
+      <ShortsOptions creatorId={creatorId} clipJobId={clipJobId} setClipJobId={setClipJobId} shortsUrl={shortsUrl} setShortsUrl={setShortsUrl} />
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="brand" icon={<Sparkles className="size-4" />} loading={make.isPending || running} onClick={() => make.mutate()}>
           Make the page

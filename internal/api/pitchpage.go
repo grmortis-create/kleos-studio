@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -34,6 +35,10 @@ type pitchReq struct {
 	Lang    string  `json:"lang"`
 	Offer   string  `json:"offer"`
 	Publish bool    `json:"publish"`
+	// Shorts on the page: "" or "auto" = the newest finished job of this creator, "none" = no Shorts,
+	// else the id of a clip job.
+	ClipJobID string `json:"clipJobId"`
+	ShortsURL string `json:"shortsUrl"` // where the creator downloads all the Shorts
 }
 
 func (in *pitchReq) normalize() {
@@ -41,6 +46,10 @@ func (in *pitchReq) normalize() {
 		in.Lang = "el"
 	}
 	in.Offer = strings.TrimSpace(in.Offer)
+	in.ShortsURL = strings.TrimSpace(in.ShortsURL)
+	if u, err := url.Parse(in.ShortsURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		in.ShortsURL = "" // only a web address
+	}
 	if r := []rune(in.Offer); len(r) > 600 {
 		in.Offer = string(r[:600])
 	}
@@ -381,10 +390,29 @@ func (s *Server) makePitchPage(ctx context.Context, c *model.Creator, in pitchRe
 	progress(0.65, "Reading the latest videos and writing the examples for "+c.Title)
 	ex, note := s.pitchExamples(ctx, c, long, socials, in.Lang, user)
 	set := s.Settings.Get()
-	html, err := report.RenderPitch(report.PitchData{Creator: c, Videos: vids, Facts: facts, Links: problems, Examples: ex,
-		Offer: in.Offer, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: in.Lang})
+	progress(0.75, "Rating the videos before and after")
+	rated := s.pitchRated(ctx, c, long, ex)
+	var shorts []report.PitchShort
+	if in.ClipJobID != "none" {
+		if cj := s.shortsJobFor(ctx, c, long, in.ClipJobID); cj != nil {
+			progress(0.78, "Preparing the Shorts for the page")
+			shorts = s.pitchShorts(ctx, cj, func(p float64, m string) { progress(0.78+0.1*p, m) })
+		}
+	}
+	render := func() ([]byte, error) {
+		return report.RenderPitch(report.PitchData{Creator: c, Videos: vids, Facts: facts, Links: problems, Examples: ex,
+			Rated: rated, Shorts: shorts, ShortsURL: in.ShortsURL,
+			Offer: in.Offer, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: in.Lang})
+	}
+	html, err := render()
 	if err != nil {
 		return nil, err
+	}
+	if len(html) > pitchMaxHTML && len(shorts) > 0 { // the online page can be only about 2 MB: keep the pictures, drop the videos
+		shorts = withoutPreviews(shorts)
+		if html, err = render(); err != nil {
+			return nil, err
+		}
 	}
 	page := &model.PitchPage{CreatorID: c.ID, Lang: in.Lang, WithAI: ex != nil, AINote: note}
 	if in.Publish {
@@ -449,6 +477,7 @@ func (s *Server) bulkPitchPages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.normalize()
+	in.ShortsURL, in.ClipJobID = "", "auto" // one link or one job cannot fit many creators
 	if len(in.IDs) == 0 {
 		writeErr(w, http.StatusBadRequest, "choose at least one creator")
 		return

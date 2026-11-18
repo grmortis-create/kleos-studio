@@ -91,3 +91,52 @@ func TestNumbers(t *testing.T) {
 		t.Error("caps")
 	}
 }
+
+func TestRenderPitchRatedAndShorts(t *testing.T) {
+	d := pitchSample()
+	d.Rated = []PitchRated{
+		{Old: "ΠΗΓΑ ΣΤΟ ΜΕΡΟΣ 1", New: "Πήγα στο ΠΙΟ περίεργο μέρος", Thumb: "https://i.ytimg.com/vi/x/hq.jpg", Before: 4.2, After: 7.9,
+			Elements: []PitchRatedElement{{Key: "title", Before: 3.1, After: 8.8}, {Key: "description", Before: 2.0, After: 7.5}}},
+		{Old: "Ίδιος τίτλος", Before: 5.5, After: 6.1},
+	}
+	d.Shorts = []PitchShort{
+		{Title: "Trailer", Trailer: true, Seconds: 31, Poster: "data:image/jpeg;base64,/9j/AAAA", Preview: "data:video/mp4;base64,AAAA"},
+		{Title: "Το πρώτο Short", Score: 8.4, Band: "viral", Seconds: 42, Poster: "data:image/jpeg;base64,/9j/BBBB"},
+	}
+	d.ShortsURL = "https://drive.google.com/drive/folders/abc"
+	html, err := RenderPitch(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := string(html)
+	for _, want := range []string{
+		"Πριν και μετά: η βαθμολογία των βίντεό σου", "4,2", "7,9", "&#43;3,7", "Πήγα στο ΠΙΟ περίεργο μέρος",
+		"Τα Shorts που φτιάξαμε", `src="data:video/mp4;base64,AAAA"`, `poster="data:image/jpeg;base64,/9j/AAAA"`, `src="data:image/jpeg;base64,/9j/BBBB"`,
+		"Viral", "8,4", "https://drive.google.com/drive/folders/abc", "Κατέβασε όλα τα Shorts",
+	} {
+		if !strings.Contains(h, want) {
+			t.Errorf("the page misses %q", want)
+		}
+	}
+	if strings.Contains(h, "ZgotmplZ") {
+		t.Error("the template removed an address")
+	}
+	// The order that the agency wants: numbers, then the rating before / after, then the Shorts, then the rest.
+	a, b, c := strings.Index(h, "Τα νούμερά σου"), strings.Index(h, "Πριν και μετά: η βαθμολογία"), strings.Index(h, "Τα Shorts που φτιάξαμε")
+	e := strings.Index(h, "Τι βρήκαμε")
+	if !(a < b && b < c && (e < 0 || c < e)) {
+		t.Errorf("section order: numbers %d, before/after %d, shorts %d, findings %d", a, b, c, e)
+	}
+	// English
+	d.Lang = "en"
+	html, err = RenderPitch(d)
+	if err != nil || !strings.Contains(string(html), "Before and after: the rating of your videos") || !strings.Contains(string(html), "Download all the Shorts") {
+		t.Errorf("english page: %v", err)
+	}
+	// Without them nothing shows.
+	d.Rated, d.Shorts, d.ShortsURL = nil, nil, ""
+	html, _ = RenderPitch(d)
+	if strings.Contains(string(html), "Before and after") || strings.Contains(string(html), "The Shorts that we made") {
+		t.Error("empty sections must not show")
+	}
+}
