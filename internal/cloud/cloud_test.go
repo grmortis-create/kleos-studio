@@ -84,3 +84,26 @@ func TestClient(t *testing.T) {
 		t.Fatalf("delete: %v %v", err, pages[id])
 	}
 }
+
+func TestSealRawRoundTrip(t *testing.T) {
+	_, key, err := NewLink()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("video bytes \x00\x01\x02")
+	sealed, err := SealRaw(key, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sealed) != 12+len(data)+16 {
+		t.Errorf("sealed length %d", len(sealed))
+	}
+	got, err := OpenRaw(key, sealed)
+	if err != nil || string(got) != string(data) {
+		t.Errorf("round trip: %q %v", got, err)
+	}
+	_, other, _ := NewLink()
+	if _, err := OpenRaw(other, sealed); err == nil {
+		t.Error("another key must not open the file")
+	}
+}

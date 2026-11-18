@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -390,40 +392,69 @@ func (s *Server) makePitchPage(ctx context.Context, c *model.Creator, in pitchRe
 	set := s.Settings.Get()
 	progress(0.72, "Writing descriptions and tags for the videos before and after")
 	rated := s.pitchRated(ctx, c, long, ex, socials, in.Lang, user)
+	cl := s.cloudClient()
+	online := in.Publish && cl.Configured()
 	var shorts []report.PitchShort
+	var webFiles []string
 	if in.ClipJobID != "none" {
 		if cj := s.shortsJobFor(ctx, c, long, in.ClipJobID); cj != nil {
-			progress(0.78, "Preparing the Shorts for the page")
-			shorts = s.pitchShorts(ctx, cj, func(p float64, m string) { progress(0.78+0.1*p, m) })
-		}
-	}
-	render := func() ([]byte, error) {
-		return report.RenderPitch(report.PitchData{Creator: c, Videos: vids, Facts: facts, Links: problems, Examples: ex,
-			Rated: rated, Shorts: shorts, ShortsURL: in.ShortsURL,
-			Offer: in.Offer, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: in.Lang})
-	}
-	html, err := render()
-	if err != nil {
-		return nil, err
-	}
-	if len(html) > pitchMaxHTML && len(shorts) > 0 { // the online page can be only about 2 MB: keep the pictures, drop the videos
-		shorts = withoutPreviews(shorts)
-		if html, err = render(); err != nil {
-			return nil, err
+			progress(0.76, "Preparing the Shorts for the page")
+			var done func()
+			shorts, webFiles, done = s.pitchShorts(ctx, cj, online, func(p float64, m string) { progress(0.76+0.08*p, m) })
+			defer done()
 		}
 	}
 	page := &model.PitchPage{CreatorID: c.ID, Lang: in.Lang, WithAI: ex != nil, AINote: note}
+	var linkID, linkKey string
 	if in.Publish {
-		progress(0.9, "Making the private link")
-		cl := s.cloudClient()
 		if !cl.Configured() {
 			page.LinkError = "The online pages are not set up: open Settings → Online pages"
 		} else if id, key, err := cloud.NewLink(); err != nil {
 			page.LinkError = err.Error()
-		} else if err := cl.Put(ctx, id, key, html); err != nil {
-			page.LinkError = clip(err.Error(), 200)
 		} else {
-			page.LinkID, page.LinkKey = id, key
+			linkID, linkKey = id, key
+			// The videos go online first: the page shows a player only for a video that is online.
+			n, failed := 0, 0
+			for i, f := range webFiles {
+				if f == "" {
+					shorts[i].LocalSrc = ""
+					continue
+				}
+				progress(0.85+0.1*float64(i)/float64(len(webFiles)), fmt.Sprintf("Uploading the Short %d of %d", i+1, len(webFiles)))
+				b, err := os.ReadFile(f)
+				if err == nil {
+					err = cl.PutMedia(ctx, id, key, n+1, b)
+				}
+				if err != nil {
+					log.Printf("pitch page: upload of Short %d: %v", i+1, err)
+					shorts[i].LocalSrc = "" // online, a Short without its video shows its picture
+					failed++
+					continue
+				}
+				n++
+				shorts[i].Media = n
+			}
+			if failed > 0 {
+				page.AINote = strings.TrimSpace(page.AINote + fmt.Sprintf(" %d Short(s) could not go online, so the page shows only their picture.", failed))
+			}
+		}
+	}
+	html, err := report.RenderPitch(report.PitchData{Creator: c, Videos: vids, Facts: facts, Links: problems, Examples: ex,
+		Rated: rated, Shorts: shorts, ShortsURL: in.ShortsURL,
+		Offer: in.Offer, Agency: set.AgencyName, Email: set.AgencyEmail, Website: set.AgencyWebsite, Lang: in.Lang})
+	if err != nil {
+		if linkID != "" {
+			_ = cl.Delete(ctx, linkID)
+		}
+		return nil, err
+	}
+	if linkID != "" {
+		progress(0.96, "Making the private link")
+		if err := cl.Put(ctx, linkID, linkKey, html); err != nil {
+			page.LinkError = clip(err.Error(), 200)
+			_ = cl.Delete(ctx, linkID) // removes the videos too
+		} else {
+			page.LinkID, page.LinkKey = linkID, linkKey
 		}
 	}
 	removed, err := s.Store.SavePitchPage(ctx, page, html)

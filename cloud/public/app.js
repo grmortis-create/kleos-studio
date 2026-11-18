@@ -14,6 +14,8 @@
         android: 'Βάλε το στην αρχική οθόνη: πάτησε το μενού ⋮ και μετά «Προσθήκη στην αρχική οθόνη».',
         install: 'Εγκατάσταση',
         close: 'Κλείσιμο',
+        play: 'Αναπαραγωγή',
+        videoError: 'Το βίντεο δεν φόρτωσε. Πάτα ξανά.',
   }
   const EN = {
         loading: 'Loading…',
@@ -27,6 +29,8 @@
         android: 'Add it to your Home Screen: tap the ⋮ menu, then "Add to Home screen".',
         install: 'Install',
         close: 'Close',
+        play: 'Play',
+        videoError: 'The video did not load. Tap again.',
       }
   const T = (navigator.language || '').toLowerCase().indexOf('el') === 0 ? EL : EN
 
@@ -69,6 +73,63 @@
     if (!blob.z) return new TextDecoder().decode(plain)
     const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))
     return new Response(stream).text()
+  }
+
+  /**
+   * The videos of the page are encrypted like the page. A video downloads only when the
+   * viewer taps it; then it plays in the normal player (pause, sound, full screen).
+   */
+  function wireVideos(keyText) {
+    const H = document.documentElement.lang === 'el' ? EL : EN
+    document.querySelectorAll('video[data-vf-media]').forEach((v) => {
+      const n = v.getAttribute('data-vf-media')
+      v.querySelectorAll('source').forEach((s) => s.remove())
+      v.removeAttribute('src')
+      v.controls = false
+      v.preload = 'none'
+      const box = v.parentElement
+      if (box && getComputedStyle(box).position === 'static') box.style.position = 'relative'
+      const btn = document.createElement('button')
+      btn.setAttribute('aria-label', H.play)
+      btn.textContent = '\u25B6'
+      btn.style.cssText =
+        'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;border:0;' +
+        'background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:58px;padding:0 0 0 4px;cursor:pointer;z-index:2'
+      v.after(btn)
+      let busy = false
+      const start = async () => {
+        if (busy) return
+        busy = true
+        btn.textContent = '\u2026'
+        try {
+          const res = await fetch('/c/' + id + '/m/' + n, { cache: 'no-store' })
+          if (!res.ok) throw new Error('http ' + res.status)
+          const data = new Uint8Array(await res.arrayBuffer())
+          const key = await crypto.subtle.importKey('raw', bytes(keyText), 'AES-GCM', false, ['decrypt'])
+          const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12))
+          v.src = URL.createObjectURL(new Blob([plain], { type: 'video/mp4' }))
+          v.controls = true
+          btn.remove()
+          document.querySelectorAll('video').forEach((o) => {
+            if (o !== v) o.pause()
+          })
+          await v.play().catch(() => {})
+        } catch {
+          btn.textContent = '\u21BB'
+          btn.title = H.videoError
+          busy = false
+        }
+      }
+      btn.addEventListener('click', start)
+      v.addEventListener('click', () => {
+        if (!v.src) start()
+      })
+      v.addEventListener('play', () => {
+        document.querySelectorAll('video').forEach((o) => {
+          if (o !== v) o.pause()
+        })
+      })
+    })
   }
 
   function message(text) {
@@ -205,6 +266,7 @@
     if (blob.at === shownAt) return
     try {
       render(await decrypt(key, blob), blob.at)
+      wireVideos(key)
     } catch {
       store.del(keyName)
       message(T.badKey)

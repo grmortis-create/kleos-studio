@@ -31,3 +31,6 @@ __pycache__/
 
 # Cloudflare tooling
 .wrangler/
+
+# local secrets of the online-pages service (wrangler dev)
+cloud/.dev.vars

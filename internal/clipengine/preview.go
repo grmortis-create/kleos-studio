@@ -8,14 +8,13 @@ import (
 	"strconv"
 )
 
-// A small picture and a short moving picture (animated WebP) of a Short. They go inside the
-// online page of a creator, which can be only about 2 MB, so both files are very small. The
-// preview is a picture and not a video: the online pages allow pictures only, and phones in
-// battery-saver mode do not start videos by themselves.
+// A small picture of a Short, and a copy of the Short for the web. The picture goes inside the
+// online page of a creator (about 2 MB at most). The web copy is uploaded next to the page,
+// encrypted, so that the creator can play it with sound, pause it and watch it full screen.
 
 const (
-	PosterWidth  = 270
-	PreviewWidth = 200
+	PosterWidth = 270
+	WebWidth    = 720 // the web copy is 720 x 1280: sharp on a phone, a few MB per Short
 )
 
 // posterArgs takes one picture of a video at the given second.
@@ -24,35 +23,33 @@ func posterArgs(in string, at float64, out string) []string {
 		"-frames:v", "1", "-vf", "scale=" + strconv.Itoa(PosterWidth) + ":-2", "-q:v", "7", out}
 }
 
-// previewArgs makes an animated WebP of the first seconds of a Short, at a low size and rate.
-func previewArgs(in string, seconds float64, out string) []string {
-	return []string{"-y", "-hide_banner", "-loglevel", "error", "-i", in, "-t", strconv.FormatFloat(seconds, 'f', 2, 64), "-an",
-		"-vf", "scale=" + strconv.Itoa(PreviewWidth) + ":-2,fps=8", "-c:v", "libwebp_anim", "-quality", "30",
-		"-compression_level", "6", "-loop", "0", out}
+// webVideoArgs makes the web copy: H.264 and AAC in an MP4 that starts to play before it is
+// fully loaded. The bit rate has a ceiling, so a 60 second Short stays under 16 MB.
+func webVideoArgs(in, out string) []string {
+	return []string{"-y", "-hide_banner", "-loglevel", "error", "-i", in,
+		"-vf", "scale=" + strconv.Itoa(WebWidth) + ":-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
+		"-maxrate", "2000k", "-bufsize", "4000k", "-pix_fmt", "yuv420p", "-profile:v", "high",
+		"-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", out}
 }
 
 // MakePoster saves one picture of the video (JPEG).
 func (m *Manager) MakePoster(ctx context.Context, in string, at float64, out string) error {
-	cmd := exec.CommandContext(ctx, m.tool("ffmpeg"), posterArgs(in, at, out)...)
-	prepareCmd(cmd)
-	if msg, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("poster: %w: %s", err, lastChars(string(msg), 300))
-	}
-	if st, err := os.Stat(out); err != nil || st.Size() == 0 {
-		return fmt.Errorf("poster: no picture was made")
-	}
-	return nil
+	return m.ffmpegTo(ctx, "poster", posterArgs(in, at, out), out)
 }
 
-// MakePreview saves the first seconds of the video as a small animated WebP.
-func (m *Manager) MakePreview(ctx context.Context, in string, seconds float64, out string) error {
-	cmd := exec.CommandContext(ctx, m.tool("ffmpeg"), previewArgs(in, seconds, out)...)
+// MakeWebVideo saves the web copy of a Short.
+func (m *Manager) MakeWebVideo(ctx context.Context, in, out string) error {
+	return m.ffmpegTo(ctx, "web video", webVideoArgs(in, out), out)
+}
+
+func (m *Manager) ffmpegTo(ctx context.Context, what string, args []string, out string) error {
+	cmd := exec.CommandContext(ctx, m.tool("ffmpeg"), args...)
 	prepareCmd(cmd)
 	if msg, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("preview: %w: %s", err, lastChars(string(msg), 300))
+		return fmt.Errorf("%s: %w: %s", what, err, lastChars(string(msg), 300))
 	}
 	if st, err := os.Stat(out); err != nil || st.Size() == 0 {
-		return fmt.Errorf("preview: no video was made")
+		return fmt.Errorf("%s: no file was made", what)
 	}
 	return nil
 }

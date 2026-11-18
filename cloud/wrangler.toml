@@ -1,6 +1,8 @@
 # The online pages of ViewForge. See README.md in this folder.
 name = "app"
 main = "src/worker.js"
+# the Cloudflare account that holds the pages (this login has more than one account)
+account_id = "63a61d02bd0dac54b6f6199678feacfa"
 compatibility_date = "2026-10-01"
 workers_dev = true
 

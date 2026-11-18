@@ -6,6 +6,8 @@
 
 const PAGE_TTL_SECONDS = 7 * 24 * 3600
 const MAX_BODY_BYTES = 2 * 1024 * 1024
+const MAX_MEDIA_BYTES = 24 * 1024 * 1024 // a value of KV can be 25 MiB
+const MEDIA_RE = /^[1-9][0-9]?$/
 const ID_RE = /^[A-Za-z0-9_-]{22}$/
 const B64_RE = /^[A-Za-z0-9_-]+$/
 
@@ -28,6 +30,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'unsafe-inline'",
   'img-src https: data:',
+  'media-src blob:',
   "connect-src 'self'",
   "manifest-src 'self'",
   "base-uri 'none'",
@@ -59,9 +62,20 @@ async function handleApi(request, env, parts) {
   if (!(await authorized(request, env))) return json(401, { error: 'not authorized' })
   if (parts[1] === 'health' && request.method === 'GET') return json(200, { ok: true })
   const id = parts[2]
+  // The videos of a page: encrypted with the key of the page, like the page itself.
+  if (parts[1] === 'media' && ID_RE.test(id || '') && MEDIA_RE.test(parts[3] || '')) {
+    if (request.method !== 'PUT') return json(405, { error: 'method not allowed' })
+    const buf = await request.arrayBuffer()
+    if (buf.byteLength > MAX_MEDIA_BYTES) return json(413, { error: 'the video is too large' })
+    if (buf.byteLength < 29) return json(400, { error: 'send an encrypted video' })
+    await env.PAGES.put('media:' + id + ':' + parts[3], buf, { expirationTtl: PAGE_TTL_SECONDS })
+    return json(200, { ok: true })
+  }
   if (parts[1] !== 'pages' || !ID_RE.test(id || '')) return json(404, { error: 'not found' })
   if (request.method === 'DELETE') {
     await env.PAGES.delete('page:' + id)
+    const media = await env.PAGES.list({ prefix: 'media:' + id + ':' })
+    await Promise.all(media.keys.map((k) => env.PAGES.delete(k.name)))
     return json(200, { ok: true })
   }
   if (request.method !== 'PUT') return json(405, { error: 'method not allowed' })
@@ -89,6 +103,11 @@ export default {
     if (parts[0] === 'c' && ID_RE.test(parts[1] || '') && request.method === 'GET') {
       if (parts.length === 2) {
         return new Response(SHELL, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP, ...PRIVATE_HEADERS } })
+      }
+      if (parts.length === 4 && parts[2] === 'm' && MEDIA_RE.test(parts[3])) {
+        const video = await env.PAGES.get('media:' + parts[1] + ':' + parts[3], 'arrayBuffer')
+        if (!video) return json(404, { error: 'no video' })
+        return new Response(video, { headers: { 'Content-Type': 'application/octet-stream', ...PRIVATE_HEADERS } })
       }
       if (parts.length === 3 && parts[2] === 'data') {
         const page = await env.PAGES.get('page:' + parts[1])

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"log"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -13,6 +14,7 @@ import (
 	"html/template"
 
 	"kleos/internal/audit"
+	"kleos/internal/cloud"
 	"kleos/internal/creative"
 	"kleos/internal/model"
 	"kleos/internal/report"
@@ -23,12 +25,9 @@ import (
 // before and after our changes, and the Shorts that we made.
 
 const (
-	pitchRatedMax      = 6       // videos in the before / after section
-	pitchShortsMax     = 8       // Shorts on the page (the trailer comes extra)
-	pitchPreviewSecs   = 3.0     // length of the moving picture of a Short
-	pitchMediaBudget   = 1100000 // bytes of pictures and videos in the page (the page can be 2 MB)
-	pitchMaxHTML       = 1700000 // above this size the small videos are removed
-	pitchShortPosterAt = 2.0     // second of the picture of a Short
+	pitchRatedMax      = 6   // videos in the before / after section
+	pitchShortsMax     = 8   // Shorts on the page (the trailer comes extra)
+	pitchShortPosterAt = 2.0 // second of the picture of a Short
 )
 
 func normTitle(s string) string {
@@ -193,16 +192,19 @@ func dataURL(mime, path string) (template.URL, int) {
 	return template.URL("data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b)), len(b)
 }
 
-// pitchShorts makes the pictures and the small videos of the best Shorts of a clip job.
-func (s *Server) pitchShorts(ctx context.Context, cj *model.ClipJob, progress func(float64, string)) []report.PitchShort {
+// pitchShorts makes the picture of each of the best Shorts of a clip job. With web, it also
+// makes a web copy of each Short for the online page (files[i] belongs to out[i]; "" = none).
+// The caller removes the files with done().
+func (s *Server) pitchShorts(ctx context.Context, cj *model.ClipJob, web bool, progress func(float64, string)) (out []report.PitchShort, files []string, done func()) {
+	done = func() {}
 	if cj == nil || s.ClipEngine == nil {
-		return nil
+		return nil, nil, done
 	}
 	dir, err := os.MkdirTemp("", "viewforge-pitchshorts-*")
 	if err != nil {
-		return nil
+		return nil, nil, done
 	}
-	defer os.RemoveAll(dir)
+	done = func() { _ = os.RemoveAll(dir) }
 	clips := append([]model.Clip(nil), cj.Clips...)
 	score := func(c model.Clip) float64 {
 		if c.Rating != nil {
@@ -214,64 +216,52 @@ func (s *Server) pitchShorts(ctx context.Context, cj *model.ClipJob, progress fu
 	if len(clips) > pitchShortsMax {
 		clips = clips[:pitchShortsMax]
 	}
-	used := 0
-	var out []report.PitchShort
-	add := func(title, src string, secs float64, rating *model.ClipRating, trailer bool, tag string) {
+	add := func(title, src string, secs float64, rating *model.ClipRating, trailer bool, tag, local string) {
 		poster := filepath.Join(dir, tag+".jpg")
 		if err := s.ClipEngine.MakePoster(ctx, src, pitchShortPosterAt, poster); err != nil {
 			log.Printf("pitch shorts: %s: %v", tag, err)
 			return
 		}
-		ps := report.PitchShort{Title: title, Seconds: secs, Trailer: trailer}
-		var n int
-		ps.Poster, n = dataURL("image/jpeg", poster)
-		if ps.Poster == "" {
+		ps := report.PitchShort{Title: title, Seconds: secs, Trailer: trailer, LocalSrc: local}
+		if ps.Poster, _ = dataURL("image/jpeg", poster); ps.Poster == "" {
 			return
-		}
-		used += n
-		if used < pitchMediaBudget-25000*(len(clips)-len(out)) { // keep room for the next posters
-			prev := filepath.Join(dir, tag+".webp")
-			if err := s.ClipEngine.MakePreview(ctx, src, pitchPreviewSecs, prev); err == nil {
-				if u, n := dataURL("image/webp", prev); u != "" && used+n < pitchMediaBudget {
-					ps.Preview = u
-					used += n
-				}
-			}
 		}
 		if rating != nil {
 			ps.Score, ps.Band = rating.Score, rating.Band
 		}
+		file := ""
+		if web {
+			wf := filepath.Join(dir, tag+".web.mp4")
+			if err := s.ClipEngine.MakeWebVideo(ctx, src, wf); err != nil {
+				log.Printf("pitch shorts: web copy of %s: %v", tag, err)
+			} else if st, err := os.Stat(wf); err == nil && st.Size() < cloud.MaxMedia-64 {
+				file = wf
+			}
+		}
 		out = append(out, ps)
+		files = append(files, file)
 	}
 	// the trailer first: it shows the whole video in a few seconds
 	if cj.Trailer != nil {
 		if tp := s.trailerPath(cj.ID); fileOK(tp) {
-			add("Trailer", tp, cj.Trailer.Seconds, nil, true, "trailer")
+			progress(0, "Preparing the trailer")
+			add("Trailer", tp, cj.Trailer.Seconds, nil, true, "trailer", "/api/clips/jobs/"+cj.ID+"/trailer.mp4")
 		}
 	}
 	for i, c := range clips {
-		progress(float64(i)/float64(len(clips)), "Preparing the Short "+c.Title)
+		progress(float64(i+1)/float64(len(clips)+1), "Preparing the Short "+c.Title)
 		src := filepath.Join(dir, "clip"+c.ID+".mp4")
 		if err := s.downloadClip(ctx, c.ID, src); err != nil {
 			log.Printf("pitch shorts: clip %s: %v", c.ID, err)
 			continue
 		}
-		add(c.Title, src, c.EndSec-c.StartSec, c.Rating, false, "s"+c.ID)
+		add(c.Title, src, c.EndSec-c.StartSec, c.Rating, false, "s"+c.ID, "/api/clips/file/"+url.PathEscape(c.ID)+"?engine=builtin")
 		_ = os.Remove(src)
 	}
-	return out
+	return out, files, done
 }
 
 func fileOK(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir() && st.Size() > 0
-}
-
-// withoutPreviews removes the moving pictures (the still pictures stay), when the page is too large.
-func withoutPreviews(in []report.PitchShort) []report.PitchShort {
-	out := append([]report.PitchShort(nil), in...)
-	for i := range out {
-		out[i].Preview = ""
-	}
-	return out
 }

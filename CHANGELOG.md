@@ -4,6 +4,12 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.15.0 - 2026-11-19
+
+- **The Shorts play for real on the analysis page**: each Short on the page now has a normal video player, with sound, pause, volume and full screen. Before, the page showed short moving pictures with no sound and no controls. ViewForge makes a 720p copy of each Short (about 5-8 MB) and uploads it next to the page, encrypted with the key of the page, so the online service still cannot see it. A video downloads only when the creator taps it, so the page opens as fast as before.
+- The online service was updated for this (it now keeps the encrypted videos, and deletes them with the page). Pages made with older versions still open.
+- A page takes about 1-2 minutes longer, for the copies and the upload.
+
 ## 1.14.4 - 2026-11-19
 
 - **The analysis page no longer loses its examples when the AI adds text after its answer**: sometimes the AI writes a comma, a second block or a note after the answer. ViewForge then refused the whole answer, and the page had no title examples and no before and after section. ViewForge now reads the first full answer and ignores the rest.

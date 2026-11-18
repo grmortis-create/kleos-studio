@@ -107,12 +107,16 @@ func newGCM(key string) (cipher.AEAD, error) {
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body []byte) error {
+	return c.send(ctx, method, path, body, "application/json", 45*time.Second)
+}
+
+func (c *Client) send(ctx context.Context, method, path string, body []byte, ctype string, timeout time.Duration) error {
 	if !c.Configured() {
 		return ErrNotConfigured
 	}
 	hc := c.HTTP
 	if hc == nil {
-		hc = &http.Client{Timeout: 45 * time.Second}
+		hc = &http.Client{Timeout: timeout}
 	}
 	var rd io.Reader
 	if body != nil {
@@ -124,7 +128,7 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte) error
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", ctype)
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
@@ -165,6 +169,47 @@ func (c *Client) Put(ctx context.Context, id, key string, page []byte) error {
 		return err
 	}
 	return c.do(ctx, http.MethodPut, "/api/pages/"+id, body)
+}
+
+// MaxMedia is the largest video that the service keeps (a value of its storage is at most 25 MiB).
+const MaxMedia = 24 << 20
+
+// SealRaw encrypts a file with AES-256-GCM: the 12 bytes of the nonce, then the encrypted data.
+func SealRaw(key string, data []byte) ([]byte, error) {
+	gcm, err := newGCM(key)
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	return gcm.Seal(nonce, nonce, data, nil), nil
+}
+
+// OpenRaw decrypts a file that SealRaw made.
+func OpenRaw(key string, sealed []byte) ([]byte, error) {
+	gcm, err := newGCM(key)
+	if err != nil {
+		return nil, err
+	}
+	if len(sealed) < gcm.NonceSize() {
+		return nil, errors.New("cloud: the file is too short")
+	}
+	return gcm.Open(nil, sealed[:gcm.NonceSize()], sealed[gcm.NonceSize():], nil)
+}
+
+// PutMedia encrypts a video of a page with the key of the page and uploads it as file n
+// (1, 2, ...). The page opens it at /c/<id>/m/<n> and decrypts it in the browser.
+func (c *Client) PutMedia(ctx context.Context, id, key string, n int, video []byte) error {
+	if len(video) > MaxMedia-64 {
+		return fmt.Errorf("online service: the video is too large (%d MB)", len(video)>>20)
+	}
+	sealed, err := SealRaw(key, video)
+	if err != nil {
+		return err
+	}
+	return c.send(ctx, http.MethodPut, fmt.Sprintf("/api/media/%s/%d", id, n), sealed, "application/octet-stream", 5*time.Minute)
 }
 
 // Delete removes a page from the service.

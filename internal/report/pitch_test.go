@@ -100,7 +100,7 @@ func TestRenderPitchRatedAndShorts(t *testing.T) {
 		{Old: "Ίδιος τίτλος", Before: 5.5, After: 6.1},
 	}
 	d.Shorts = []PitchShort{
-		{Title: "Trailer", Trailer: true, Seconds: 31, Poster: "data:image/jpeg;base64,/9j/AAAA", Preview: "data:image/webp;base64,AAAA"},
+		{Title: "Trailer", Trailer: true, Seconds: 31, Poster: "data:image/jpeg;base64,/9j/AAAA", Media: 1, LocalSrc: "/api/clips/jobs/j1/trailer.mp4"},
 		{Title: "Το πρώτο Short", Score: 8.4, Band: "viral", Seconds: 42, Poster: "data:image/jpeg;base64,/9j/BBBB"},
 	}
 	d.ShortsURL = "https://drive.google.com/drive/folders/abc"
@@ -111,7 +111,7 @@ func TestRenderPitchRatedAndShorts(t *testing.T) {
 	h := string(html)
 	for _, want := range []string{
 		"Πριν και μετά: η βαθμολογία των βίντεό σου", "4,2", "7,9", "&#43;3,7", "Πήγα στο ΠΙΟ περίεργο μέρος",
-		"Τα Shorts που φτιάξαμε", `<img src="data:image/webp;base64,AAAA"`, `src="data:image/jpeg;base64,/9j/BBBB"`,
+		"Τα Shorts που φτιάξαμε", `data-vf-media="1"`, `<source src="/api/clips/jobs/j1/trailer.mp4"`, `poster="data:image/jpeg;base64,/9j/AAAA"`, `controls`, `src="data:image/jpeg;base64,/9j/BBBB"`,
 		"Viral", "8,4", "https://drive.google.com/drive/folders/abc", "Κατέβασε όλα τα Shorts",
 	} {
 		if !strings.Contains(h, want) {
