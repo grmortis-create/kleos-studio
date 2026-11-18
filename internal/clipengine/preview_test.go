@@ -12,8 +12,8 @@ func TestPreviewArgs(t *testing.T) {
 			t.Errorf("poster args %q miss %q", p, want)
 		}
 	}
-	v := strings.Join(previewArgs("a.mp4", 4, "v.mp4"), " ")
-	for _, want := range []string{"-t 4.00", "-an", "scale=216:-2,fps=12", "-crf 34", "+faststart", "v.mp4"} {
+	v := strings.Join(previewArgs("a.mp4", 3, "v.webp"), " ")
+	for _, want := range []string{"-t 3.00", "-an", "scale=200:-2,fps=8", "libwebp_anim", "-loop 0", "v.webp"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("preview args %q miss %q", v, want)
 		}

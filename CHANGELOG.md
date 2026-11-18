@@ -4,6 +4,10 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.14.1 - 2026-11-19
+
+- **The previews of the Shorts now move on the online page**: the private link only allows pictures, so the small videos did not play there (only their first picture showed). The previews are now short moving pictures (animated WebP, about 80 KB each). They play on every phone, also in battery-saver mode, and in the studio.
+
 ## 1.14.0 - 2026-11-19
 
 - **The analysis page shows the work** (new): the private page for a creator now has, right after the numbers, a section **Before and after**: the videos of the channel with their rating 1-10 now and with our proposal (title, description, tags), with rings, the change in points and the rating of each element. The ratings come from the same engine as the studio.

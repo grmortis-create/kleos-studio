@@ -24,7 +24,7 @@ import (
 const (
 	pitchRatedMax      = 6       // videos in the before / after section
 	pitchShortsMax     = 8       // Shorts on the page (the trailer comes extra)
-	pitchPreviewSecs   = 4.0     // length of the small video of a Short
+	pitchPreviewSecs   = 3.0     // length of the moving picture of a Short
 	pitchMediaBudget   = 1100000 // bytes of pictures and videos in the page (the page can be 2 MB)
 	pitchMaxHTML       = 1700000 // above this size the small videos are removed
 	pitchShortPosterAt = 2.0     // second of the picture of a Short
@@ -200,9 +200,9 @@ func (s *Server) pitchShorts(ctx context.Context, cj *model.ClipJob, progress fu
 		}
 		used += n
 		if used < pitchMediaBudget-25000*(len(clips)-len(out)) { // keep room for the next posters
-			prev := filepath.Join(dir, tag+".mp4")
+			prev := filepath.Join(dir, tag+".webp")
 			if err := s.ClipEngine.MakePreview(ctx, src, pitchPreviewSecs, prev); err == nil {
-				if u, n := dataURL("video/mp4", prev); u != "" && used+n < pitchMediaBudget {
+				if u, n := dataURL("image/webp", prev); u != "" && used+n < pitchMediaBudget {
 					ps.Preview = u
 					used += n
 				}
@@ -237,7 +237,7 @@ func fileOK(p string) bool {
 	return err == nil && !st.IsDir() && st.Size() > 0
 }
 
-// withoutPreviews removes the small videos (the pictures stay), when the page is too large.
+// withoutPreviews removes the moving pictures (the still pictures stay), when the page is too large.
 func withoutPreviews(in []report.PitchShort) []report.PitchShort {
 	out := append([]report.PitchShort(nil), in...)
 	for i := range out {

@@ -95,7 +95,7 @@ type PitchShort struct {
 	Band    string  // viral | strong | average
 	Seconds float64
 	Poster  template.URL // data: address of a small picture
-	Preview template.URL // data: address of a short, silent video (can be empty)
+	Preview template.URL // data: address of a short moving picture, animated WebP (can be empty)
 	Trailer bool
 }
 
@@ -837,7 +837,7 @@ footer{padding:18px 36px;color:var(--muted);font-size:12px;display:flex;justify-
 .rc .rr{display:flex;align-items:center;gap:6px;line-height:0}.rc .dl{font-weight:800;font-size:15px;line-height:1;min-width:34px;text-align:center}
 .shorts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
 .short .ph{position:relative;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#111;border:3px solid #1d1b27;box-shadow:0 6px 18px rgba(40,30,90,.18)}
-.short .ph video,.short .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.short .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .short .tag{position:absolute;left:8px;top:8px;background:#ff5c8a;color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:999px;text-transform:uppercase}
 .short .sc{display:flex;align-items:center;gap:8px;margin-top:8px}.short .sc svg{flex:0 0 auto}.short .st{font-size:12.5px;font-weight:600;line-height:1.3;margin-top:6px}
 .short .sb{font-size:12px;font-weight:700}.short .sm{font-size:11.5px;color:var(--muted)}
@@ -862,7 +862,7 @@ footer{padding:18px 36px;color:var(--muted);font-size:12px;display:flex;justify-
 <div class="rr">{{.RingBefore}}<span class="arr">&rarr;</span>{{.RingAfter}}<span class="dl" style="color:{{.DeltaCol}}">{{.Delta}}</span></div></div>{{end}}
 <div class="note">{{.T.baNote}}</div></section>{{end}}
 {{if .Shorts}}<section><h2>{{.T.shorts}}</h2><p style="margin:0 0 16px;color:var(--ink2)">{{.T.shortsIntro}}</p>
-<div class="shorts">{{range .Shorts}}<div class="short"><div class="ph">{{if .Preview}}<video muted loop playsinline autoplay preload="auto" poster="{{.Poster}}" src="{{.Preview}}"></video>{{else}}<img src="{{.Poster}}" alt="">{{end}}{{if .Trailer}}<span class="tag">{{$.T.trailer}}</span>{{end}}</div>
+<div class="shorts">{{range .Shorts}}<div class="short"><div class="ph">{{if .Preview}}<img src="{{.Preview}}" alt="">{{else}}<img src="{{.Poster}}" alt="">{{end}}{{if .Trailer}}<span class="tag">{{$.T.trailer}}</span>{{end}}</div>
 <div class="st">{{.Title}}</div>{{if .Rated}}<div class="sc">{{.Ring}}<div><div class="sb" style="color:{{.Color}}">{{.BandLabel}}</div>{{if .Seconds}}<div class="sm">{{.Seconds}}</div>{{end}}</div></div>{{end}}</div>{{end}}</div>
 {{if .ShortsURL}}<a class="dl-btn" href="{{.ShortsURL}}">{{.T.shortsDl}} &darr;</a>{{end}}
 <div class="note" style="margin-top:14px">{{.T.shortsNote}}</div></section>{{end}}
