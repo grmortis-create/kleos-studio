@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import {
   BadgeEuro,
   BellRing,
@@ -11,6 +12,7 @@ import {
   Clapperboard,
   Kanban,
   LayoutDashboard,
+  Link2,
   LogOut,
   Moon,
   Palette,
@@ -25,6 +27,9 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/format'
 import { useHotkey, useLocalState, useTheme } from '@/lib/hooks'
 import { useActiveJobs, useLiveEvents } from '@/lib/live'
+import { useOpenVideo } from '@/lib/useOpenVideo'
+import { hasVideoLink } from '@/lib/videolink'
+import { PrepublishDialog } from '@/components/PrepublishDialog'
 import { Avatar, IconButton, Kbd, Menu, Tooltip } from '@/components/ui'
 import { CommandPalette } from './CommandPalette'
 import { JobsButton } from './JobsPanel'
@@ -125,6 +130,8 @@ export function Shell() {
   useLiveEvents()
   const [collapsed, setCollapsed] = useLocalState('sidebar-collapsed', false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const openLink = useOpenVideo().mutate
   const [theme, setTheme] = useTheme()
   const nav = useNavigate()
   const loc = useLocation()
@@ -139,6 +146,25 @@ export function Shell() {
   useEffect(() => {
     document.querySelector('main')?.scrollTo({ top: 0 })
   }, [loc.pathname])
+
+  // Paste a YouTube video link anywhere on a page (not in a text field): ViewForge offers to open it
+  // (unlisted links and YouTube Studio links work).
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]') || el.isContentEditable)) return
+      const text = e.clipboardData?.getData('text') ?? ''
+      if (!hasVideoLink(text)) return
+      e.preventDefault()
+      toast('A YouTube video link', {
+        description: 'Open this video in ViewForge? Unlisted videos work too.',
+        duration: 12_000,
+        action: { label: 'Open', onClick: () => openLink(text.trim()) },
+      })
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [openLink])
 
   const user = me.data?.user
 
@@ -217,6 +243,15 @@ export function Shell() {
               <Kbd>K</Kbd>
             </span>
           </button>
+          <Tooltip content="Unlisted, private or public: paste the link of the video (also the YouTube Studio link). Or paste a link anywhere with Ctrl+V.">
+            <button
+              onClick={() => setLinkOpen(true)}
+              className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 text-[13px] text-fg-2 transition-colors hover:border-line-strong hover:text-fg"
+            >
+              <Link2 className="size-4" />
+              <span className="hidden sm:inline">Open a video by link</span>
+            </button>
+          </Tooltip>
           <div className="flex-1" />
           <JobsButton count={active.length} />
           <IconButton label={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
@@ -231,6 +266,7 @@ export function Shell() {
         </main>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <PrepublishDialog open={linkOpen} onOpenChange={setLinkOpen} />
     </div>
   )
 }

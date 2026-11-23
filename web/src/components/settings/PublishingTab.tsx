@@ -123,8 +123,19 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
                   {a.email ? `${a.email} · ` : ''}connected {ago(a.connectedAt)} · <span className="font-mono">{a.channelId}</span>
                 </div>
               </div>
-              <Badge tone="good">Can publish</Badge>
-              {a.scopes.includes('yt-analytics.readonly') ? (
+              {signInLost(a.syncError) ? (
+                // the Google sign-in expired or was removed: ViewForge cannot publish or read this channel until it connects again
+                <Tooltip content={`Google refused the saved sign-in: ${a.syncError}. Connect the channel again (the same Google account).`}>
+                  <span>
+                    <Button size="xs" variant="brand" disabled={!canConnect} onClick={() => (window.location.href = api.ytConnectUrl())}>
+                      Sign in again
+                    </Button>
+                  </span>
+                </Tooltip>
+              ) : (
+                <Badge tone="good">Can publish</Badge>
+              )}
+              {signInLost(a.syncError) ? null : a.scopes.includes('yt-analytics.readonly') ? (
                 <Tooltip content={a.syncError ? `Last sync: ${a.syncError}` : a.syncedAt ? `Analytics synced ${ago(a.syncedAt)}` : 'The first analytics sync runs now'}>
                   <span>
                     <Badge tone={a.syncError ? 'warning' : 'good'}>{a.syncError ? 'Analytics: check' : 'Real data'}</Badge>
@@ -194,10 +205,16 @@ function Accounts({ canConnect }: { canConnect: boolean }) {
           </ul>
         </div>
       )}
-      <PrepublishDialog open={prepublish} onOpenChange={setPrepublish} />
+      <PrepublishDialog open={prepublish} onOpenChange={setPrepublish} initialTab="channel" />
       <InviteDialog open={invite !== null} onOpenChange={(v) => !v && setInvite(null)} start={invite ?? 'create'} />
     </Card>
   )
+}
+
+// The Google sign-in of a channel no longer works (expired, removed in the Google account, or a test app's 7-day limit):
+// the analytics sync reports it. Such a channel must connect again before ViewForge can publish or read it.
+function signInLost(err?: string): boolean {
+  return !!err && /sign-in|invalid_grant|revoked|reconnect|token missing|expired/i.test(err)
 }
 
 export function PublishingTab() {

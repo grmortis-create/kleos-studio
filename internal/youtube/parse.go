@@ -27,16 +27,29 @@ var channelIDRe = regexp.MustCompile(`^UC[A-Za-z0-9_-]{22}$`)
 func IsChannelID(s string) bool { return channelIDRe.MatchString(s) }
 
 // ParseVideoID extracts a video id from a URL or returns the input if it is an id.
-// It understands watch?v=, youtu.be/, /shorts/, /embed/, /live/, /v/, /e/ URLs
-// (with or without scheme, any youtube host) and bare 11-character ids.
+// It understands watch?v=, youtu.be/, /shorts/, /embed/, /live/, /v/, /e/ URLs,
+// YouTube Studio links (studio.youtube.com/video/<id>/edit: where unlisted
+// videos are found), with or without scheme, any youtube host, a link inside
+// other text ("my new video: https://youtu.be/<id>") and bare 11-character ids.
 // It returns "" when no id is found.
 func ParseVideoID(input string) string {
-	s := strings.TrimSpace(input)
+	s := strings.Trim(strings.TrimSpace(input), `"'<>()[]`)
 	if s == "" {
 		return ""
 	}
 	if IsVideoID(s) {
 		return s
+	}
+	if strings.ContainsAny(s, " \t\r\n") {
+		// a link inside other text: the first word that is a YouTube video link
+		for _, f := range strings.Fields(s) {
+			if strings.Contains(strings.ToLower(f), "youtu") {
+				if id := ParseVideoID(f); id != "" {
+					return id
+				}
+			}
+		}
+		return ""
 	}
 	u := parseLooseURL(s)
 	if u == nil {
@@ -60,6 +73,10 @@ func ParseVideoID(input string) string {
 		switch strings.ToLower(segs[0]) {
 		case "shorts", "embed", "live", "v", "e", "watch":
 			if IsVideoID(segs[1]) {
+				return segs[1]
+			}
+		case "video": // YouTube Studio: studio.youtube.com/video/<id>/edit (also /analytics, /comments ...)
+			if strings.HasPrefix(host, "studio.") && IsVideoID(segs[1]) {
 				return segs[1]
 			}
 		}

@@ -28,7 +28,7 @@ func (s *Server) importVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	id := youtube.ParseVideoID(strings.TrimSpace(in.URL))
 	if id == "" {
-		writeErr(w, http.StatusBadRequest, "paste a YouTube video link (an unlisted link works)")
+		writeErr(w, http.StatusBadRequest, "paste the link of a YouTube video (unlisted links and YouTube Studio links work)")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)

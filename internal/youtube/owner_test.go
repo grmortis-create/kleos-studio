@@ -26,6 +26,12 @@ func ownerFake(t *testing.T) (*httptest.Server, *[]byte) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/channels"):
 			_, _ = io.WriteString(w, `{"items":[{"contentDetails":{"relatedPlaylists":{"uploads":"UUowner"}}}]}`)
+		case strings.HasSuffix(r.URL.Path, "/search"):
+			// a new upload that the uploads playlist does not show yet
+			if q.Get("forMine") != "true" {
+				t.Errorf("search without forMine: %v", q)
+			}
+			_, _ = io.WriteString(w, `{"items":[{"id":{"videoId":"Brandnew001"}},{"id":{"videoId":"Unlisted001"}}]}`)
 		case strings.HasSuffix(r.URL.Path, "/playlistItems"):
 			if q.Get("pageToken") == "" {
 				_, _ = io.WriteString(w, `{"items":[{"contentDetails":{"videoId":"Unlisted001"}},{"contentDetails":{"videoId":"Private0001"}}],"nextPageToken":"p2"}`)
@@ -39,6 +45,7 @@ func ownerFake(t *testing.T) (*httptest.Server, *[]byte) {
 			}
 			_, _ = io.WriteString(w, `{"items":[
 			 {"id":"Unlisted001","snippet":{"channelId":"UCowner","title":"Draft","publishedAt":"2026-10-29T10:00:00Z"},"contentDetails":{"duration":"PT8M"},"status":{"privacyStatus":"unlisted"}},
+			 {"id":"Brandnew001","snippet":{"channelId":"UCowner","title":"Just uploaded","publishedAt":"2026-11-23T08:00:00Z"},"contentDetails":{"duration":"PT5M"},"status":{"privacyStatus":"unlisted"}},
 			 {"id":"Private0001","snippet":{"channelId":"UCowner","title":"Later"},"contentDetails":{"duration":"PT40S"},"status":{"privacyStatus":"private","publishAt":"2026-11-02T18:00:00Z"}},
 			 {"id":"Public00001","snippet":{"channelId":"UCowner","title":"Live one"},"contentDetails":{"duration":"PT9M"},"status":{"privacyStatus":"public"}}]}`)
 		case strings.HasSuffix(r.URL.Path, "/videos") && r.Method == http.MethodPut:
@@ -67,8 +74,8 @@ func TestOwnerVideos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(vs) != 3 {
-		t.Fatalf("videos %d, want 3 (two playlist pages)", len(vs))
+	if len(vs) != 4 {
+		t.Fatalf("videos %d, want 4 (two playlist pages and one new upload from the search)", len(vs))
 	}
 	by := map[string]string{}
 	for _, v := range vs {
@@ -76,6 +83,10 @@ func TestOwnerVideos(t *testing.T) {
 	}
 	if by["Unlisted001"] != VisibilityUnlisted || by["Private0001"] != VisibilityPrivate || by["Public00001"] != VisibilityPublic {
 		t.Fatalf("privacy %v", by)
+	}
+	// the new upload that only the search knows comes first (the newest)
+	if vs[0].ID != "Brandnew001" || by["Brandnew001"] != VisibilityUnlisted {
+		t.Fatalf("the newest upload first: %s %v", vs[0].ID, by)
 	}
 	for _, v := range vs {
 		if v.ID == "Private0001" && (v.PublishAt == nil || v.PublishAt.Format(time.RFC3339) != "2026-11-02T18:00:00Z") {

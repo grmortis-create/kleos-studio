@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { toast } from 'sonner'
-import { EyeOff, ChevronDown, Download, Kanban, LayoutGrid, Plus, Radar, RefreshCw, Rows3, Search, Trash2, Users, X } from 'lucide-react'
+import { ChevronDown, Download, Kanban, LayoutGrid, Link2, Plus, Radar, RefreshCw, Rows3, Search, Trash2, Users, X } from 'lucide-react'
 import { api, type CreatorListParams } from '@/lib/api'
 import { num, score as fmtScore } from '@/lib/format'
 import { useDebounced, useLocalState } from '@/lib/hooks'
@@ -157,8 +157,8 @@ export default function Creators() {
                 Find Greek creators
               </Button>
             </Link>
-            <Button variant="secondary" onClick={() => setPrepublish(true)} icon={<EyeOff className="size-4" />}>
-              Fix before publishing
+            <Button variant="secondary" onClick={() => setPrepublish(true)} icon={<Link2 className="size-4" />}>
+              Open a video by link
             </Button>
             <Button variant="brand" onClick={() => setAdding(true)} icon={<Plus className="size-4" />}>
               Add creator

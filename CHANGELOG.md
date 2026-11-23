@@ -4,6 +4,13 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.15.1 - 2026-11-23
+
+- **Open a video by link, from every page** (new): the top bar has a button **Open a video by link**. Paste the link of an unlisted, private or public video and ViewForge opens it in the video optimizer. You can also paste a video link into the search (Ctrl+K), or press Ctrl+V with a video link anywhere on a page, and ViewForge offers to open it.
+- **YouTube Studio links work**: the link from the address bar of YouTube Studio (studio.youtube.com/video/…/edit) was not understood before. A link inside other text ("my new video: https://youtu.be/…") also works now. The window shows at once when the pasted text holds a video.
+- **New uploads show sooner in "From my connected channels"**: YouTube can add a new upload to the channel's upload list hours later. ViewForge now also asks YouTube's search for the channel's newest videos (unlisted and private ones too), and shows the newest first.
+- **"Sign in again" in Settings → Publishing**: when Google no longer accepts the saved sign-in of a channel, the channel shows a **Sign in again** button, not "Can publish". Before, an expired channel looked connected, but ViewForge could not read or publish its videos.
+
 ## 1.15.0 - 2026-11-19
 
 - **The Shorts play for real on the analysis page**: each Short on the page now has a normal video player, with sound, pause, volume and full screen. Before, the page showed short moving pictures with no sound and no controls. ViewForge makes a 720p copy of each Short (about 5-8 MB) and uploads it next to the page, encrypted with the key of the page, so the online service still cannot see it. A video downloads only when the creator taps it, so the page opens as fast as before.

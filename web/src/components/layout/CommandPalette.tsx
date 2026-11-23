@@ -10,6 +10,7 @@ import { BadgeEuro,
   EyeOff,
   Kanban,
   LayoutDashboard,
+  Link2,
   Palette,
   Plus,
   Radar,
@@ -20,6 +21,8 @@ import { BadgeEuro,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useDebounced } from '@/lib/hooks'
+import { useOpenVideo } from '@/lib/useOpenVideo'
+import { videoIdFrom } from '@/lib/videolink'
 import { compact } from '@/lib/format'
 import { Avatar } from '@/components/ui'
 import { ScorePill } from '@/components/score'
@@ -56,6 +59,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     setQ('')
     nav(to)
   }
+  // a pasted video link (unlisted and YouTube Studio links too): open that video
+  const linkId = videoIdFrom(q)
+  const openVideo = useOpenVideo(() => {
+    onOpenChange(false)
+    setQ('')
+  })
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
@@ -68,11 +77,22 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               value={q}
               onValueChange={setQ}
               autoFocus
-              placeholder="Search creators, videos or type a page…"
+              placeholder="Search creators, videos, a page, or paste a video link…"
               className="h-13 w-full border-b border-line bg-transparent px-4 text-[15px] text-fg outline-none placeholder:text-fg-3"
             />
             <Command.List className="max-h-[420px] overflow-y-auto p-2">
               <Command.Empty className="px-3 py-8 text-center text-sm text-fg-3">No results.</Command.Empty>
+              {linkId && (
+                <Command.Group heading="Video link" className="mb-1 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3 [&_[cmdk-group-heading]]:uppercase">
+                  <Command.Item value={`open-link-${linkId}`} onSelect={() => openVideo.mutate(q.trim())} className={itemCls}>
+                    <Link2 className="size-4" />
+                    <span className="flex-1 truncate text-fg">
+                      {openVideo.isPending ? 'Opening the video…' : `Open the video ${linkId}`}
+                    </span>
+                    <span className="text-xs text-fg-3">unlisted links work</span>
+                  </Command.Item>
+                </Command.Group>
+              )}
               {(res.data?.creators?.length ?? 0) > 0 && (
                 <Command.Group heading="Creators" className="mb-1 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3 [&_[cmdk-group-heading]]:uppercase">
                   {res.data!.creators.map((c) => (
@@ -106,7 +126,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               <Command.Group heading="Go to" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3 [&_[cmdk-group-heading]]:uppercase">
                 <Command.Item value="check-video-before-publishing unlisted" onSelect={() => go('/creators?prepublish=1')} className={itemCls}>
                   <EyeOff className="size-4 text-fg-3" />
-                  Fix a video before it goes public (unlisted link)
+                  Open a video by link (unlisted and private too)
                 </Command.Item>
                 <Command.Item value="add-creator" onSelect={() => go('/creators?add=1')} className={itemCls}>
                   <Plus className="size-4" />

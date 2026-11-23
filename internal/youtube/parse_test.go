@@ -31,6 +31,15 @@ func TestParseVideoID(t *testing.T) {
 		{"https://www.youtube.com/live/BuqjgtOVrLw?feature=share", "BuqjgtOVrLw"},
 		{"https://www.youtube.com/v/BuqjgtOVrLw", "BuqjgtOVrLw"},
 		{"/watch?v=BuqjgtOVrLw", "BuqjgtOVrLw"},
+		// YouTube Studio (where unlisted videos are found)
+		{"https://studio.youtube.com/video/BuqjgtOVrLw/edit", "BuqjgtOVrLw"},
+		{"studio.youtube.com/video/BuqjgtOVrLw/analytics/tab-overview/period-default", "BuqjgtOVrLw"},
+		// a link inside other text, quotes around it
+		{"my new video: https://youtu.be/BuqjgtOVrLw?si=x check it", "BuqjgtOVrLw"},
+		{"<https://www.youtube.com/watch?v=BuqjgtOVrLw>", "BuqjgtOVrLw"},
+		{"\"https://youtu.be/BuqjgtOVrLw\"", "BuqjgtOVrLw"},
+		{"https://www.youtube.com/video/BuqjgtOVrLw", ""},
+		{"see https://www.youtube.com/@Unboxholics now", ""},
 		{"https://www.youtube.com/@Unboxholics", ""},
 		{"https://www.youtube.com/channel/UCjBCvQBVTh4XjPwtSMQNcFg", ""},
 		{"https://example.com/watch?v=BuqjgtOVrLw", ""},

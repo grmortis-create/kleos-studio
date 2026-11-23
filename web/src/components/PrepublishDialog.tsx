@@ -1,13 +1,14 @@
 // "Fix a video before it goes public": open an unlisted video by its link, or
 // an unlisted / private / scheduled upload of a connected channel, in the
 // video optimizer.
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { CalendarClock, EyeOff, Link2, Lock, MonitorPlay } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { CalendarClock, CircleCheck, EyeOff, Link2, Lock, MonitorPlay } from 'lucide-react'
 import { api } from '@/lib/api'
 import { date, duration } from '@/lib/format'
+import { useOpenVideo } from '@/lib/useOpenVideo'
+import { videoIdFrom } from '@/lib/videolink'
 import type { Video } from '@/lib/types'
 import { Badge, Button, Dialog, EmptyState, Input, Segmented, Skeleton } from '@/components/ui'
 
@@ -36,23 +37,26 @@ export function VisibilityBadge({ video }: { video: Pick<Video, 'privacy' | 'pub
   return null
 }
 
-export function PrepublishDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const nav = useNavigate()
-  const [tab, setTab] = useState<'link' | 'channel'>('link')
+export function PrepublishDialog({
+  open,
+  onOpenChange,
+  initialTab = 'link',
+}: {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  initialTab?: 'link' | 'channel'
+}) {
+  const [tab, setTab] = useState<'link' | 'channel'>(initialTab)
   const [url, setUrl] = useState('')
+  useEffect(() => {
+    if (open) setTab(initialTab)
+  }, [open, initialTab])
   const drafts = useQuery({ queryKey: ['yt-drafts'], queryFn: api.youtubeDrafts, enabled: open && tab === 'channel', staleTime: 60_000 })
-  const imp = useMutation({
-    mutationFn: (u: string) => api.importVideo(u),
-    onSuccess: (r) => {
-      toast.success(`Opened “${r.video.title}”`, {
-        description: r.connected ? 'Fix it, publish the changes, then make it public.' : 'Fix it here. To send the changes to YouTube, connect the channel in Settings → Publishing.',
-      })
-      onOpenChange(false)
-      setUrl('')
-      nav(`/videos/${r.video.id}`)
-    },
-    onError: (e: Error) => toast.error('Could not open the video', { description: e.message }),
+  const imp = useOpenVideo(() => {
+    onOpenChange(false)
+    setUrl('')
   })
+  const found = videoIdFrom(url)
   const channels = drafts.data ?? []
   return (
     <Dialog
@@ -76,10 +80,28 @@ export function PrepublishDialog({ open, onOpenChange }: { open: boolean; onOpen
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault()
-              if (url.trim()) imp.mutate(url.trim())
+              if (found) imp.mutate(url.trim())
             }}
           >
-            <Input autoFocus inputSize="lg" icon={<Link2 />} placeholder="https://youtu.be/…  (the unlisted link works)" value={url} onChange={(e) => setUrl(e.target.value)} />
+            <Input
+              autoFocus
+              inputSize="lg"
+              icon={<Link2 />}
+              placeholder="Paste the link: youtu.be/…, youtube.com/watch?v=… or the YouTube Studio link"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            {url.trim() !== '' && (
+              <p className={found ? 'flex items-center gap-1.5 text-[12.5px] text-good-text' : 'text-[12.5px] text-critical-text'}>
+                {found ? (
+                  <>
+                    <CircleCheck className="size-3.5" /> Video {found} found in the link. Press Open and score (or Enter).
+                  </>
+                ) : (
+                  'This is not a YouTube video link. Copy the link of the video: in YouTube Studio, the address bar of the video page, or "Video link" on its details page.'
+                )}
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-lg text-[12px] text-fg-3">
                 Unlisted videos open from their link. A private video opens only when its channel is connected. To publish fixes and change the visibility from ViewForge, connect the channel in{' '}
@@ -88,7 +110,7 @@ export function PrepublishDialog({ open, onOpenChange }: { open: boolean; onOpen
                 </Link>
                 .
               </p>
-              <Button type="submit" variant="brand" loading={imp.isPending} disabled={!url.trim()}>
+              <Button type="submit" variant="brand" loading={imp.isPending} disabled={!found}>
                 Open and score
               </Button>
             </div>
@@ -109,6 +131,13 @@ export function PrepublishDialog({ open, onOpenChange }: { open: boolean; onOpen
           />
         ) : (
           <div className="max-h-[52vh] space-y-4 overflow-y-auto pr-1">
+            <p className="text-[12px] text-fg-3">
+              The newest uploads first. A video from the last hours can take some time to show here: then paste its link in{' '}
+              <button type="button" className="text-accent hover:underline" onClick={() => setTab('link')}>
+                Paste a link
+              </button>
+              .
+            </p>
             {channels.map((ch) => (
               <div key={ch.channelId}>
                 <div className="mb-2 text-[13px] font-semibold text-fg">{ch.channelName}</div>

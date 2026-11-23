@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -74,10 +75,56 @@ func OwnerVideos(ctx context.Context, t *Token, max int) ([]model.Video, error) 
 		}
 		page = pl.NextPageToken
 	}
+	// YouTube can add a new upload to the uploads playlist hours later: its own
+	// search of the channel's newest videos (unlisted and private ones too)
+	// often has it earlier. A failed search keeps the playlist list.
+	if recent, err := ownerRecentIDs(ctx, t, 25); err == nil {
+		seen := make(map[string]bool, len(ids))
+		for _, id := range ids {
+			seen[id] = true
+		}
+		var extra []string
+		for _, id := range recent {
+			if !seen[id] {
+				extra = append(extra, id)
+				seen[id] = true
+			}
+		}
+		ids = append(extra, ids...)
+	}
 	if len(ids) > max {
 		ids = ids[:max]
 	}
-	return ownerVideosByID(ctx, t, ids)
+	vs, err := ownerVideosByID(ctx, t, ids)
+	if err != nil {
+		return nil, err
+	}
+	// the newest first (the uploads playlist and the search can differ in order)
+	sort.SliceStable(vs, func(i, j int) bool { return vs[i].PublishedAt.After(vs[j].PublishedAt) })
+	return vs, nil
+}
+
+// ownerRecentIDs: the ids of the newest videos of the authorized channel from
+// YouTube's search (search.list forMine, unlisted and private ones included).
+func ownerRecentIDs(ctx context.Context, t *Token, n int) ([]string, error) {
+	q := url.Values{"part": {"id"}, "forMine": {"true"}, "type": {"video"}, "order": {"date"}, "maxResults": {fmt.Sprint(n)}}
+	var res struct {
+		Items []struct {
+			ID struct {
+				VideoID string `json:"videoId"`
+			} `json:"id"`
+		} `json:"items"`
+	}
+	if err := authedCall(ctx, t, http.MethodGet, apiBase+"/search?"+q.Encode(), "", nil, "search.list", &res); err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, it := range res.Items {
+		if IsVideoID(it.ID.VideoID) {
+			ids = append(ids, it.ID.VideoID)
+		}
+	}
+	return ids, nil
 }
 
 // OwnerVideo reads one video with the owner's token (private ones too).
