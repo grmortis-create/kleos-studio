@@ -4,6 +4,11 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.15.2 - 2026-11-24
+
+- **Preview card for the private links** (new): when you send the link of a channel analysis page in Instagram, WhatsApp or Messenger, the app now shows a card with the channel name, the thumbnail of the video of the Shorts and a short text ("Cholidou: η ανάλυση του καναλιού σου και 8 Shorts"). Before, the app showed only a long unknown link. The private link of a connected creator shows the channel name and picture. The card holds only public data and is not encrypted; the page itself stays encrypted.
+- **Shorts: a score from 6 to 6.9 is "Καλό" (Good)**, not "Μέτριο" (Average). "Μέτριο" is now below 6. This also applies to the Shorts on the analysis pages and to ratings that were saved before.
+
 ## 1.15.1 - 2026-11-23
 
 - **Open a video by link, from every page** (new): the top bar has a button **Open a video by link**. Paste the link of an unlisted, private or public video and ViewForge opens it in the video optimizer. You can also paste a video link into the search (Ctrl+K), or press Ctrl+V with a video link anywhere on a page, and ViewForge offers to open it.

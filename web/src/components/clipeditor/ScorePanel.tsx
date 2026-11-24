@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Bot, ChevronDown, Info, Sparkles, Wand2 } from 'lucide-react'
 import { api } from '@/lib/api'
-import { bandColor, cn } from '@/lib/format'
+import { bandColor, cn, shortsBand } from '@/lib/format'
 import { trackJob, useJob } from '@/lib/live'
 import type { Check, ShortsReport } from '@/lib/types'
 import { endAfter, endsSentence, isFiller, startBefore, type Draft } from '@/lib/clipeditor'
@@ -19,7 +19,7 @@ import { currentBox, zoomBox, aspectOf } from './keyframes'
 import { frameLayout } from './frame'
 import type { StyleTab } from './StylePanel'
 
-export const SHORTS_BAND_LABEL: Record<string, string> = { viral: 'Viral potential', strong: 'Strong', average: 'Average', weak: 'Weak', poor: 'Poor' }
+export const SHORTS_BAND_LABEL: Record<string, string> = { viral: 'Viral potential', strong: 'Strong', good: 'Good', average: 'Average', weak: 'Weak', poor: 'Poor' }
 const PLATFORM = { youtube: 'YouTube Shorts', reels: 'Instagram Reels', tiktok: 'TikTok' } as const
 
 export function useRating(clipId: string) {
@@ -216,7 +216,7 @@ export function ScorePanel({ onTab }: { onTab: (t: StyleTab) => void }) {
           <ScoreRing value={yt} size={76} stroke={8} label="YT Shorts" />
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="text-[14px] font-semibold" style={{ color: bandColor(yt) }}>
-              {SHORTS_BAND_LABEL[r.platforms.find((p) => p.platform === 'youtube')?.band ?? r.band] ?? r.band}
+              {SHORTS_BAND_LABEL[shortsBand(yt)]}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <Tooltip content={PLATFORM.reels}>

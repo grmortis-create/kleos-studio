@@ -111,12 +111,18 @@ type Report struct {
 	Version   int             `json:"version"`
 }
 
-func band(s float64) string {
+func band(s float64) string { return Band(s) }
+
+// Band is the label of a Shorts score: viral, strong, good (6 - 6.9),
+// average (5 - 5.9), weak or poor.
+func Band(s float64) string {
 	switch {
 	case s >= 8.5:
 		return "viral"
 	case s >= 7:
 		return "strong"
+	case s >= 6:
+		return "good"
 	case s >= 5:
 		return "average"
 	case s >= 3:

@@ -105,6 +105,16 @@ export const BAND_COLOR: Record<Band, string> = {
   critical: 'var(--critical)',
 }
 
+/** The label of a Shorts score (the same limits as internal/shorts Band). */
+export function shortsBand(s: number): 'viral' | 'strong' | 'good' | 'average' | 'weak' | 'poor' {
+  if (s >= 8.5) return 'viral'
+  if (s >= 7) return 'strong'
+  if (s >= 6) return 'good'
+  if (s >= 5) return 'average'
+  if (s >= 3) return 'weak'
+  return 'poor'
+}
+
 export function bandColor(s: number | undefined | null): string {
   if (!s || s <= 0) return 'var(--fg-3)'
   return BAND_COLOR[bandOf(s)]

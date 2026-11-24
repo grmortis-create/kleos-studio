@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Bot, Flame, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { api } from '@/lib/api'
-import { bandColor, cn } from '@/lib/format'
+import { bandColor, cn, shortsBand } from '@/lib/format'
 import { trackJob } from '@/lib/live'
 import type { ClipRating, ShortsReport } from '@/lib/types'
 import { Badge, Button, Dialog, Skeleton } from '@/components/ui'
@@ -13,7 +13,7 @@ import { ScorePill } from '@/components/score'
 
 const PLATFORM_LABEL = { youtube: 'YouTube Shorts', reels: 'Instagram Reels', tiktok: 'TikTok' } as const
 const SHORT_LABEL = { youtube: 'YT', reels: 'IG', tiktok: 'TT' } as const
-const BAND_LABEL = { viral: 'Viral potential', strong: 'Strong', average: 'Average', weak: 'Weak', poor: 'Poor' } as const
+const BAND_LABEL = { viral: 'Viral potential', strong: 'Strong', good: 'Good', average: 'Average', weak: 'Weak', poor: 'Poor' } as const
 
 export function RatingBadge({ rating, className }: { rating: ClipRating; className?: string }) {
   return (
@@ -66,7 +66,7 @@ function ReportBody({ report }: { report: ShortsReport }) {
       <div className="flex flex-wrap items-center gap-4">
         <ScorePill value={report.overall} size="lg" />
         <div>
-          <div className="text-[15px] font-semibold text-fg">{BAND_LABEL[report.band] ?? report.band}</div>
+          <div className="text-[15px] font-semibold text-fg">{BAND_LABEL[shortsBand(report.overall)]}</div>
           <div className="text-[12.5px] text-fg-3">
             Measured signals {(report.measured * 100).toFixed(0)}%{report.ai !== undefined ? ` · AI review ${(report.ai * 100).toFixed(0)}%` : ' · no AI review yet'}
             {report.disputed && ' · the two disagree: check it yourself'}

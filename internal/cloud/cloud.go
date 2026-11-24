@@ -149,9 +149,26 @@ func (c *Client) send(ctx context.Context, method, path string, body []byte, cty
 	return nil
 }
 
-// Put compresses and encrypts a page and uploads it. Encrypted data does not
-// compress, so it must happen before the encryption.
+// Card is the preview of a link in Instagram, WhatsApp, Messenger and other
+// apps. It is NOT encrypted, so that these apps can read it: put only public
+// data in it (the channel name, the title of a public video, its thumbnail).
+type Card struct {
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	Image       string `json:"image,omitempty"` // https://i.ytimg.com/... or yt3.googleusercontent.com/...
+	Site        string `json:"site,omitempty"`  // the name of the agency
+	Lang        string `json:"lang,omitempty"`  // el | en
+}
+
+// Put compresses and encrypts a page and uploads it, without a preview card.
 func (c *Client) Put(ctx context.Context, id, key string, page []byte) error {
+	return c.PutPage(ctx, id, key, page, nil)
+}
+
+// PutPage compresses and encrypts a page and uploads it with its preview card
+// (nil: the link shows the plain ViewForge card). Encrypted data does not
+// compress, so the compression must happen before the encryption.
+func (c *Client) PutPage(ctx context.Context, id, key string, page []byte, card *Card) error {
 	var zipped bytes.Buffer
 	zw := gzip.NewWriter(&zipped)
 	if _, err := zw.Write(page); err != nil {
@@ -164,7 +181,11 @@ func (c *Client) Put(ctx context.Context, id, key string, page []byte) error {
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(map[string]string{"iv": iv, "ct": ct, "z": "1"})
+	msg := map[string]any{"iv": iv, "ct": ct, "z": "1"}
+	if card != nil && card.Title != "" {
+		msg["card"] = card
+	}
+	body, err := json.Marshal(msg)
 	if err != nil {
 		return err
 	}

@@ -1450,7 +1450,7 @@ export interface ClipRating {
   at: string
 }
 
-export type ShortsBand = 'viral' | 'strong' | 'average' | 'weak' | 'poor'
+export type ShortsBand = 'viral' | 'strong' | 'good' | 'average' | 'weak' | 'poor'
 
 export interface ShortsAIAnswer {
   id: string

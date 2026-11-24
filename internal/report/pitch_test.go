@@ -101,7 +101,9 @@ func TestRenderPitchRatedAndShorts(t *testing.T) {
 	}
 	d.Shorts = []PitchShort{
 		{Title: "Trailer", Trailer: true, Seconds: 31, Poster: "data:image/jpeg;base64,/9j/AAAA", Media: 1, LocalSrc: "/api/clips/jobs/j1/trailer.mp4"},
-		{Title: "Το πρώτο Short", Score: 8.4, Band: "viral", Seconds: 42, Poster: "data:image/jpeg;base64,/9j/BBBB"},
+		{Title: "Το πρώτο Short", Score: 8.6, Band: "viral", Seconds: 42, Poster: "data:image/jpeg;base64,/9j/BBBB"},
+		{Title: "Το δεύτερο Short", Score: 6.9, Band: "average", Seconds: 40, Poster: "data:image/jpeg;base64,/9j/CCCC"}, // a rating saved before "good"
+		{Title: "Το τρίτο Short", Score: 5.4, Band: "average", Seconds: 38, Poster: "data:image/jpeg;base64,/9j/DDDD"},
 	}
 	d.ShortsURL = "https://drive.google.com/drive/folders/abc"
 	html, err := RenderPitch(d)
@@ -112,7 +114,7 @@ func TestRenderPitchRatedAndShorts(t *testing.T) {
 	for _, want := range []string{
 		"Πριν και μετά: η βαθμολογία των βίντεό σου", "4,2", "7,9", "&#43;3,7", "Πήγα στο ΠΙΟ περίεργο μέρος",
 		"Τα Shorts που φτιάξαμε", `data-vf-media="1"`, `<source src="/api/clips/jobs/j1/trailer.mp4"`, `poster="data:image/jpeg;base64,/9j/AAAA"`, `controls`, `src="data:image/jpeg;base64,/9j/BBBB"`,
-		"Viral", "8,4", "https://drive.google.com/drive/folders/abc", "Κατέβασε όλα τα Shorts",
+		"Viral", "8,6", `>Καλό<`, `>Μέτριο<`, "https://drive.google.com/drive/folders/abc", "Κατέβασε όλα τα Shorts",
 	} {
 		if !strings.Contains(h, want) {
 			t.Errorf("the page misses %q", want)

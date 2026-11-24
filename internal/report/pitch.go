@@ -14,6 +14,7 @@ import (
 
 	"kleos/internal/insights"
 	"kleos/internal/model"
+	"kleos/internal/shorts"
 )
 
 // The channel analysis page: what a creator sees before they work with the
@@ -192,7 +193,7 @@ var pitchText = map[string]map[string]string{
 		"baNow": "Τώρα", "baNew": "Με τις αλλαγές μας",
 		"shorts": "Τα Shorts που φτιάξαμε από τα βίντεό σου", "shortsIntro": "Έτοιμα να ανεβούν στο κανάλι σου ή σε Instagram και TikTok. Κάθε Short έχει υπότιτλους και βαθμολογία πιθανότητας να πάει καλά.",
 		"shortsNote": "Η βαθμολογία 1-10 μετράει το Short: τα πρώτα δευτερόλεπτα, τον ρυθμό, τους υπότιτλους και το μήκος. Δεν είναι υπόσχεση προβολών.",
-		"shortsDl":   "Κατέβασε όλα τα Shorts", "trailer": "Trailer", "viral": "Viral", "strong": "Δυνατό", "average": "Μέτριο", "secs": "δλ",
+		"shortsDl":   "Κατέβασε όλα τα Shorts", "trailer": "Trailer", "viral": "Viral", "strong": "Δυνατό", "good": "Καλό", "average": "Μέτριο", "secs": "δλ",
 	},
 	"en": {
 		"kicker": "Channel analysis", "numbers": "Your numbers", "chart": "Views of the latest videos", "score": "The score of the channel",
@@ -215,7 +216,7 @@ var pitchText = map[string]map[string]string{
 		"baNow": "Now", "baNew": "With our changes",
 		"shorts": "The Shorts that we made from your videos", "shortsIntro": "Ready to post on your channel, Instagram and TikTok. Each Short has captions and a rating of how well it can do.",
 		"shortsNote": "The 1-10 rating measures the Short: the first seconds, the pace, the captions and the length. It is not a promise of views.",
-		"shortsDl":   "Download all the Shorts", "trailer": "Trailer", "viral": "Viral", "strong": "Strong", "average": "Average", "secs": "s",
+		"shortsDl":   "Download all the Shorts", "trailer": "Trailer", "viral": "Viral", "strong": "Strong", "good": "Good", "average": "Average", "secs": "s",
 	},
 }
 
@@ -285,6 +286,16 @@ func pitchRing(score float64, color, lang string) template.HTML {
 }
 
 // smallRing is a small score ring for the cards.
+// pageShortBand is the label of a Short on the page, from its score (a saved
+// rating can have an older label): below 6 it is "average".
+func pageShortBand(score float64) string {
+	switch b := shorts.Band(score); b {
+	case "viral", "strong", "good":
+		return b
+	}
+	return "average"
+}
+
 func smallRing(score float64, color, lang string, size int) template.HTML {
 	r := 22.0
 	c := 2 * math.Pi * r
@@ -731,7 +742,7 @@ func RenderPitch(d PitchData) ([]byte, error) {
 			sv.Rated = true
 			sv.Color = bandColor[band(sh.Score)]
 			sv.Ring = smallRing(sh.Score, sv.Color, lang, 64)
-			sv.BandLabel = T[sh.Band]
+			sv.BandLabel = T[pageShortBand(sh.Score)]
 		}
 		v.Shorts = append(v.Shorts, sv)
 	}

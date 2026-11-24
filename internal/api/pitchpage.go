@@ -70,6 +70,61 @@ func (s *Server) pitchPageOut(p model.PitchPage) model.PitchPage {
 	return p
 }
 
+// pitchCard is the preview of the private link in Instagram, WhatsApp or
+// Messenger, so that the creator sees a known picture and not a strange link:
+// the channel name and the thumbnail of the video of the Shorts (else of the
+// newest video). It holds only public data: the card is not encrypted.
+func pitchCard(c *model.Creator, vids, long []model.Video, shortsFrom string, shorts []report.PitchShort, lang, agency string) *cloud.Card {
+	n := 0
+	for _, sh := range shorts {
+		if !sh.Trailer {
+			n++
+		}
+	}
+	var v *model.Video
+	for i := range vids {
+		if shortsFrom != "" && vids[i].ID == shortsFrom {
+			v = &vids[i]
+			break
+		}
+	}
+	if v == nil && len(long) > 0 {
+		v = &long[0]
+	}
+	card := &cloud.Card{Site: agency, Lang: lang}
+	if card.Site == "" {
+		card.Site = "ViewForge"
+	}
+	if lang == "en" {
+		card.Title = c.Title + ": your channel analysis"
+		card.Description = "Titles, descriptions, tags and links for your videos, with the before and after."
+		if n > 0 {
+			card.Title = fmt.Sprintf("%s: your channel analysis and %d Shorts", c.Title, n)
+			if v != nil {
+				card.Description += fmt.Sprintf(" And %d ready Shorts from “%s”.", n, clip(v.Title, 70))
+			}
+		}
+	} else {
+		card.Title = c.Title + ": η ανάλυση του καναλιού σου"
+		card.Description = "Τίτλοι, περιγραφές, tags και links για τα βίντεό σου, με το πριν και το μετά."
+		if n > 0 {
+			card.Title = fmt.Sprintf("%s: η ανάλυση του καναλιού σου και %d Shorts", c.Title, n)
+			if v != nil {
+				card.Description += fmt.Sprintf(" Μαζί %d έτοιμα Shorts από το «%s».", n, clip(v.Title, 70))
+			}
+		}
+	}
+	switch {
+	case v != nil && strings.HasPrefix(v.ThumbnailURL, "https://i.ytimg.com/"):
+		card.Image, _, _ = strings.Cut(v.ThumbnailURL, "?")
+	case v != nil && v.ID != "":
+		card.Image = "https://i.ytimg.com/vi/" + v.ID + "/hqdefault.jpg"
+	case strings.HasPrefix(c.AvatarURL, "https://"):
+		card.Image = c.AvatarURL
+	}
+	return card
+}
+
 // taskTargets returns the AI for a task. The texts here are public, so if the
 // agency did not choose an AI for this task, the other ready AIs take over when
 // the first one fails or is at its limit.
@@ -396,8 +451,10 @@ func (s *Server) makePitchPage(ctx context.Context, c *model.Creator, in pitchRe
 	online := in.Publish && cl.Configured()
 	var shorts []report.PitchShort
 	var webFiles []string
+	shortsFrom := "" // the video that the Shorts come from
 	if in.ClipJobID != "none" {
 		if cj := s.shortsJobFor(ctx, c, long, in.ClipJobID); cj != nil {
+			shortsFrom = cj.VideoID
 			progress(0.76, "Preparing the Shorts for the page")
 			var done func()
 			shorts, webFiles, done = s.pitchShorts(ctx, cj, online, func(p float64, m string) { progress(0.76+0.08*p, m) })
@@ -450,7 +507,8 @@ func (s *Server) makePitchPage(ctx context.Context, c *model.Creator, in pitchRe
 	}
 	if linkID != "" {
 		progress(0.96, "Making the private link")
-		if err := cl.Put(ctx, linkID, linkKey, html); err != nil {
+		card := pitchCard(c, vids, long, shortsFrom, shorts, in.Lang, set.AgencyName)
+		if err := cl.PutPage(ctx, linkID, linkKey, html, card); err != nil {
 			page.LinkError = clip(err.Error(), 200)
 			_ = cl.Delete(ctx, linkID) // removes the videos too
 		} else {

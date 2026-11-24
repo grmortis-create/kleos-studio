@@ -47,11 +47,29 @@ func (s *Server) linkOutOf(l *model.CreatorLink) linkOut {
 	return out
 }
 
+// creatorCard is the preview of the private link of a creator in Instagram,
+// WhatsApp or Messenger: the channel name and its picture (public data: the
+// card is not encrypted).
+func (s *Server) creatorCard(c *model.Creator) *cloud.Card {
+	card := &cloud.Card{Site: s.Settings.Get().AgencyName, Lang: "el",
+		Title: c.Title + ": τα στατιστικά του καναλιού σου", Description: "Οι προβολές, τα βίντεο και τι αλλάξαμε, με το πριν και το μετά. Ιδιωτικό link μόνο για σένα."}
+	if c.Language == "en" {
+		card.Lang, card.Title, card.Description = "en", c.Title+": your channel dashboard", "Views, videos and what we changed, with the before and after. A private link only for you."
+	}
+	if card.Site == "" {
+		card.Site = "ViewForge"
+	}
+	if strings.HasPrefix(c.AvatarURL, "https://") {
+		card.Image = c.AvatarURL
+	}
+	return card
+}
+
 // publishLink makes the page of a creator and uploads it.
 func (s *Server) publishLink(ctx context.Context, l *model.CreatorLink, c *model.Creator) error {
 	page, err := s.creatorAppPage(ctx, c, "")
 	if err == nil {
-		err = s.cloudClient().Put(ctx, l.ID, l.Key, page)
+		err = s.cloudClient().PutPage(ctx, l.ID, l.Key, page, s.creatorCard(c))
 	}
 	if err != nil {
 		l.Error = err.Error()
