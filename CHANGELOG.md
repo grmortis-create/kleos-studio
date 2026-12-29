@@ -4,6 +4,14 @@ Each release has a section `## <version> - <date>`. The studio shows the
 section in "What's new" after an update, and the GitHub release uses it as
 its notes. Add the section before you run `scripts\release.ps1 <version>`.
 
+## 1.16.0 - 2026-12-29
+
+- **The numbers that matter for Shorts** (new): the Performance tab has a switch **Shorts / Videos**. The Shorts view shows "Stayed to watch", engaged views (also as a share of all views) and the average view in time and percent, for the channel and for each Short. It hides the impressions and click-through charts, because they say little about Shorts; they stay in the Videos view. A channel that lives from Shorts opens in the Shorts view.
+- **"Stayed to watch" from YouTube Studio**: YouTube shows this number only in Studio, and no API returns it. Click **Update** under the number: ViewForge opens the right table in Studio, you download it and drop the file (.zip or .csv) in the window. ViewForge keeps only the videos of that channel.
+- **The page of a Short** shows its engaged views, average view time and "Stayed to watch" in "Real performance", above the retention curve.
+- **An audit also refreshes YouTube Analytics** when the channel is connected and its data is more than 3 hours old.
+- A new channel no longer shows changes like "+5467945% vs before"; it now says "almost none before".
+
 ## 1.15.2 - 2026-11-24
 
 - **Preview card for the private links** (new): when you send the link of a channel analysis page in Instagram, WhatsApp or Messenger, the app now shows a card with the channel name, the thumbnail of the video of the Shorts and a short text ("Cholidou: η ανάλυση του καναλιού σου και 8 Shorts"). Before, the app showed only a long unknown link. The private link of a connected creator shows the channel name and picture. The card holds only public data and is not encrypted; the page itself stays encrypted.

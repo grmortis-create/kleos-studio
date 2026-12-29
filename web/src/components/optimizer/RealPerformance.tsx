@@ -3,20 +3,28 @@
 import { useQuery } from '@tanstack/react-query'
 import { LineChart as LineChartIcon } from 'lucide-react'
 import { api } from '@/lib/api'
-import { compact, date, pct } from '@/lib/format'
+import { compact, date, duration, pct } from '@/lib/format'
 import type { PerfComparison, PerfSummary } from '@/lib/types'
 import { Badge, Card, CardBody, CardHeader } from '@/components/ui'
 import { useOptimizer } from './context'
 
-function Row({ label, s }: { label: string; s?: PerfSummary }) {
+function Row({ label, s, short }: { label: string; s?: PerfSummary; short: boolean }) {
   if (!s) return null
   return (
     <tr className="border-t border-line">
       <td className="py-2 pr-2 text-[12.5px] text-fg-3">{label}</td>
       <td className="px-2 py-2 text-right tabular">{compact(s.views)}</td>
-      <td className="px-2 py-2 text-right tabular">{s.hasReach ? compact(s.impressions) : '–'}</td>
-      <td className="px-2 py-2 text-right tabular">{s.hasReach && s.impressions > 0 ? pct(s.ctr, 1) : '–'}</td>
-      <td className="py-2 pl-2 text-right tabular">{s.avgViewPercentage ? `${s.avgViewPercentage.toFixed(0)}%` : '–'}</td>
+      {short ? (
+        <td className="px-2 py-2 text-right tabular">{compact(s.engagedViews)}</td>
+      ) : (
+        <>
+          <td className="px-2 py-2 text-right tabular">{s.hasReach ? compact(s.impressions) : '–'}</td>
+          <td className="px-2 py-2 text-right tabular">{s.hasReach && s.impressions > 0 ? pct(s.ctr, 1) : '–'}</td>
+        </>
+      )}
+      <td className="py-2 pl-2 text-right whitespace-nowrap tabular">
+        {s.avgViewPercentage ? `${duration(Math.round(s.avgViewDuration))} · ${s.avgViewPercentage.toFixed(0)}%` : '–'}
+      </td>
     </tr>
   )
 }
@@ -47,17 +55,29 @@ export function RealPerformance() {
             <tr>
               <th className="pb-1 text-left font-medium" />
               <th className="px-2 pb-1 text-right font-medium">Views</th>
-              <th className="px-2 pb-1 text-right font-medium">Impressions</th>
-              <th className="px-2 pb-1 text-right font-medium">CTR</th>
+              {video.isShort ? (
+                <th className="px-2 pb-1 text-right font-medium">Engaged views</th>
+              ) : (
+                <>
+                  <th className="px-2 pb-1 text-right font-medium">Impressions</th>
+                  <th className="px-2 pb-1 text-right font-medium">CTR</th>
+                </>
+              )}
               <th className="pb-1 pl-2 text-right font-medium">Avg view</th>
             </tr>
           </thead>
           <tbody>
-            <Row label="Last 7 days" s={d.week} />
-            <Row label="Last 28 days" s={d.month} />
-            <Row label="Since data starts" s={d.lifetime} />
+            <Row label="Last 7 days" s={d.week} short={video.isShort} />
+            <Row label="Last 28 days" s={d.month} short={video.isShort} />
+            <Row label="Since data starts" s={d.lifetime} short={video.isShort} />
           </tbody>
         </table>
+        {video.isShort && d.stayed && (
+          <p className="text-[12.5px] text-fg-2">
+            <span className="font-semibold text-fg tabular">{d.stayed.stayed.toFixed(0)}%</span> stayed to watch
+            <span className="text-fg-3"> · all time, from YouTube Studio on {date(d.stayed.at)}</span>
+          </p>
+        )}
         {(d.changes ?? []).length > 0 && (
           <div className="space-y-2">
             <div className="text-[12.5px] font-semibold text-fg">Applied changes</div>

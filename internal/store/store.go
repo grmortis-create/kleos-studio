@@ -280,6 +280,9 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := s.migrateRetention(ctx); err != nil { // AI retention reviews (retention.go)
 		return err
 	}
+	if err := s.migrateStudioStats(ctx); err != nil { // "Stayed to watch" from Studio exports (studiostats.go)
+		return err
+	}
 	if err := s.migrateLinks(ctx); err != nil { // private links of creators (links.go)
 		return err
 	}

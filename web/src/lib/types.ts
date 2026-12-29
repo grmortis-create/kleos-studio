@@ -1161,6 +1161,14 @@ export interface PerfVideo {
   titleScore: number
   thumbScore: number
   period: PerfSummary
+  /** "Stayed to watch" 0-100, from a YouTube Studio export. */
+  stayed?: number
+}
+
+export interface StudioStat {
+  id: string
+  stayed: number
+  at: string
 }
 
 export interface CreatorPerformance {
@@ -1172,6 +1180,7 @@ export interface CreatorPerformance {
   series?: PerfDay[]
   videos?: PerfVideo[]
   changes?: PerfChangeResult[]
+  stayed?: StudioStat
 }
 
 export interface VideoPerformance {
@@ -1182,6 +1191,7 @@ export interface VideoPerformance {
   month?: PerfSummary
   lifetime?: PerfSummary
   changes?: PerfChangeResult[]
+  stayed?: StudioStat
   retention?: { at: number; watching: number; relative: number }[]
   retentionError?: string
 }

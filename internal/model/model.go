@@ -1242,3 +1242,11 @@ type ThumbReview struct {
 	Hash         string       `json:"hash"` // DHash of the reviewed image
 	At           time.Time    `json:"at"`
 }
+
+// StudioStat is a value that only YouTube Studio shows. ID is a video id, or
+// the channel id for the total of the channel.
+type StudioStat struct {
+	ID     string    `json:"id"`
+	Stayed float64   `json:"stayed"` // 0-100: viewers who did not swipe away
+	At     time.Time `json:"at"`
+}

@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Clock3,
   Eye,
+  Flame,
   FileText,
   Gauge,
   Globe,
@@ -29,7 +30,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { api } from '@/lib/api'
-import { ago, cn, compact, date, num, pct, truncate } from '@/lib/format'
+import { ago, cn, compact, date, duration, num, pct, truncate } from '@/lib/format'
 import { trackJob } from '@/lib/live'
 import type { PerfChangeResult, PerfComparison, PerfSummary, PerfVideo } from '@/lib/types'
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Menu, Segmented, Skeleton } from '@/components/ui'
@@ -37,6 +38,7 @@ import { ScorePill } from '@/components/score'
 import { ScatterPlot, TrendChart } from '@/components/charts'
 import { MetricTile } from '@/components/creator/shared'
 import { LinkDialog } from '@/components/creator/LinkDialog'
+import { StudioStatsDialog } from '@/components/creator/StudioStatsDialog'
 import type { TabProps } from './common'
 
 const WINDOWS = ['7', '28', '90'] as const
@@ -49,6 +51,7 @@ function rel(cur: number, prev: number): number | null {
 
 function Change({ value, invert }: { value: number | null; invert?: boolean }) {
   if (value === null) return <span className="text-fg-3">no earlier data</span>
+  if (value > 1000) return <span className="text-fg-3">almost none before</span>
   if (Math.abs(value) < 0.5) return <span className="text-fg-3">±0% vs before</span>
   const good = invert ? value < 0 : value > 0
   return (
@@ -232,6 +235,8 @@ function reportMonths(lastDay: string): { value: string; label: string }[] {
 export function PerformanceTab({ creator: c }: TabProps) {
   const [days, setDays] = useState<(typeof WINDOWS)[number]>('28')
   const [linkOpen, setLinkOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
+  const [kind, setKind] = useState<'shorts' | 'videos' | null>(null)
   const qc = useQueryClient()
   const nav = useNavigate()
   const q = useQuery({ queryKey: ['creator-performance', c.id, days], queryFn: () => api.creatorPerformance(c.id, Number(days)), staleTime: 60_000 })
@@ -261,6 +266,15 @@ export function PerformanceTab({ creator: c }: TabProps) {
 
   const cur: PerfSummary | undefined = d.current
   const prev = d.previous
+  // Impressions and CTR say little about Shorts: viewers get them in the feed.
+  // A channel that lives from Shorts shows the Shorts numbers in the same places.
+  const all = d.videos ?? []
+  const shorts = all.filter((v) => v.isShort)
+  const viewsOf = (l: PerfVideo[]) => l.reduce((n, v) => n + v.period.views, 0)
+  const shortsChannel = viewsOf(shorts) * 2 > viewsOf(all)
+  const mixed = shorts.length > 0 && shorts.length < all.length
+  const showShorts = mixed ? (kind ?? (shortsChannel ? 'shorts' : 'videos')) === 'shorts' : shorts.length > 0
+  const rows = showShorts ? shorts : all.filter((v) => !v.isShort)
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="text-[12.5px] text-fg-3">
@@ -269,6 +283,17 @@ export function PerformanceTab({ creator: c }: TabProps) {
         {d.account.syncError && <span className="ml-1 text-critical-text">Last sync: {d.account.syncError}</span>}
       </div>
       <div className="flex items-center gap-2">
+        {mixed && (
+          <Segmented
+            size="sm"
+            value={showShorts ? 'shorts' : 'videos'}
+            onChange={setKind}
+            options={[
+              { value: 'shorts', label: 'Shorts' },
+              { value: 'videos', label: 'Videos' },
+            ]}
+          />
+        )}
         <Segmented size="sm" value={days} onChange={setDays} options={WINDOWS.map((w) => ({ value: w, label: `${w} days` }))} />
         {d.lastDay && (
           <Menu
@@ -321,43 +346,11 @@ export function PerformanceTab({ creator: c }: TabProps) {
 
   const net = cur.subscribersGained - cur.subscribersLost
   const prevNet = prev ? prev.subscribersGained - prev.subscribersLost : 0
+  const avgView = (s: PerfSummary) => (s.avgViewPercentage ? `${duration(Math.round(s.avgViewDuration))} · ${s.avgViewPercentage.toFixed(0)}%` : '–')
+  const share = (s: PerfSummary) => (s.views > 0 && s.engagedViews > 0 ? s.engagedViews / s.views : 0)
   const fmtDay = (v: string) => date(v, { day: 'numeric', month: 'short' })
-
-  return (
-    <div className="space-y-4">
-      {header}
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <MetricTile
-          label="Impressions"
-          icon={<ScanEye />}
-          value={cur.hasReach ? compact(cur.impressions) : '–'}
-          sub={cur.hasReach ? <Change value={rel(cur.impressions, prev?.impressions ?? 0)} /> : 'Arrives ~2 days after connecting'}
-        />
-        <MetricTile
-          label="Click-through rate"
-          icon={<MousePointerClick />}
-          value={cur.hasReach ? pct(cur.ctr, 1) : '–'}
-          sub={cur.hasReach ? <Change value={prev?.hasReach ? rel(cur.ctr, prev.ctr) : null} /> : 'Impressions that became views'}
-        />
-        <MetricTile label="Views" icon={<Eye />} value={compact(cur.views)} sub={<Change value={rel(cur.views, prev?.views ?? 0)} />} />
-        <MetricTile
-          label="Average view %"
-          icon={<Gauge />}
-          value={cur.avgViewPercentage ? `${cur.avgViewPercentage.toFixed(0)}%` : '–'}
-          sub={<Change value={rel(cur.avgViewPercentage, prev?.avgViewPercentage ?? 0)} />}
-        />
-        <MetricTile label="Watch hours" icon={<Timer />} value={compact(cur.watchHours)} sub={<Change value={rel(cur.watchHours, prev?.watchHours ?? 0)} />} />
-        <MetricTile
-          label="Net subscribers"
-          icon={<UserPlus />}
-          value={`${net >= 0 ? '+' : '−'}${num(Math.abs(net))}`}
-          sub={<Change value={prevNet > 0 ? rel(net, prevNet) : null} />}
-        />
-      </div>
-
-      <div className="grid grid-cols-12 gap-4">
-        <Card className="col-span-12 xl:col-span-4">
+  const viewsCard = (
+        <Card className={cn('col-span-12', showShorts ? 'lg:col-span-5' : 'xl:col-span-4')}>
           <CardHeader title="Views per day" subtitle="All videos of the channel, last 90 days" icon={<Eye className="size-4" />} />
           <CardBody>
             <TrendChart
@@ -370,10 +363,71 @@ export function PerformanceTab({ creator: c }: TabProps) {
               formatX={fmtDay}
               formatY={(v) => num(v)}
               formatTick={(v) => compact(v)}
-              height={200}
+              height={showShorts ? 300 : 200}
             />
           </CardBody>
         </Card>
+  )
+
+  return (
+    <div className="space-y-4">
+      {header}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {showShorts ? (
+          <>
+            <MetricTile
+              label="Stayed to watch"
+              icon={<Flame />}
+              value={d.stayed ? `${d.stayed.stayed.toFixed(0)}%` : '–'}
+              sub={
+                <button className="font-medium text-accent hover:underline" title={d.stayed ? `All Shorts since the start, from YouTube Studio, ${ago(d.stayed.at)}` : 'YouTube shows this number only in YouTube Studio'} onClick={() => setStatsOpen(true)}>
+                  {d.stayed ? 'All time · Update' : 'Add from Studio'}
+                </button>
+              }
+            />
+            <MetricTile
+              label="Engaged views"
+              icon={<MousePointerClick />}
+              value={compact(cur.engagedViews)}
+              sub={share(cur) ? `${pct(share(cur), 0)} of all views` : <Change value={rel(cur.engagedViews, prev?.engagedViews ?? 0)} />}
+            />
+          </>
+        ) : (
+          <>
+        <MetricTile
+          label="Impressions"
+          icon={<ScanEye />}
+          value={cur.hasReach ? compact(cur.impressions) : '–'}
+          sub={cur.hasReach ? <Change value={rel(cur.impressions, prev?.impressions ?? 0)} /> : 'Arrives ~2 days after connecting'}
+        />
+        <MetricTile
+          label="Click-through rate"
+          icon={<MousePointerClick />}
+          value={cur.hasReach ? pct(cur.ctr, 1) : '–'}
+          sub={cur.hasReach ? <Change value={prev?.hasReach ? rel(cur.ctr, prev.ctr) : null} /> : 'Impressions that became views'}
+        />
+          </>
+        )}
+        <MetricTile label="Views" icon={<Eye />} value={compact(cur.views)} sub={<Change value={rel(cur.views, prev?.views ?? 0)} />} />
+        <MetricTile
+          label="Average view"
+          icon={<Gauge />}
+          value={avgView(cur)}
+          sub={<Change value={rel(cur.avgViewPercentage, prev?.avgViewPercentage ?? 0)} />}
+        />
+        <MetricTile label="Watch hours" icon={<Timer />} value={compact(cur.watchHours)} sub={<Change value={rel(cur.watchHours, prev?.watchHours ?? 0)} />} />
+        <MetricTile
+          label="Net subscribers"
+          icon={<UserPlus />}
+          value={`${net >= 0 ? '+' : '−'}${num(Math.abs(net))}`}
+          sub={<Change value={prevNet > 0 ? rel(net, prevNet) : null} />}
+        />
+      </div>
+
+      {!showShorts && (
+      <div className="grid grid-cols-12 gap-4">
+        {viewsCard}
         <Card className="col-span-12 md:col-span-6 xl:col-span-4">
           <CardHeader title="Impressions per day" subtitle="Thumbnail shown on YouTube" icon={<ScanEye className="size-4" />} />
           <CardBody>
@@ -416,8 +470,12 @@ export function PerformanceTab({ creator: c }: TabProps) {
           </CardBody>
         </Card>
       </div>
+      )}
 
       <div className="grid grid-cols-12 gap-4">
+        {showShorts ? (
+          viewsCard
+        ) : (
         <Card className="col-span-12 lg:col-span-5">
           <CardHeader
             title="Thumbnail score vs real click-through rate"
@@ -439,8 +497,13 @@ export function PerformanceTab({ creator: c }: TabProps) {
             )}
           </CardBody>
         </Card>
+        )}
         <Card className="col-span-12 lg:col-span-7">
-          <CardHeader title={`Videos · last ${days} days`} subtitle="Most viewed first" icon={<Eye className="size-4" />} />
+          <CardHeader
+            title={`${showShorts ? 'Shorts' : 'Videos'} · last ${days} days`}
+            subtitle="Most viewed first. Click one to see where its viewers leave."
+            icon={<Eye className="size-4" />}
+          />
           <CardBody className="p-0">
             <div className="max-h-[360px] overflow-auto">
               <table className="w-full min-w-[640px] text-[13px]">
@@ -448,25 +511,38 @@ export function PerformanceTab({ creator: c }: TabProps) {
                   <tr>
                     <th className="px-4 py-2 text-left font-medium">Video</th>
                     <th className="px-2 py-2 text-right font-medium">Views</th>
-                    <th className="px-2 py-2 text-right font-medium">Impr.</th>
-                    <th className="px-2 py-2 text-right font-medium">CTR</th>
+                    <th className="px-2 py-2 text-right font-medium" title={showShorts ? 'Viewers who did not swipe away (YouTube Studio, all time)' : undefined}>
+                      {showShorts ? 'Stayed' : 'Impr.'}
+                    </th>
+                    <th className="px-2 py-2 text-right font-medium" title={showShorts ? 'Views that went past the start' : undefined}>
+                      {showShorts ? 'Engaged' : 'CTR'}
+                    </th>
                     <th className="px-2 py-2 text-right font-medium">Avg view</th>
                     <th className="px-4 py-2 text-right font-medium">ViewForge</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
-                  {(d.videos ?? []).slice(0, 100).map((v) => (
+                  {rows.slice(0, 100).map((v) => (
                     <tr key={v.videoId} className="cursor-pointer hover:bg-surface-2/60" onClick={() => nav(`/videos/${v.videoId}`)}>
                       <td className="max-w-[280px] px-4 py-2">
                         <div className="truncate font-medium text-fg" title={v.title}>
                           {v.title}
                         </div>
-                        <div className="text-[11.5px] text-fg-3">{v.isShort ? 'Short' : 'Video'}</div>
+                        <div className="text-[11.5px] text-fg-3">{date(v.publishedAt)}</div>
                       </td>
                       <td className="px-2 py-2 text-right tabular">{compact(v.period.views)}</td>
-                      <td className="px-2 py-2 text-right tabular">{v.period.hasReach ? compact(v.period.impressions) : '–'}</td>
-                      <td className="px-2 py-2 text-right tabular">{v.period.hasReach && v.period.impressions > 0 ? pct(v.period.ctr, 1) : '–'}</td>
-                      <td className="px-2 py-2 text-right tabular">{v.period.avgViewPercentage ? `${v.period.avgViewPercentage.toFixed(0)}%` : '–'}</td>
+                      {showShorts ? (
+                        <>
+                          <td className="px-2 py-2 text-right font-medium tabular">{v.stayed !== undefined ? `${v.stayed.toFixed(0)}%` : '–'}</td>
+                          <td className="px-2 py-2 text-right tabular">{compact(v.period.engagedViews)}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="px-2 py-2 text-right tabular">{v.period.hasReach ? compact(v.period.impressions) : '–'}</td>
+                          <td className="px-2 py-2 text-right tabular">{v.period.hasReach && v.period.impressions > 0 ? pct(v.period.ctr, 1) : '–'}</td>
+                        </>
+                      )}
+                      <td className="px-2 py-2 text-right whitespace-nowrap tabular">{avgView(v.period)}</td>
                       <td className="px-4 py-2 text-right">
                         <ScorePill value={v.overall} size="sm" />
                       </td>
@@ -478,6 +554,8 @@ export function PerformanceTab({ creator: c }: TabProps) {
           </CardBody>
         </Card>
       </div>
+
+      <StudioStatsDialog creator={c} open={statsOpen} onOpenChange={setStatsOpen} />
 
       <BestThumbnails videos={d.videos ?? []} days={days} />
 

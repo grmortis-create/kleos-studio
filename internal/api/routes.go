@@ -183,6 +183,7 @@ func (s *Server) routes() {
 	h("GET /api/performance/status", viewer, s.performanceStatus)
 	h("POST /api/performance/sync", editor, s.performanceSync)
 	h("GET /api/creators/{id}/performance", viewer, s.creatorPerformance)
+	h("POST /api/creators/{id}/studio-stats", editor, s.studioStatsImport)
 	h("GET /api/videos/{id}/performance", viewer, s.videoPerformance)
 	h("GET /api/videos/{id}/retention", viewer, s.videoRetention)
 	h("POST /api/videos/{id}/retention-review", editor, s.retentionReview)

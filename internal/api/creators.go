@@ -141,6 +141,7 @@ func (s *Server) startAudit(r *http.Request, c *model.Creator, opts audit.Option
 		}
 		s.activityAs(user, "audit.done", fmt.Sprintf("Audited %s · score %.1f (%d videos)", cr.Title, cr.Scores.Overall, cr.Scores.VideosAnalyzed), cr.ID, "")
 		s.afterAudit(cr, user)
+		s.syncAfterAudit(ctx, cr, user)
 		return map[string]any{"creatorId": cr.ID, "overall": cr.Scores.Overall, "videos": cr.Scores.VideosAnalyzed}, nil
 	})
 }

@@ -15,8 +15,8 @@ async function request<R>(method: string, path: string, body?: unknown, signal?:
   try {
     res = await fetch(path, {
       method,
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: body !== undefined ? { 'Content-Type': body instanceof File ? 'application/octet-stream' : 'application/json' } : undefined,
+      body: body instanceof File ? body : body !== undefined ? JSON.stringify(body) : undefined,
       credentials: 'same-origin',
       signal,
     })
@@ -316,6 +316,8 @@ export const api = {
   clipEngineUrl: (path: string) => `/api/clipengine/x/${path.replace(/^\/+/, '')}`,
   creatorPerformance: (id: number, days = 28) => get<T.CreatorPerformance>(`/api/creators/${id}/performance?days=${days}`),
   videoPerformance: (id: string, retention = false) => get<T.VideoPerformance>(`/api/videos/${encodeURIComponent(id)}/performance${retention ? '?retention=1' : ''}`),
+  /** The .zip or .csv of YouTube Studio, sent as it is. */
+  importStudioStats: (id: number, file: File) => request<{ videos: number; skipped: number }>('POST', `/api/creators/${id}/studio-stats`, file),
   videoRetention: (id: string) => get<T.VideoRetention>(`/api/videos/${encodeURIComponent(id)}/retention`),
   retentionReview: (id: string) => post<T.Job>(`/api/videos/${encodeURIComponent(id)}/retention-review`, {}),
   resultsReportUrl: (id: number, month: string, lang?: 'el' | 'en') => `/api/creators/${id}/results${qs({ month, lang, format: 'pdf' })}`,

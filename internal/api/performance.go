@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"sort"
 	"time"
@@ -33,6 +34,18 @@ func (s *Server) StartAnalyticsSync(channelID, title, user string) model.Job {
 		}
 		return res, nil
 	})
+}
+
+// syncAfterAudit reads fresh analytics when the audited channel is connected.
+// A channel whose last sync failed waits for the daily sync or a new sign-in.
+func (s *Server) syncAfterAudit(ctx context.Context, c *model.Creator, user string) {
+	a, err := s.Store.GetYouTubeAccount(ctx, c.ChannelID)
+	if err != nil || !youtube.HasAnalyticsScope(a.Scopes) || a.SyncError != "" {
+		return
+	}
+	if a.SyncedAt == nil || time.Since(*a.SyncedAt) > 3*time.Hour {
+		s.StartAnalyticsSync(a.ChannelID, a.ChannelName, user)
+	}
 }
 
 func (s *Server) performanceSync(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +109,7 @@ type perfVideo struct {
 	TitleScore  float64          `json:"titleScore"`
 	ThumbScore  float64          `json:"thumbScore"`
 	Period      insights.Summary `json:"period"`
+	Stayed      *float64         `json:"stayed,omitempty"` // "Stayed to watch" from a Studio export
 }
 
 func (s *Server) creatorPerformance(w http.ResponseWriter, r *http.Request) {
@@ -153,6 +167,14 @@ func (s *Server) creatorPerformance(w http.ResponseWriter, r *http.Request) {
 	for _, d := range rows {
 		byVideo[d.VideoID] = append(byVideo[d.VideoID], d)
 	}
+	stats, err := s.Store.StudioStats(r.Context(), append([]string{c.ChannelID}, ids...))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if t, ok := stats[c.ChannelID]; ok {
+		resp["stayed"] = t
+	}
 	out := []perfVideo{}
 	for _, v := range vids {
 		vr := byVideo[v.ID]
@@ -161,6 +183,9 @@ func (s *Server) creatorPerformance(w http.ResponseWriter, r *http.Request) {
 		}
 		pv := perfVideo{VideoID: v.ID, Title: v.Title, Thumbnail: v.ThumbnailURL, IsShort: v.IsShort, PublishedAt: v.PublishedAt,
 			Period: insights.Summarize(vr, from, last, window)}
+		if st, ok := stats[v.ID]; ok {
+			pv.Stayed = &st.Stayed
+		}
 		if v.Scores != nil {
 			pv.Overall, pv.TitleScore, pv.ThumbScore = v.Scores.Overall, v.Scores.Title.Score, v.Scores.Thumbnail.Score
 		}
@@ -212,6 +237,11 @@ func (s *Server) videoPerformance(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	if st, err := s.Store.StudioStats(r.Context(), []string{v.ID}); err == nil {
+		if t, ok := st[v.ID]; ok {
+			resp["stayed"] = t
+		}
+	}
 	last := insights.LastDay(rows)
 	resp["lastDay"] = last
 	if last != "" {
@@ -259,4 +289,64 @@ func (s *Server) performanceStatus(w http.ResponseWriter, r *http.Request) {
 		out = append(out, item)
 	}
 	ok(w, out)
+}
+
+// studioStatsImport stores "Stayed to watch" from a YouTube Studio export
+// (body: the .zip or .csv). It keeps only videos of this creator.
+func (s *Server) studioStatsImport(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt(r, "id")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	c, err := s.Store.GetCreator(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 20<<20))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "could not read the file (max 20 MB): %v", err)
+		return
+	}
+	rows, err := insights.ParseStudioExport(data, time.Now().UTC())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	vids, err := s.Store.ListVideos(r.Context(), store.VideoFilter{CreatorID: c.ID})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	mine := make(map[string]bool, len(vids))
+	for _, v := range vids {
+		mine[v.ID] = true
+	}
+	keep, skipped := []model.StudioStat{}, 0
+	var total *model.StudioStat
+	for _, x := range rows {
+		switch {
+		case x.ID == "Total":
+			x.ID = c.ChannelID
+			total = &x
+		case mine[x.ID]:
+			keep = append(keep, x)
+		default:
+			skipped++
+		}
+	}
+	if len(keep) == 0 {
+		writeErr(w, http.StatusBadRequest, "none of the videos in this file belong to %s", c.Title)
+		return
+	}
+	n := len(keep)
+	if total != nil {
+		keep = append(keep, *total)
+	}
+	if err := s.Store.SaveStudioStats(r.Context(), keep); err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, map[string]any{"videos": n, "skipped": skipped})
 }
